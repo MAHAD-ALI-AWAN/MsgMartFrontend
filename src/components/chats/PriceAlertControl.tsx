@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ChatProductCard } from "@/data/chats";
 import { useAlerts } from "@/hooks/use-user-data";
+import { askToNotify } from "@/lib/notify";
 
 export function PriceAlertControl({ product }: { product: ChatProductCard }) {
   const { alerts, setAlerts } = useAlerts();
@@ -22,6 +23,7 @@ export function PriceAlertControl({ product }: { product: ChatProductCard }) {
 
   function save() {
     if (!product.sourceUrl || amount <= 0) return;
+    void askToNotify();
     setAlerts((prev) => [
       ...prev.filter((item) => item.sourceUrl !== product.sourceUrl),
       {

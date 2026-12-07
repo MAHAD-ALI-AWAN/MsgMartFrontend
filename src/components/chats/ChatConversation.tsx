@@ -3,7 +3,6 @@ import { cn } from "@/lib/utils";
 import { ChatHeader } from "./ChatHeader";
 import { MessageComposer } from "./MessageComposer";
 import { MessageList } from "./MessageList";
-import { ObservabilityPanel } from "./ObservabilityPanel";
 import { QuickReplies } from "./QuickReplies";
 
 interface ChatConversationProps {
@@ -44,12 +43,6 @@ export function ChatConversation({
         onBack={onBack}
         onReset={onReset}
       />
-
-      {thread.isAi && (
-        <div className="shrink-0 border-b border-zinc-800/80 bg-zinc-950/60 p-2">
-          <ObservabilityPanel compact />
-        </div>
-      )}
 
       <MessageList
         thread={thread}

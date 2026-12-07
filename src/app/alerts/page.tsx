@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, Bell, BellRing, Clock, ExternalLink, MessageSquare, PartyPopper, Trash2, TrendingDown } from "lucide-react";
+import { NotificationToggle } from "@/components/alerts/NotificationToggle";
 import { buttonVariants } from "@/components/ui/button";
 import type { PriceAlert } from "@/data/chats";
 import { useNotifications } from "@/hooks/use-social";
@@ -120,10 +121,11 @@ export default function AlertsPage() {
             <div>
               <h1 className="text-xl font-semibold text-white sm:text-2xl">Your price alerts</h1>
               <p className="mt-0.5 text-xs text-zinc-400 sm:text-sm">
-                Prices are checked once a day, when you open your chats.
+                Prices are checked once a day. Turn on notifications to hear about drops when the app is closed.
               </p>
             </div>
           </div>
+          <NotificationToggle />
           <div className="mt-5 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4">
               <p className="text-2xl font-bold text-white tabular-nums">{isClient ? alerts.length : 0}</p>

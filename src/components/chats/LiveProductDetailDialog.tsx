@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import type { ChatProductCard } from "@/data/chats";
 import { getCategoryIcon } from "./product-icons";
 import { ProductGallery } from "./ProductGallery";
+import { StoreReviews } from "./StoreReviews";
 
 interface LiveProductDetailDialogProps {
   open: boolean;
@@ -113,17 +114,7 @@ export function LiveProductDetailDialog({
               </h3>
               {product.reviews?.length ? (
                 <div className="space-y-2">
-                  {product.reviews.map((review, index) => (
-                    <div key={index} className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
-                      <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
-                        <span className="text-amber-400">{"★".repeat(Math.round(review.rating))}</span>
-                        <span className="font-medium text-zinc-300">{review.author}</span>
-                        {review.date && <span>· {review.date}</span>}
-                      </p>
-                      {review.title && <p className="mt-1 text-sm font-medium text-zinc-100">{review.title}</p>}
-                      <p className="mt-1 text-sm text-zinc-300">{review.body}</p>
-                    </div>
-                  ))}
+                  <StoreReviews reviews={product.reviews} />
                   <p className="text-[11px] text-zinc-500">Reviews from {sourceHost ?? product.seller}.</p>
                 </div>
               ) : (

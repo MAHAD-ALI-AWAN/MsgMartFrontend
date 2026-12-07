@@ -38,9 +38,6 @@ export interface UserSettings {
   orderAlerts: boolean;
   socialPrivacy: "public" | "followers" | "private";
   compactMode: boolean;
-  dominanceThresholdLow: number;
-  dominanceThresholdMedium: number;
-  dominanceThresholdHigh: number;
 }
 
 export interface AppNotification {
@@ -83,9 +80,6 @@ const DEFAULT_SETTINGS: UserSettings = {
   orderAlerts: true,
   socialPrivacy: "public",
   compactMode: false,
-  dominanceThresholdLow: 0.3,
-  dominanceThresholdMedium: 0.45,
-  dominanceThresholdHigh: 0.65,
 };
 
 export function useUserKey() {

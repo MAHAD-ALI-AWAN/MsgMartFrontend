@@ -17,6 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChatThreadItem } from "@/data/chats";
+import { stopPush } from "@/lib/push";
 import { clearSession, useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { ThreadListItem } from "./ThreadListItem";
@@ -127,6 +128,8 @@ export function ChatSidebar({
                 <button
                   type="button"
                   onClick={() => {
+                    // Reads the token before the session is cleared.
+                    void stopPush().catch(() => undefined);
                     clearSession();
                     setMenuOpen(false);
                   }}

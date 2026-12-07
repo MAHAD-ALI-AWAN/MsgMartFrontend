@@ -1,6 +1,5 @@
 "use client";
 
-import { OBSERVABILITY_RESET_EVENT } from "@/lib/events";
 import { useEffect, useRef, useState } from "react";
 import {
   CHATS_DUMMY_DATA,
@@ -27,6 +26,7 @@ import {
 } from "@/hooks/use-user-data";
 import { useLockedDeals } from "@/hooks/use-social";
 import { usePriceWatch } from "@/hooks/use-price-watch";
+import { showNotification } from "@/lib/notify";
 import { nowTime } from "@/lib/time";
 import { getAccessToken } from "@/lib/session";
 
@@ -273,6 +273,10 @@ export function useChats(initialQuery: string) {
       updateThread(threadId, (t) =>
         appendMessages(t, [message], { quickReplies: data.quickReplies })
       );
+      // Like a messenger: tell the buyer about a reply they are not looking at.
+      if (document.hidden) {
+        void showNotification(thread.title, message.text || `Found ${message.products?.length ?? 0} options for you.`);
+      }
       if (message.products?.length) {
         setMessageSyncing(message.id, true);
         void (async () => {
@@ -479,9 +483,7 @@ export function useChats(initialQuery: string) {
       void fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"}/ai/history`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${getAccessToken()}` },
-      })
-        .then(() => window.dispatchEvent(new Event(OBSERVABILITY_RESET_EVENT)))
-        .catch(() => undefined);
+      }).catch(() => undefined);
     }
   }
 

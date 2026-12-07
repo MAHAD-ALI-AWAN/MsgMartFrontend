@@ -178,6 +178,8 @@ export interface PriceAlert {
   lastCheckedAt?: string;
   /** Price seen when the alert was set or last checked. */
   lastPrice?: number;
+  /** Set when the server already notified this drop. */
+  pushedPrice?: number;
 }
 
 export interface ChatMessageItem {
