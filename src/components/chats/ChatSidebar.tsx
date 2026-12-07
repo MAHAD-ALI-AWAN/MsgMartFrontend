@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Bell, LogOut, MoreVertical, Trash2, X, Search } from "lucide-react";
+import { Bell, Bookmark, LogOut, MoreVertical, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -112,6 +112,14 @@ export function ChatSidebar({
               >
                 <Bell className="size-4 text-zinc-400" />
                 Price alerts
+              </Link>
+              <Link
+                href="/saved"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
+              >
+                <Bookmark className="size-4 text-zinc-400" />
+                Saved products
               </Link>
               <button
                 type="button"

@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { CHATS_DUMMY_DATA, type ChatOrder, type ChatThreadItem, type PriceAlert } from "@/data/chats";
+import { CHATS_DUMMY_DATA, type ChatOrder, type ChatProductCard, type ChatThreadItem, type PriceAlert } from "@/data/chats";
 import { useStoredState } from "@/lib/local-store";
 import { advancedCreatedAt } from "@/lib/order-tracking";
 import { storeKey, useSession, userKeyOf } from "@/lib/session";
@@ -7,6 +7,10 @@ import { storeKey, useSession, userKeyOf } from "@/lib/session";
 const NO_STRINGS: string[] = [];
 const NO_ORDERS: ChatOrder[] = [];
 const NO_ALERTS: PriceAlert[] = [];
+const NO_SAVED: SavedProduct[] = [];
+const MAX_SAVED = 30;
+
+export type SavedProduct = ChatProductCard & { sourceUrl: string; savedAt: string };
 
 export function useUserKey(): string {
   return userKeyOf(useSession());
@@ -37,6 +41,26 @@ export function useWishlist() {
     [setWishlist]
   );
   return { wishlist, setWishlist, toggleWishlist };
+}
+
+/** Live store products the buyer kept for later. */
+export function useSavedProducts() {
+  const userKey = useUserKey();
+  const [saved, setSaved] = useStoredState<SavedProduct[]>(storeKey(userKey, "saved"), NO_SAVED);
+  const toggleSaved = useCallback(
+    (product: ChatProductCard) => {
+      const url = product.sourceUrl;
+      if (!url) return;
+      setSaved((prev) => {
+        if (prev.some((item) => item.sourceUrl === url)) return prev.filter((item) => item.sourceUrl !== url);
+        // Review text and photos are left out to keep browser storage small.
+        const kept = { ...product, reviews: undefined, imageUrls: undefined };
+        return [{ ...kept, id: url, sourceUrl: url, savedAt: new Date().toISOString() }, ...prev].slice(0, MAX_SAVED);
+      });
+    },
+    [setSaved]
+  );
+  return { saved, toggleSaved };
 }
 
 export function useAlerts() {

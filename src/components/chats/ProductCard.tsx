@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement, useState } from "react";
-import { ExternalLink, Heart, Star } from "lucide-react";
+import { Bookmark, ExternalLink, Heart, Share2, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +9,8 @@ import type { ChatProductCard } from "@/data/chats";
 import { formatCount, getProductDetail } from "@/data/product-details";
 import { cn } from "@/lib/utils";
 import { useChatActions } from "./ChatActionsContext";
+import { useSavedProducts } from "@/hooks/use-user-data";
+import { whatsAppLink } from "@/lib/share";
 import { PriceAlertControl } from "./PriceAlertControl";
 import { getCategoryIcon } from "./product-icons";
 import { ProductDetailDialog } from "./ProductDetailDialog";
@@ -65,6 +67,9 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
     return `Updated ${Math.max(1, Math.floor(freshnessSeconds / 3600))}h ago`;
   })();
 
+  const { saved: keptProducts, toggleSaved } = useSavedProducts();
+  const isKept = keptProducts.some((item) => item.sourceUrl === product.sourceUrl);
+
   const actions = [
     {
       label: detail ? "Details" : "View specs",
@@ -113,6 +118,17 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
               <Heart
                 className={cn("size-4", saved && "fill-rose-500 text-rose-500")}
               />
+            </button>
+          )}
+          {!product.productId && product.sourceUrl && (
+            <button
+              type="button"
+              aria-pressed={isKept}
+              aria-label={isKept ? "Remove from saved" : "Save product"}
+              onClick={() => toggleSaved(product)}
+              className="absolute top-2 right-2 rounded-full p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-emerald-300"
+            >
+              <Bookmark className={cn("size-4", isKept && "fill-emerald-400 text-emerald-400")} />
             </button>
           )}
           <button
@@ -199,6 +215,17 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
             </p>
             {freshnessLabel && (
               <p className="truncate text-[11px] text-zinc-500">{freshnessLabel}</p>
+            )}
+            {product.sourceUrl && (
+              <a
+                href={whatsAppLink(product)}
+                target="_blank"
+                rel="noreferrer"
+                className="mr-3 inline-flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200"
+              >
+                <Share2 className="size-3" />
+                WhatsApp
+              </a>
             )}
             {product.sourceUrl && (
               <a
