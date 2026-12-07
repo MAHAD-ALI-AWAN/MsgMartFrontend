@@ -18,10 +18,12 @@ export interface MediaInfo {
 }
 
 export interface CallSignal {
-  action: "offer" | "answer" | "end" | "busy";
+  action: "offer" | "answer" | "end" | "busy" | "taken" | "invite" | "join" | "leave";
   callId: string;
   video?: boolean;
   sdp?: string;
+  /** For a call in a group. */
+  groupId?: string;
 }
 
 /** Everything one person sends another travels in this, encrypted. */
@@ -29,16 +31,21 @@ export interface SecureText {
   id: string;
   sentAt: string;
   /** A plain message when absent. */
-  kind?: "receipt" | "typing" | "call" | "delete" | "react";
+  kind?: "receipt" | "typing" | "call" | "delete" | "react" | "edit" | "status" | "status-delete" | "status-view" | "timer";
   text?: string;
   media?: MediaInfo;
   replyTo?: string;
   /** For receipts: which of the reader's messages. */
   ids?: string[];
   status?: "delivered" | "read";
-  /** For delete and react: the message meant, and whether its sender wrote it. */
+  /** For delete, edit and react: the message meant, and who wrote it. */
   targetId?: string;
-  own?: boolean;
+  author?: number;
+  forwarded?: boolean;
+  /** The message disappears this many seconds after it was sent. */
+  expiresIn?: number;
+  /** Set on the copy to my own devices: which chat it belongs to. */
+  mirror?: { peerId?: number; groupId?: string; phone?: string };
   emoji?: string;
   call?: CallSignal;
 }
@@ -48,6 +55,8 @@ export interface Received {
   from: number;
   phone: string;
   accepted: boolean;
+  /** Set by the server, which checked that both are members. */
+  groupId?: string | null;
   sentAt: string;
   /** Null when the message could not be decrypted. */
   message: SecureText | null;
@@ -55,9 +64,17 @@ export interface Received {
 
 interface Inbox {
   replaced: boolean;
-  messages: Array<{ id: number; from: number; phone: string; accepted: boolean; content: unknown; sentAt: string }>;
+  messages: Array<{ id: number; from: number; phone: string; accepted: boolean; groupId: string | null; content: unknown; sentAt: string }>;
   oneTimeKeys: number;
   unusedFallback: boolean;
+}
+
+export interface SendOptions {
+  /** No notification on the other side. */
+  silent?: boolean;
+  /** A call is starting. */
+  ring?: boolean;
+  groupId?: string;
 }
 
 const EVENT_TYPE = "com.msgmart.message";
@@ -71,23 +88,27 @@ export class SecureMessenger {
   private readonly sdk: typeof Sdk;
   private readonly api: Api;
   private readonly machine: Sdk.OlmMachine;
+  readonly userId: number;
   readonly deviceId: string;
+  private readonly label: string;
   private readonly keysCheckedAt = new Map<number, number>();
   // The ratchet must advance one step at a time.
   private queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(sdk: typeof Sdk, api: Api, machine: Sdk.OlmMachine, deviceId: string) {
+  private constructor(sdk: typeof Sdk, api: Api, machine: Sdk.OlmMachine, userId: number, deviceId: string, label: string) {
     this.sdk = sdk;
     this.api = api;
     this.machine = machine;
+    this.userId = userId;
     this.deviceId = deviceId;
+    this.label = label;
   }
 
   /** Without a store name the keys live only in memory, which suits tests. */
-  static async open(options: { sdk: typeof Sdk; api: Api; userId: number; deviceId: string; storeName?: string }) {
-    const { sdk, api, userId, deviceId, storeName } = options;
+  static async open(options: { sdk: typeof Sdk; api: Api; userId: number; deviceId: string; storeName?: string; label?: string }) {
+    const { sdk, api, userId, deviceId, storeName, label = "" } = options;
     const machine = await sdk.OlmMachine.initialize(new sdk.UserId(matrixId(userId)), new sdk.DeviceId(deviceId), storeName);
-    return new SecureMessenger(sdk, api, machine, deviceId);
+    return new SecureMessenger(sdk, api, machine, userId, deviceId, label);
   }
 
   /** This device's public identity key, to compare with what the server holds. */
@@ -104,23 +125,32 @@ export class SecureMessenger {
     return this.serial(() => this.flush());
   }
 
-  /** `silent` is for receipts and such: no notification on the other side. */
-  send(peerId: number, message: SecureText, silent = false) {
+  /** Encrypts for every device of that person; my own id means my other devices. */
+  send(peerId: number, message: SecureText, options: SendOptions = {}) {
     return this.serial(async () => {
       try {
-        await this.encryptAndSend(peerId, message, silent);
+        await this.encryptAndSend(peerId, message, options);
       } catch (error) {
         // The other person may have just changed device: look them up again once.
         if (!(error instanceof Error) || !error.message.includes("changed device")) throw error;
         this.keysCheckedAt.delete(peerId);
-        await this.encryptAndSend(peerId, message, silent);
+        await this.encryptAndSend(peerId, message, options);
       }
+    });
+  }
+
+  /** Signs for a new device of mine, so the server lets it in. */
+  approval(deviceId: string, identityKey: string) {
+    return this.serial(async () => {
+      const text = `msgmart-link:${this.userId}:${deviceId}:${identityKey}`;
+      const signatures = JSON.parse((await this.machine.sign(text)).asJSON()) as Record<string, Record<string, string>>;
+      return signatures[matrixId(this.userId)]?.[`ed25519:${this.deviceId}`] ?? "";
     });
   }
 
   /** Resolves when something arrives, or after a while. Runs beside sending. */
   wait() {
-    return this.api("wait");
+    return this.api(`wait?deviceId=${this.deviceId}`);
   }
 
   /** Decrypts what is waiting. Call `ack` only after the messages are saved. */
@@ -147,6 +177,7 @@ export class SecureMessenger {
           from: item.from,
           phone: item.phone,
           accepted: item.accepted,
+          groupId: item.groupId,
           sentAt: item.sentAt,
           message: null,
         };
@@ -179,14 +210,20 @@ export class SecureMessenger {
     return this.api("ack", { ids });
   }
 
-  /** Both people see the same digits only if nobody swapped a key in between. */
+  /** Both people see the same digits only if nobody swapped or added a key. */
   securityCode(peerId: number) {
     return this.serial(async () => {
       this.keysCheckedAt.delete(peerId);
-      const device = await this.deviceOf(peerId);
-      const mine = `${this.machine.userId.toString()}:${this.machine.identityKeys.ed25519.toBase64()}`;
-      const theirs = `${matrixId(peerId)}:${device.ed25519Key?.toBase64() ?? ""}`;
-      const bytes = new TextEncoder().encode([mine, theirs].sort().join("|"));
+      this.keysCheckedAt.delete(this.userId);
+      const theirs = await this.devicesOf(peerId);
+      if (theirs.length === 0) throw new Error("This person has not turned on messaging.");
+      const entry = (userId: number, key: string) => `${matrixId(userId)}:${key}`;
+      const keys = [
+        entry(this.userId, this.machine.identityKeys.ed25519.toBase64()),
+        ...(await this.devicesOf(this.userId)).map((device) => entry(this.userId, device.ed25519Key?.toBase64() ?? "")),
+        ...theirs.map((device) => entry(peerId, device.ed25519Key?.toBase64() ?? "")),
+      ];
+      const bytes = new TextEncoder().encode(keys.sort().join("|"));
       const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
       return Array.from({ length: 6 }, (_, group) => {
         const value = hash.slice(group * 5, group * 5 + 5).reduce((total, byte) => total * 256 + byte, 0);
@@ -201,24 +238,41 @@ export class SecureMessenger {
     return next;
   }
 
-  private async encryptAndSend(peerId: number, message: SecureText, silent: boolean) {
-    const device = await this.deviceOf(peerId);
-    const content = JSON.parse(await device.encryptToDeviceEvent(EVENT_TYPE, message)) as unknown;
-    await this.api("send", { toUserId: peerId, deviceId: device.deviceId.toString(), content, silent });
+  private async encryptAndSend(peerId: number, message: SecureText, options: SendOptions) {
+    const devices = await this.devicesOf(peerId);
+    if (devices.length === 0) {
+      if (peerId === this.userId) return;
+      throw new Error("This person has not turned on messaging.");
+    }
+    let sent = 0;
+    let failure: unknown;
+    for (const device of devices) {
+      try {
+        const content = JSON.parse(await device.encryptToDeviceEvent(EVENT_TYPE, message)) as unknown;
+        await this.api("send", { toUserId: peerId, deviceId: device.deviceId.toString(), content, ...options });
+        sent += 1;
+      } catch (error) {
+        failure = error;
+      }
+    }
+    // One reachable device is enough; the list is refreshed for next time.
+    if (failure) this.keysCheckedAt.delete(peerId);
+    if (sent === 0) throw failure;
   }
 
-  /** The peer's current device, with a ratchet session ready. */
-  private async deviceOf(peerId: number) {
+  /** That person's devices (not this one), each with a ratchet session ready. */
+  private async devicesOf(peerId: number) {
     await this.queryKeys(peerId);
-    const claim = await this.machine.getMissingSessions([new this.sdk.UserId(matrixId(peerId))]);
+    const user = () => new this.sdk.UserId(matrixId(peerId));
+    const claim = await this.machine.getMissingSessions([user()]);
     if (claim) {
       const response = await this.api("keys-claim", { request: JSON.parse(claim.body) as unknown });
       await this.machine.markRequestAsSent(claim.id, claim.type, JSON.stringify(response));
     }
-    const devices = await this.machine.getUserDevices(new this.sdk.UserId(matrixId(peerId)));
-    const device = devices.devices().find((item) => !item.isDeleted());
-    if (!device) throw new Error("This person has not turned on messaging.");
-    return device;
+    const devices = await this.machine.getUserDevices(user());
+    return devices
+      .devices()
+      .filter((device) => !device.isDeleted() && !(peerId === this.userId && device.deviceId.toString() === this.deviceId));
   }
 
   private async queryKeys(peerId: number) {
@@ -247,7 +301,7 @@ export class SecureMessenger {
       const id = (request as { id: string }).id;
       let response: unknown = {};
       if (request.type === RequestType.KeysUpload) {
-        response = await this.api("keys-upload", { deviceId: this.deviceId, request: body });
+        response = await this.api("keys-upload", { deviceId: this.deviceId, request: body, label: this.label });
       } else if (request.type === RequestType.KeysQuery) {
         response = await this.api("keys-query", { request: body });
       } else if (request.type === RequestType.KeysClaim) {

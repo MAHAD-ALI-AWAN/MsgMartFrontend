@@ -192,8 +192,21 @@ export interface ChatMessageItem {
   /** Files, replies and such in chats between people. */
   media?: MediaInfo;
   replyTo?: string;
-  reactions?: { me?: string; them?: string };
+  /** Emoji by who reacted: "me", or the other person's id. */
+  reactions?: Record<string, string | undefined>;
   deleted?: boolean;
+  edited?: boolean;
+  forwarded?: boolean;
+  /** Who wrote it, in a group. */
+  from?: number;
+  /** Milliseconds, for the editing window. */
+  sentAt?: number;
+  starred?: boolean;
+  /** Milliseconds after which a disappearing message is removed. */
+  expiresAt?: number;
+  /** Group members who got and read my message. */
+  deliveredTo?: number[];
+  readBy?: number[];
   /** Set once the sender was told this was read. */
   seen?: boolean;
   products?: ChatProductCard[];
@@ -211,6 +224,12 @@ export interface ChatMessageItem {
   };
 }
 
+export interface GroupMember {
+  userId: number;
+  phone: string;
+  name: string;
+}
+
 export interface ChatThreadItem {
   id: string;
   title: string;
@@ -224,6 +243,21 @@ export interface ChatThreadItem {
   peerId?: number;
   /** A first message from someone not accepted yet. */
   request?: boolean;
+  phone?: string;
+  /** Profile photo, as a data URL. */
+  avatar?: string;
+  groupId?: string;
+  members?: GroupMember[];
+  adminId?: number;
+  /** No longer a member of this group. */
+  left?: boolean;
+  /** Seconds new messages last; unset means they stay. */
+  timer?: number;
+  pinned?: boolean;
+  muted?: boolean;
+  archived?: boolean;
+  /** Milliseconds of the newest message, for ordering the list. */
+  lastAt?: number;
   tag: string;
   unreadCount: number;
   lastMessage: string;

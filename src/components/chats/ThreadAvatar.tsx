@@ -1,8 +1,10 @@
-import { Avatar, AvatarBadge, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 interface ThreadAvatarProps {
   initials: string;
+  /** Profile photo, when they have one. */
+  image?: string;
   isAi?: boolean;
   online?: boolean;
   className?: string;
@@ -11,6 +13,7 @@ interface ThreadAvatarProps {
 
 export function ThreadAvatar({
   initials,
+  image,
   isAi,
   online,
   className,
@@ -18,6 +21,7 @@ export function ThreadAvatar({
 }: ThreadAvatarProps) {
   return (
     <Avatar className={className}>
+      {image && <AvatarImage src={image} alt="" />}
       <AvatarFallback
         className={cn(
           "text-xs font-semibold",

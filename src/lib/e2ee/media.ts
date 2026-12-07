@@ -3,7 +3,7 @@ import { getAccessToken } from "@/lib/session";
 import { decryptFile, encryptFile, safeType } from "./crypto-files";
 import type { MediaInfo } from "./engine";
 
-export const MAX_FILE = 16 * 1024 * 1024;
+export const MAX_FILE = 64 * 1024 * 1024;
 
 const authorized = () => ({ Authorization: `Bearer ${getAccessToken()}` });
 
@@ -46,12 +46,15 @@ async function shrink(file: File): Promise<Blob> {
   return smaller ?? file;
 }
 
+/** Who may fetch an upload: one person, a group, or contacts (for a status). */
+export type MediaTarget = `media/${number}` | `media-group/${string}` | "media-status";
+
 /** Encrypts on this device, then uploads the ciphertext. */
-export async function uploadMedia(userKey: string, peerId: number, file: File): Promise<MediaInfo> {
+export async function uploadMedia(userKey: string, target: MediaTarget, file: File): Promise<MediaInfo> {
   const blob = await shrink(file);
-  if (blob.size > MAX_FILE) throw new Error("Files can be up to 16 MB.");
+  if (blob.size > MAX_FILE) throw new Error("Files can be up to 64 MB.");
   const { bytes, key, iv, hash } = await encryptFile(blob);
-  const response = await fetch(`/api/messages/media/${peerId}`, {
+  const response = await fetch(`/api/messages/${target}`, {
     method: "POST",
     headers: { ...authorized(), "Content-Type": "application/octet-stream" },
     body: bytes,

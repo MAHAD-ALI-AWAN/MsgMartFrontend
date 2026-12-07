@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Attachments } from "./Attachments";
+import { EmojiPicker } from "./EmojiPicker";
 import { Input } from "@/components/ui/input";
 import { useIsClient } from "@/lib/local-store";
 import { cn } from "@/lib/utils";
@@ -117,6 +118,7 @@ export function MessageComposer({
         </p>
       )}
       <div className="flex items-center gap-2">
+        {onFile && <EmojiPicker onPick={(emoji) => onChange(value + emoji)} />}
         {onFile && <Attachments onFile={onFile} />}
         <Input
           type="text"

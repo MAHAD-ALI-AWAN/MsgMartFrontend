@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatThreadItem } from "@/data/chats";
 import { messagesApi } from "@/lib/e2ee/api";
 import { applyIncoming, type Effects } from "@/lib/e2ee/apply";
-import type { SecureMessenger, SecureText } from "@/lib/e2ee/engine";
+import type { SecureMessenger, SecureText, SendOptions } from "@/lib/e2ee/engine";
 import { readStored, writeStored } from "@/lib/local-store";
 import { showNotification } from "@/lib/notify";
 import { storeKey, useSession, userKeyOf } from "@/lib/session";
@@ -13,9 +13,36 @@ export type SecureStatus =
   | "ready"
   /** Another tab of this browser is handling messages. */
   | "other-tab"
-  /** Messages currently go to a different phone or browser. */
-  | "elsewhere"
+  /** Waiting for one of my linked devices to let this one in. */
+  | "pending"
+  /** This device was removed from the account. */
+  | "removed"
   | "error";
+
+export interface LinkedDevice {
+  deviceId: string;
+  approved: boolean;
+  label: string;
+  deviceKeys: { keys?: Record<string, string> };
+}
+
+interface Me {
+  userId: number;
+  devices: LinkedDevice[];
+}
+
+/** Six digits both screens show while linking, so the right device is approved. */
+export async function linkCode(identityKey: string) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identityKey)));
+  return String(hash.slice(0, 4).reduce((total, byte) => total * 256 + byte, 0) % 1_000_000).padStart(6, "0");
+}
+
+function deviceLabel() {
+  const agent = navigator.userAgent;
+  const browser = /Edg\//.test(agent) ? "Edge" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : "Safari";
+  const system = /Android/.test(agent) ? "Android" : /iPhone|iPad/.test(agent) ? "iPhone" : /Windows/.test(agent) ? "Windows" : /Mac/.test(agent) ? "Mac" : "Linux";
+  return `${browser} on ${system}`;
+}
 
 // A short rest between rounds that brought nothing, so errors do not spin.
 const REST_MS = 1000;
@@ -27,13 +54,13 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const newEvent = () => ({ id: crypto.randomUUID(), sentAt: new Date().toISOString() });
 
 /**
- * Runs end-to-end encrypted messaging while the chats page is open: keeps this
+ * Runs end-to-end encrypted messaging while the app is open: keeps this
  * device's keys, decrypts what arrives and encrypts what is sent.
  */
 export function useSecureChat(
   setThreads: (update: (prev: ChatThreadItem[]) => ChatThreadItem[]) => void,
   openThreadId: string,
-  onCalls: (calls: Effects["calls"]) => void
+  onEffects: (effects: Effects) => void
 ) {
   const session = useSession();
   const userKey = userKeyOf(session);
@@ -41,11 +68,12 @@ export function useSecureChat(
   const [status, setStatus] = useState<SecureStatus>("starting");
   const [attempt, setAttempt] = useState(0);
   const messenger = useRef<SecureMessenger | null>(null);
-  const takeOver = useRef(false);
-  const latest = useRef({ setThreads, openThreadId, onCalls });
+  const [code, setCode] = useState("");
+  const latest = useRef({ setThreads, openThreadId, onEffects });
   useEffect(() => {
-    latest.current = { setThreads, openThreadId, onCalls };
+    latest.current = { setThreads, openThreadId, onEffects };
   });
+  const [myId, setMyId] = useState(0);
   /** Until when each person counts as typing. */
   const [typing, setTyping] = useState<Record<number, boolean>>({});
   const typingTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -68,21 +96,17 @@ export function useSecureChat(
       const { SecureMessenger } = await import("@/lib/e2ee/engine");
       await sdk.initAsync();
 
-      const me = await messagesApi<{ userId: number; deviceId: string | null; deviceKeys: { keys?: Record<string, string> } | null }>("me");
+      const me = await messagesApi<Me>("me");
       const deviceKey = storeKey(userKey, "device");
       let deviceId = readStored<string>(deviceKey, "");
       const open = (id: string) =>
-        SecureMessenger.open({ sdk, api: messagesApi, userId: me.userId, deviceId: id, storeName: `msgmart-e2ee-${userKey}-${id}` });
+        SecureMessenger.open({ sdk, api: messagesApi, userId: me.userId, deviceId: id, storeName: `msgmart-e2ee-${userKey}-${id}`, label: deviceLabel() });
       const freshId = () => crypto.randomUUID().replace(/-/g, "").toUpperCase();
 
-      if (me.deviceId && me.deviceId !== deviceId && !takeOver.current) {
-        setStatus("elsewhere");
-        release();
-        return;
-      }
       // Keys are never reused under a new name, nor a name with new keys.
-      let client: SecureMessenger | null = me.deviceId && me.deviceId === deviceId ? await open(deviceId) : null;
-      if (client && me.deviceKeys?.keys?.[`curve25519:${deviceId}`] !== client.identityKey) {
+      const mine = me.devices.find((device) => device.deviceId === deviceId);
+      let client: SecureMessenger | null = mine ? await open(deviceId) : null;
+      if (client && mine!.deviceKeys.keys?.[`curve25519:${deviceId}`] !== client.identityKey) {
         client.close();
         client = null;
       }
@@ -91,27 +115,42 @@ export function useSecureChat(
         writeStored(deviceKey, deviceId);
         client = await open(deviceId);
       }
-      takeOver.current = false;
       await client.register();
+
+      // A further device waits here until a linked one approves it.
+      for (let first = true; !stop.signal.aborted; first = false) {
+        const here = (await messagesApi<Me>("me")).devices.find((device) => device.deviceId === deviceId);
+        if (here?.approved) break;
+        if (!here && !first) {
+          setStatus("removed");
+          client.close();
+          release();
+          return;
+        }
+        setCode(await linkCode(client.identityKey));
+        setStatus("pending");
+        await sleep(RETRY_MS);
+      }
       if (stop.signal.aborted) {
         client.close();
         release();
         return;
       }
       messenger.current = client;
+      setMyId(me.userId);
       setStatus("ready");
 
       const round = async () => {
         const { replaced, messages } = await client.receive();
         if (replaced) {
-          setStatus("elsewhere");
+          setStatus("removed");
           return false;
         }
         if (messages.length === 0) return true;
         // Saved before the server is told it may delete them.
         let effects: Effects | undefined;
         latest.current.setThreads((prev) => {
-          const result = applyIncoming(prev, messages, latest.current.openThreadId);
+          const result = applyIncoming(prev, messages, latest.current.openThreadId, me.userId);
           effects = result.effects;
           return result.threads;
         });
@@ -119,15 +158,12 @@ export function useSecureChat(
         effects!.typing.forEach((peerId) => showTyping(peerId, true));
         // Their message has arrived, so they are no longer typing it.
         messages.filter((item) => !item.message?.kind).forEach((item) => showTyping(item.from, false));
-        if (effects!.calls.length) latest.current.onCalls(effects!.calls);
-        for (const [peerId, ids] of effects!.delivered) {
-          // Someone not accepted yet is told nothing.
-          if (messages.some((item) => item.from === peerId && item.accepted)) {
-            void client.send(peerId, { ...newEvent(), kind: "receipt", status: "delivered", ids }, true).catch(() => undefined);
-          }
+        latest.current.onEffects(effects!);
+        for (const { peerId, groupId, ids } of effects!.delivered) {
+          void client.send(peerId, { ...newEvent(), kind: "receipt", status: "delivered", ids }, { silent: true, groupId }).catch(() => undefined);
         }
         const last = effects!.arrived[effects!.arrived.length - 1];
-        if (last && document.hidden) void showNotification(last.phone, last.text || "New message");
+        if (last && document.hidden) void showNotification(last.title, last.text || "New message");
         return true;
       };
       const listen = async () => {
@@ -171,11 +207,17 @@ export function useSecureChat(
     };
   }, [signedIn, userKey, attempt, showTyping]);
 
-  const moveHere = useCallback(() => {
-    takeOver.current = true;
+  /** Starts again, for a device that was removed and wants to link anew. */
+  const relink = useCallback(() => {
     setStatus("starting");
     setAttempt((value) => value + 1);
   }, []);
+
+  /** Gives up on the other devices and uses only this one. */
+  const useOnlyThis = useCallback(async () => {
+    const deviceId = readStored<string>(storeKey(userKey, "device"), "");
+    await messagesApi(`devices/${deviceId}`, { action: "only" });
+  }, [userKey]);
 
   const client = () => {
     if (!messenger.current) throw new Error("Messaging is not ready yet.");
@@ -185,20 +227,31 @@ export function useSecureChat(
   return {
     status: signedIn ? status : ("signed-out" as const),
     userKey,
+    myId,
     typing,
-    moveHere,
-    /** Sends one event; `silent` ones raise no notification. */
-    send: (peerId: number, event: Omit<SecureText, "id" | "sentAt"> & { id?: string }, silent = false) =>
-      client().send(peerId, { ...newEvent(), ...event }, silent),
+    code,
+    relink,
+    useOnlyThis,
+    deviceId: () => messenger.current?.deviceId,
+    /** My own devices, linked or waiting. */
+    devices: async () => (await messagesApi<Me>("me")).devices,
+    approveDevice: async (device: LinkedDevice) => {
+      const signature = await client().approval(device.deviceId, device.deviceKeys.keys?.[`curve25519:${device.deviceId}`] ?? "");
+      await messagesApi(`devices/${device.deviceId}`, { action: "approve", by: client().deviceId, signature });
+    },
+    removeDevice: (deviceId: string) => messagesApi(`devices/${deviceId}`, { action: "remove" }),
+    send: async (peerId: number, event: Omit<SecureText, "id" | "sentAt"> & { id?: string }, options?: SendOptions) =>
+      client().send(peerId, { ...newEvent(), ...event }, options),
     sendTyping: (peerId: number) => {
       if (!messenger.current || Date.now() - (typingSentAt.current.get(peerId) ?? 0) < TYPING_EVERY_MS) return;
       typingSentAt.current.set(peerId, Date.now());
-      void messenger.current.send(peerId, { ...newEvent(), kind: "typing" }, true).catch(() => undefined);
+      void messenger.current.send(peerId, { ...newEvent(), kind: "typing" }, { silent: true }).catch(() => undefined);
     },
     securityCode: (peerId: number) => client().securityCode(peerId),
     lookup: (phone: string) => messagesApi<{ userId: number; phone: string }>("lookup", { phone }),
     presence: (peerId: number) => messagesApi<{ online: boolean; lastSeen: string | null }>(`presence/${peerId}`),
-    decide: (peerId: number, action: "accept" | "block") => messagesApi(`contacts/${peerId}`, { action }),
+    decide: (peerId: number, action: "accept" | "block" | "unblock") => messagesApi(`contacts/${peerId}`, { action }),
+    blocked: () => messagesApi<{ people: Array<{ userId: number; phone: string }> }>("blocked"),
   };
 }
 

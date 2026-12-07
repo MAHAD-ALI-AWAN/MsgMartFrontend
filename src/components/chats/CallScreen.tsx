@@ -5,7 +5,7 @@ import { Lock, Mic, MicOff, Phone, PhoneOff, Video, VideoOff, X } from "lucide-r
 import type { Calls } from "@/hooks/use-call";
 import { cn } from "@/lib/utils";
 
-function Stream({ stream, muted, className }: { stream?: MediaStream; muted?: boolean; className?: string }) {
+export function Stream({ stream, muted, className }: { stream?: MediaStream; muted?: boolean; className?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.srcObject = stream ?? null;

@@ -1,0 +1,81 @@
+"use client";
+
+import { useState } from "react";
+import { Archive, Ban, BellOff, MoreVertical, Pin, Search, Timer, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { ChatThreadItem } from "@/data/chats";
+
+export interface ChatMenuProps {
+  onSearch: () => void;
+  onToggle: (key: "pinned" | "muted" | "archived") => void;
+  onGroupInfo?: () => void;
+  /** Seconds new messages should last; 0 keeps them. */
+  onTimer: (seconds: number) => void;
+  onBlock?: () => void;
+}
+
+const item = "flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-800";
+
+/** Search, pin, mute and archive for one chat. */
+export function ChatMenu({ thread, onSearch, onToggle, onGroupInfo, onTimer, onBlock }: ChatMenuProps & { thread: ChatThreadItem }) {
+  const [open, setOpen] = useState(false);
+  const run = (action: () => void) => () => {
+    setOpen(false);
+    action();
+  };
+
+  return (
+    <div className="relative">
+      <Button type="button" variant="ghost" size="icon" onClick={() => setOpen((value) => !value)} aria-label="Chat options" aria-expanded={open} className="size-8 text-zinc-300">
+        <MoreVertical className="size-4" />
+      </Button>
+      {open && (
+        <>
+          <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-20 cursor-default" onClick={() => setOpen(false)} />
+          <div className="absolute top-9 right-0 z-30 w-44 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 py-1 shadow-xl">
+            {onGroupInfo && (
+              <button type="button" className={item} onClick={run(onGroupInfo)}>
+                <Users className="size-3.5" /> Group info
+              </button>
+            )}
+            <button type="button" className={item} onClick={run(onSearch)}>
+              <Search className="size-3.5" /> Search in chat
+            </button>
+            <button type="button" className={item} onClick={run(() => onToggle("pinned"))}>
+              <Pin className="size-3.5" /> {thread.pinned ? "Unpin" : "Pin"}
+            </button>
+            <button type="button" className={item} onClick={run(() => onToggle("muted"))}>
+              <BellOff className="size-3.5" /> {thread.muted ? "Unmute" : "Mute"}
+            </button>
+            <button type="button" className={item} onClick={run(() => onToggle("archived"))}>
+              <Archive className="size-3.5" /> {thread.archived ? "Unarchive" : "Archive"}
+            </button>
+            <label className={item}>
+              <Timer className="size-3.5" />
+              Disappearing
+              <select
+                aria-label="Disappearing messages"
+                value={thread.timer ?? 0}
+                onChange={(event) => {
+                  setOpen(false);
+                  onTimer(Number(event.target.value));
+                }}
+                className="ml-auto rounded bg-zinc-800 text-xs text-zinc-200"
+              >
+                <option value={0}>Off</option>
+                <option value={86400}>24 hours</option>
+                <option value={604800}>7 days</option>
+                <option value={7776000}>90 days</option>
+              </select>
+            </label>
+            {onBlock && (
+              <button type="button" className={`${item} text-rose-300`} onClick={run(onBlock)}>
+                <Ban className="size-3.5" /> Block
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

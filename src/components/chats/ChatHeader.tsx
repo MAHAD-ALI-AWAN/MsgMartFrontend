@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ChatThreadItem } from "@/data/chats";
+import { ChatMenu, type ChatMenuProps } from "./ChatMenu";
 import { SecurityCode } from "./SecurityCode";
 import { ThreadAvatar } from "./ThreadAvatar";
 
@@ -25,6 +26,8 @@ interface ChatHeaderProps {
   /** Presence or typing line for a chat with a person. */
   statusLine?: string;
   onCall?: (video: boolean) => void;
+  /** For chats with people. */
+  menu?: ChatMenuProps;
 }
 
 export function ChatHeader({
@@ -35,6 +38,7 @@ export function ChatHeader({
   loadSecurityCode,
   statusLine,
   onCall,
+  menu,
 }: ChatHeaderProps) {
   const [resetOpen, setResetOpen] = useState(false);
   const typing = thread.isAi && isAiTyping;
@@ -45,11 +49,11 @@ export function ChatHeader({
         <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="Back to chats" className="size-9 shrink-0 text-zinc-300 hover:bg-zinc-800 md:hidden">
           <ArrowLeft className="size-5" />
         </Button>
-        <ThreadAvatar className="size-10" initials={thread.avatarInitials} isAi={thread.isAi} online={thread.online} badgeRing="ring-zinc-900" />
+        <ThreadAvatar className="size-10" initials={thread.avatarInitials} image={thread.avatar} isAi={thread.isAi} online={thread.online} badgeRing="ring-zinc-900" />
         <div className="min-w-0">
           <div className="flex items-center gap-1"><p className="truncate text-[15px] font-semibold text-white">{thread.title}</p>{thread.isAi && <BadgeCheck className="size-4 shrink-0 text-emerald-400" />}</div>
           <p className="truncate text-xs text-zinc-400">
-            {thread.peerId ? <span className={statusLine === "online" || statusLine === "typing..." ? "text-emerald-400" : undefined}>{statusLine}</span> : typing ? <span className="text-emerald-400">typing...</span> : thread.online ? <span className="text-emerald-400">{thread.lastSeen}</span> : thread.lastSeen}
+            {thread.category === "people" ? <span className={statusLine === "online" || statusLine === "typing..." ? "text-emerald-400" : undefined}>{statusLine}</span> : typing ? <span className="text-emerald-400">typing...</span> : thread.online ? <span className="text-emerald-400">{thread.lastSeen}</span> : thread.lastSeen}
             {thread.subtitle && <><span className="text-zinc-600"> · </span>{thread.subtitle}</>}
           </p>
         </div>
@@ -79,6 +83,7 @@ export function ChatHeader({
           aria-label="Reset chat and clear locked deals"
           className="size-8 text-zinc-400 hover:text-emerald-300"
         ><RotateCcw className="size-4" /></Button>
+        {menu && <ChatMenu thread={thread} {...menu} />}
       </div>
 
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
@@ -86,7 +91,7 @@ export function ChatHeader({
           <DialogHeader>
             <DialogTitle className="text-base text-white">Reset this chat?</DialogTitle>
             <DialogDescription className="text-sm text-zinc-400">
-              {thread.peerId
+              {thread.category === "people"
                 ? "This deletes the chat from this device. The other person keeps their copy."
                 : "This will clear the current conversation and remove all locked deals for this thread."}
             </DialogDescription>

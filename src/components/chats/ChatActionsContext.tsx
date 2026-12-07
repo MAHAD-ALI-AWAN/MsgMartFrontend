@@ -25,6 +25,9 @@ export interface ChatActions {
   advanceOrder: (orderId: string) => void;
   retry: (messageId: string, text: string) => void;
   replyTo: (message: ChatMessageItem) => void;
+  edit: (message: ChatMessageItem) => void;
+  forward: (message: ChatMessageItem) => void;
+  star: (message: ChatMessageItem) => void;
   react: (message: ChatMessageItem, emoji: string) => void;
   remove: (message: ChatMessageItem, everyone: boolean) => void;
   lockSeller: (messageId: string, productName: string, currency: string, listing: import("@/data/chats").ChatSellerListing, lowestTotal: number) => void;

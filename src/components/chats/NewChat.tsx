@@ -8,13 +8,16 @@ import type { SecureStatus } from "@/hooks/use-secure-chat";
 
 interface NewChatProps {
   status: SecureStatus;
-  onUseHere: () => void;
+  /** Shown while waiting to be linked. */
+  code: string;
+  onUseOnly: () => void;
+  onRelink: () => void;
   /** Resolves with an error to show, or nothing once the chat is open. */
   onStart: (phone: string) => Promise<string | void>;
 }
 
 /** Starting a chat with another person, and why that may not be possible yet. */
-export function NewChat({ status, onUseHere, onStart }: NewChatProps) {
+export function NewChat({ status, code, onUseOnly, onRelink, onStart }: NewChatProps) {
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState("+92");
   const [error, setError] = useState("");
@@ -22,12 +25,24 @@ export function NewChat({ status, onUseHere, onStart }: NewChatProps) {
 
   if (status === "signed-out") return null;
 
-  if (status === "elsewhere") {
+  if (status === "pending") {
+    return (
+      <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-100">
+        <p>Link this device: on your other device open Settings, then Linked devices, and approve the code</p>
+        <p className="text-center font-mono text-lg tracking-widest" data-testid="link-code">{code}</p>
+        <p className="text-emerald-100/70">No other device any more? Use only this one; the others are signed out.</p>
+        <Button type="button" size="xs" onClick={onUseOnly} className="bg-emerald-600 text-white hover:bg-emerald-500">
+          Use only this device
+        </Button>
+      </div>
+    );
+  }
+  if (status === "removed") {
     return (
       <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100">
-        <p>Your messages go to another device. If you use them here, that device stops receiving, and old messages stay there.</p>
-        <Button type="button" size="xs" onClick={onUseHere} className="bg-emerald-600 text-white hover:bg-emerald-500">
-          Use messages here
+        <p>This device was removed from your account.</p>
+        <Button type="button" size="xs" onClick={onRelink} className="bg-emerald-600 text-white hover:bg-emerald-500">
+          Link again
         </Button>
       </div>
     );

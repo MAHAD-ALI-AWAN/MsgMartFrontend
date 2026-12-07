@@ -11,6 +11,8 @@ interface MessageListProps {
   isAiTyping: boolean;
   syncingMessageIds: Record<string, boolean>;
   onSendText: (text: string) => void;
+  /** Only messages containing this are shown. */
+  search?: string;
 }
 
 export function MessageList({
@@ -18,12 +20,22 @@ export function MessageList({
   isAiTyping,
   syncingMessageIds,
   onSendText,
+  search = "",
 }: MessageListProps) {
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [thread.id, thread.messages.length, isAiTyping]);
+
+  const query = search.trim().toLowerCase();
+  const shown = query
+    ? thread.messages.filter((msg) => `${msg.text} ${msg.media?.name ?? ""}`.toLowerCase().includes(query))
+    : thread.messages;
+  const nameOf = (userId?: number) => {
+    const member = thread.members?.find((item) => item.userId === userId);
+    return member ? member.name || member.phone : undefined;
+  };
 
   return (
     <div
@@ -44,9 +56,12 @@ export function MessageList({
           </Badge>
         </div>
 
-        {thread.messages.map((msg) => (
+        {query && shown.length === 0 && <p className="text-center text-xs text-zinc-500">No messages found.</p>}
+
+        {shown.map((msg) => (
           <MessageBubble
             key={msg.id}
+            senderName={thread.groupId && msg.sender === "other" ? nameOf(msg.from) : undefined}
             message={msg}
             isAiThread={Boolean(thread.isAi)}
             isSyncingProducts={Boolean(syncingMessageIds[msg.id])}

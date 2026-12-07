@@ -5,36 +5,16 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, CloudUpload, History, Lock, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { ChatThreadItem } from "@/data/chats";
 import { useThreadsStore } from "@/hooks/use-user-data";
-import { openBackup, sealBackup } from "@/lib/e2ee/crypto-files";
+import { isPeople } from "@/lib/e2ee/apply";
+import { autoBackupOn, backUp as upload, backupCall as call, turnOffAutoBackup, turnOnAutoBackup, type Backup } from "@/lib/e2ee/auto-backup";
+import { backupKey, openBackup } from "@/lib/e2ee/crypto-files";
 import { mergeThreads } from "@/lib/e2ee/merge";
 import { useIsClient } from "@/lib/local-store";
-import { getAccessToken, useSession } from "@/lib/session";
+import { useSession, userKeyOf } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const MIN_PASSWORD = 8;
-
-interface Backup {
-  version: 1;
-  threads: ChatThreadItem[];
-}
-
-async function call(path: string, method: string, body?: BodyInit) {
-  const response = await fetch(`/api/messages/${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${getAccessToken()}`,
-      ...(body ? { "Content-Type": "application/octet-stream" } : {}),
-    },
-    body,
-  });
-  if (!response.ok) {
-    const data = (await response.json().catch(() => ({}))) as { message?: string };
-    throw new Error(data.message ?? "The backup service is unavailable.");
-  }
-  return response;
-}
 
 export default function BackupPage() {
   const isClient = useIsClient();
@@ -47,7 +27,10 @@ export default function BackupPage() {
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const signedIn = Boolean(session?.accessToken);
-  const people = threads.filter((thread) => thread.peerId);
+  const people = threads.filter(isPeople);
+  const userKey = userKeyOf(session);
+  const [auto, setAuto] = useState(false);
+  const [wantAuto, setWantAuto] = useState(false);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -56,10 +39,13 @@ export default function BackupPage() {
       .then((response) => response.json())
       .then((info: { savedAt: string | null }) => active && setSavedAt(info.savedAt))
       .catch(() => undefined);
+    autoBackupOn(userKey)
+      .then((on) => active && setAuto(on))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [signedIn, version]);
+  }, [signedIn, userKey, version]);
 
   async function run(working: string, task: () => Promise<string>) {
     setBusy(true);
@@ -79,9 +65,17 @@ export default function BackupPage() {
   const backUp = () =>
     run("Encrypting your chats...", async () => {
       // Encrypted here; the password never leaves this device.
-      const bytes = await sealBackup({ version: 1, threads: people } satisfies Backup, password);
-      await call("backup", "PUT", bytes);
-      return `Backed up ${people.length} ${people.length === 1 ? "chat" : "chats"}.`;
+      const count = wantAuto || auto
+        ? await turnOnAutoBackup(userKey, password, threads)
+        : await upload(threads, await backupKey(password));
+      return `Backed up ${count} ${count === 1 ? "chat" : "chats"}.`;
+    });
+
+  const stopAuto = () =>
+    run("Turning off...", async () => {
+      await turnOffAutoBackup(userKey);
+      setWantAuto(false);
+      return "Daily backup is off.";
     });
 
   const restore = () =>
@@ -95,6 +89,7 @@ export default function BackupPage() {
   const remove = () =>
     run("Deleting...", async () => {
       await call("backup", "DELETE");
+      await turnOffAutoBackup(userKey);
       return "The backup was deleted.";
     });
 
@@ -120,7 +115,7 @@ export default function BackupPage() {
               <Lock className="mt-0.5 size-5 shrink-0 text-emerald-400" />
               <p>
                 Your chats with people are locked with your password before they leave this device. If you forget the password,
-                nobody can open the backup. Photos and files can be restored for 30 days after they were sent.
+                nobody can open the backup. Photos and files can be restored for 30 days after they were sent. Daily backup runs while MsgMart is open.
               </p>
             </div>
 
@@ -132,6 +127,20 @@ export default function BackupPage() {
               <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={`Backup password (at least ${MIN_PASSWORD} characters)`} aria-label="Backup password" autoComplete="new-password" className="border-zinc-800 bg-zinc-900 text-white" />
               <Input type="password" value={repeat} onChange={(event) => setRepeat(event.target.value)} placeholder="Repeat it to make a backup" aria-label="Repeat backup password" autoComplete="new-password" className="border-zinc-800 bg-zinc-900 text-white" />
             </div>
+
+            {auto ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-emerald-300">
+                Daily backup is on.
+                <Button type="button" variant="ghost" size="xs" onClick={stopAuto} disabled={busy} className="text-zinc-400">
+                  Turn off
+                </Button>
+              </p>
+            ) : (
+              <label className="flex items-center gap-2 text-sm text-zinc-300">
+                <input type="checkbox" checked={wantAuto} onChange={(event) => setWantAuto(event.target.checked)} className="size-4 accent-emerald-500" />
+                Back up every day with this password
+              </label>
+            )}
 
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={backUp} disabled={busy || password.length < MIN_PASSWORD || password !== repeat || people.length === 0} className="bg-emerald-600 text-white hover:bg-emerald-500">

@@ -1,4 +1,4 @@
-import { CheckCheck, Sparkles } from "lucide-react";
+import { BellOff, CheckCheck, Sparkles, Pin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { ChatThreadItem } from "@/data/chats";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ export function ThreadListItem({
   onSelect,
 }: ThreadListItemProps) {
   // Chats with people show blue ticks only once the message has been read.
-  const unread = thread.peerId !== undefined && thread.messages.at(-1)?.status !== "read";
+  const unread = thread.category === "people" && thread.messages.at(-1)?.status !== "read";
 
   return (
     <button
@@ -30,6 +30,7 @@ export function ThreadListItem({
       <ThreadAvatar
         className="size-11"
         initials={thread.avatarInitials}
+        image={thread.avatar}
         isAi={thread.isAi}
         online={thread.online}
       />
@@ -62,6 +63,8 @@ export function ThreadListItem({
               <CheckCheck className={cn("h-3.5 w-3.5 shrink-0", unread ? "text-zinc-500" : "text-sky-400")} />
             )}
             <span className="truncate">{thread.lastMessage}</span>
+            {thread.muted && <BellOff className="size-3 shrink-0 text-zinc-500" aria-label="Muted" />}
+            {thread.pinned && <Pin className="size-3 shrink-0 text-zinc-500" aria-label="Pinned" />}
           </div>
 
           {thread.unreadCount > 0 ? (

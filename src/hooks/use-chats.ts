@@ -27,6 +27,7 @@ import {
 import { useLockedDeals } from "@/hooks/use-social";
 import { usePriceWatch } from "@/hooks/use-price-watch";
 import { usePeerChat } from "@/hooks/use-peer-chat";
+import { isPeople } from "@/lib/e2ee/apply";
 import { showNotification } from "@/lib/notify";
 import { nowTime } from "@/lib/time";
 import { getAccessToken } from "@/lib/session";
@@ -35,6 +36,8 @@ const AI_THREAD_ID = "ai-shopper";
 const MIN_TYPING_MS = 500;
 const MAX_MESSAGES_PER_THREAD = 200;
 const MAX_TEXT = 500;
+// Messages between people may be longer than questions to the AI.
+const MAX_PEER_TEXT = 2000;
 const AUTO_SYNC_CONCURRENCY = 2;
 
 export interface CheckoutTarget {
@@ -130,11 +133,11 @@ export function useChats(initialQuery: string) {
     Record<string, boolean>
   >({});
   const autoSyncQueue = useRef<Set<string>>(new Set());
+  const [forwarding, setForwarding] = useState<ChatMessageItem | null>(null);
 
   const activeThread =
     threads.find((t) => t.id === activeThreadId) ?? threads[0];
   const peer = usePeerChat({
-    threads,
     setThreads,
     activeThread,
     // On phones the list covers the conversation until a chat is opened.
@@ -142,19 +145,26 @@ export function useChats(initialQuery: string) {
   });
   const isAiTyping = pendingAi > 0;
 
-  const filteredThreads = threads.filter((thread) => {
+  const matching = threads.filter((thread) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       thread.title.toLowerCase().includes(q) ||
       thread.lastMessage.toLowerCase().includes(q) ||
-      thread.subtitle.toLowerCase().includes(q);
+      thread.subtitle.toLowerCase().includes(q) ||
+      (q.length > 1 && thread.messages.some((message) => message.text.toLowerCase().includes(q)));
 
     if (!matchesSearch) return false;
+    // Archived chats stay out of the way unless asked for.
+    if (activeFilter === "archived") return Boolean(thread.archived);
+    if (thread.archived && !q) return false;
     if (activeFilter === "unread") return thread.unreadCount > 0;
     if (activeFilter === "ai") return thread.category === "ai";
     if (activeFilter === "people") return thread.category === "people";
     return true;
   });
+  // Pinned first, then the assistant, then whoever wrote last.
+  const rank = (thread: ChatThreadItem) => (thread.pinned ? 2 : thread.isAi ? 1 : 0);
+  const filteredThreads = [...matching].sort((a, b) => rank(b) - rank(a) || (b.lastAt ?? 0) - (a.lastAt ?? 0));
 
   /** Latest selection that has not been checked out yet. */
   function findOpenSelection(thread: ChatThreadItem): CheckoutTarget | null {
@@ -336,11 +346,11 @@ export function useChats(initialQuery: string) {
   }
 
   async function sendTextToActiveThread(rawText: string) {
-    const trimmed = rawText.trim().slice(0, MAX_TEXT);
+    const thread = activeThread;
+    const trimmed = rawText.trim().slice(0, isPeople(thread) ? MAX_PEER_TEXT : MAX_TEXT);
     if (!trimmed) return;
 
-    const thread = activeThread;
-    if (thread.peerId) {
+    if (isPeople(thread)) {
       await peer.sendText(thread, trimmed);
       return;
     }
@@ -356,7 +366,7 @@ export function useChats(initialQuery: string) {
 
   async function retry(messageId: string, text: string) {
     const thread = activeThread;
-    if (thread.peerId) return peer.resend(thread, messageId);
+    if (isPeople(thread)) return peer.resend(thread, messageId);
     updateThread(thread.id, (t) => ({
       ...t,
       messages: t.messages.filter((m) => m.id !== messageId),
@@ -512,8 +522,9 @@ export function useChats(initialQuery: string) {
   }
 
   function resetThread(threadId: string) {
-    // A chat with a person is removed from this device only.
-    if (threads.find((t) => t.id === threadId)?.peerId) {
+    // A chat with people is removed from this device only.
+    const target = threads.find((t) => t.id === threadId);
+    if (target && isPeople(target)) {
       setThreads((prev) => prev.filter((t) => t.id !== threadId));
       setActiveThreadId(AI_THREAD_ID);
       setMobileShowChat(false);
@@ -717,6 +728,12 @@ export function useChats(initialQuery: string) {
     advanceOrder,
     retry: (messageId, text) => void retry(messageId, text),
     replyTo: peer.startReply,
+    edit: (message) => {
+      peer.startEdit(message);
+      setMessageText(message.text);
+    },
+    forward: setForwarding,
+    star: peer.star,
     react: peer.react,
     remove: peer.remove,
     lockSeller: (messageId, productName, currency, listing, lowestTotal) => {
@@ -780,8 +797,20 @@ export function useChats(initialQuery: string) {
     },
   };
 
+  /** Pin, mute or archive. */
+  function toggleThread(threadId: string, key: "pinned" | "muted" | "archived") {
+    updateThread(threadId, (t) => ({ ...t, [key]: !t[key] }));
+  }
+
   return {
     peer,
+    forwarding,
+    closeForward: () => setForwarding(null),
+    toggleThread,
+    cancelEdit: () => {
+      peer.cancelEdit();
+      setMessageText("");
+    },
     startPeerChat,
     decideRequest,
     threads,

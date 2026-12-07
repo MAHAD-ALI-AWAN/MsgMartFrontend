@@ -4,7 +4,7 @@ import type { ChatThreadItem } from "@/data/chats";
 export function mergeThreads(current: ChatThreadItem[], restored: ChatThreadItem[]): ChatThreadItem[] {
   let next = current;
   for (const old of restored) {
-    if (!old.peerId || !Array.isArray(old.messages)) continue;
+    if ((!old.peerId && !old.groupId) || !Array.isArray(old.messages)) continue;
     const here = next.find((thread) => thread.id === old.id);
     if (!here) {
       next = [...next, { ...old, unreadCount: 0 }];

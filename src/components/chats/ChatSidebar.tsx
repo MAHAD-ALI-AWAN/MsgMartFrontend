@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { Bell, Bookmark, CloudUpload, LogOut, MoreVertical, Search, Trash2, X } from "lucide-react";
+import { MoreVertical, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,8 +16,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChatThreadItem } from "@/data/chats";
-import { stopPush } from "@/lib/push";
-import { clearSession, useSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import type { SecureStatus } from "@/hooks/use-secure-chat";
 import { cn } from "@/lib/utils";
 import { NewChat } from "./NewChat";
@@ -36,8 +34,12 @@ interface ChatSidebarProps {
   onSelectThread: (threadId: string) => void;
   onResetActiveChat: () => void;
   secureStatus: SecureStatus;
-  onUseHere: () => void;
+  linkCode: string;
+  onUseOnly: () => void;
+  onRelink: () => void;
   onStartChat: (phone: string) => Promise<string | void>;
+  /** The button that makes a group. */
+  newGroup?: React.ReactNode;
   className?: string;
 }
 
@@ -52,8 +54,11 @@ export function ChatSidebar({
   onSelectThread,
   onResetActiveChat,
   secureStatus,
-  onUseHere,
+  linkCode,
+  onUseOnly,
+  onRelink,
   onStartChat,
+  newGroup,
   className,
 }: ChatSidebarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -115,30 +120,6 @@ export function ChatSidebar({
             )}
 
             <div className="mx-1 border-t border-zinc-800 pt-1">
-              <Link
-                href="/alerts"
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
-              >
-                <Bell className="size-4 text-zinc-400" />
-                Price alerts
-              </Link>
-              <Link
-                href="/saved"
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
-              >
-                <Bookmark className="size-4 text-zinc-400" />
-                Saved products
-              </Link>
-              <Link
-                href="/backup"
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
-              >
-                <CloudUpload className="size-4 text-zinc-400" />
-                Chat backup
-              </Link>
               <button
                 type="button"
                 onClick={() => {
@@ -150,30 +131,6 @@ export function ChatSidebar({
                 <Trash2 className="size-4 text-zinc-400" />
                 Clear active chat
               </button>
-              {session ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Reads the token before the session is cleared.
-                    void stopPush().catch(() => undefined);
-                    clearSession();
-                    setMenuOpen(false);
-                  }}
-                  className="flex w-full items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
-                >
-                  <LogOut className="size-4 text-zinc-400" />
-                  Logout
-                </button>
-              ) : (
-                <Link
-                  href="/login"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
-                >
-                  <LogOut className="size-4 text-zinc-400" />
-                  Login
-                </Link>
-              )}
             </div>
           </div>
         </>
@@ -211,7 +168,8 @@ export function ChatSidebar({
       </Dialog>
 
       <div className="shrink-0 space-y-2 border-b border-zinc-800/60 px-3 py-2.5">
-        <NewChat status={secureStatus} onUseHere={onUseHere} onStart={onStartChat} />
+        <NewChat status={secureStatus} code={linkCode} onUseOnly={onUseOnly} onRelink={onRelink} onStart={onStartChat} />
+        {newGroup}
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
           <Input
@@ -237,7 +195,7 @@ export function ChatSidebar({
 
         <Tabs value={activeFilter} onValueChange={(value) => onFilterChange(value as FilterTab)}>
           <TabsList className="group-data-horizontal/tabs:h-auto w-full justify-start gap-1.5 overflow-x-auto overflow-y-hidden bg-transparent p-0">
-            {FILTER_TABS.filter((tab) => tab.id !== "people" || contacts > 0).map((tab) => (
+            {FILTER_TABS.filter((tab) => (tab.id !== "people" || contacts > 0) && (tab.id !== "archived" || threads.some((t) => t.archived))).map((tab) => (
               <TabsTrigger
                 key={tab.id}
                 value={tab.id}

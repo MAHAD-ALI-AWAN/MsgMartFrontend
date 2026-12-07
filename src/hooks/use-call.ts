@@ -18,11 +18,11 @@ export interface CallView {
   cameraOff: boolean;
 }
 
-const RING_MS = 45 * 1000;
+export const RING_MS = 45 * 1000;
 const ICE_WAIT_MS = 4000;
 
 // STUN lets two devices find each other. Strict networks also need a TURN relay.
-function iceServers(): RTCIceServer[] {
+export function iceServers(): RTCIceServer[] {
   const servers: RTCIceServer[] = [{ urls: process.env.NEXT_PUBLIC_STUN_URL ?? "stun:stun.l.google.com:19302" }];
   const turn = process.env.NEXT_PUBLIC_TURN_URL;
   if (turn) {
@@ -32,7 +32,7 @@ function iceServers(): RTCIceServer[] {
 }
 
 /** One message carries every network candidate, so wait for them to be collected. */
-function gathered(connection: RTCPeerConnection) {
+export function gathered(connection: RTCPeerConnection) {
   return new Promise<void>((resolve) => {
     if (connection.iceGatheringState === "complete") return resolve();
     const timer = setTimeout(resolve, ICE_WAIT_MS);
@@ -57,8 +57,10 @@ interface Active {
 
 export function useCall(options: {
   send: (peerId: number, signal: CallSignal, silent: boolean) => Promise<unknown>;
-  /** Writes a line such as "Missed video call" into the chat. */
-  log: (peerId: number, text: string) => void;
+  /** Writes a line such as "Missed video call" into the chat and the call list. */
+  log: (peerId: number, text: string, info: { video: boolean; outgoing: boolean; missed: boolean }) => void;
+  /** Tells my other devices that this one dealt with the ringing. */
+  taken: (signal: CallSignal) => void;
 }) {
   const [call, setCall] = useState<CallView | null>(null);
   const [error, setError] = useState("");
@@ -79,7 +81,11 @@ export function useCall(options: {
     const kind = current.video ? "Video call" : "Voice call";
     const seconds = current.connectedAt ? Math.round((Date.now() - current.connectedAt) / 1000) : 0;
     const length = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    latest.current.log(current.peerId, current.connectedAt ? `${kind} · ${length}` : `${kind} · ${note ?? "not answered"}`);
+    latest.current.log(current.peerId, current.connectedAt ? `${kind} · ${length}` : `${kind} · ${note ?? "not answered"}`, {
+      video: current.video,
+      outgoing: !current.offer,
+      missed: !current.connectedAt,
+    });
   }, []);
 
   const signal = (peerId: number, value: CallSignal, silent = true) =>
@@ -148,6 +154,7 @@ export function useCall(options: {
     const current = active.current;
     if (!current?.offer || current.connection) return;
     clearTimeout(current.timer);
+    latest.current.taken({ action: "taken", callId: current.callId });
     setCall((view) => view && { ...view, phase: "connecting" });
     try {
       const stream = await media(current.video);
@@ -171,7 +178,7 @@ export function useCall(options: {
     const current = active.current;
     if (value.action === "offer") {
       if (Date.now() - Date.parse(sentAt) > RING_MS) {
-        latest.current.log(peerId, `Missed ${value.video ? "video" : "voice"} call`);
+        latest.current.log(peerId, `Missed ${value.video ? "video" : "voice"} call`, { video: Boolean(value.video), outgoing: false, missed: true });
       } else if (current) {
         void signal(peerId, { action: "busy", callId: value.callId });
       } else if (value.sdp) {
@@ -197,6 +204,15 @@ export function useCall(options: {
     }
   }
 
+  /** Another of my devices answered or declined. */
+  function takenElsewhere(callId: string) {
+    const current = active.current;
+    if (!current || current.callId !== callId || current.connection) return;
+    active.current = null;
+    clearTimeout(current.timer);
+    setCall(null);
+  }
+
   function toggle(kind: "audio" | "video") {
     const tracks = active.current?.stream?.getTracks().filter((track) => track.kind === kind) ?? [];
     tracks.forEach((track) => (track.enabled = !track.enabled));
@@ -205,7 +221,13 @@ export function useCall(options: {
 
   useEffect(() => () => hangUp(), [hangUp]);
 
-  return { call, error, clearError: () => setError(""), start, accept, receive, hangUp: () => hangUp(active.current?.offer ? "declined" : undefined), toggle };
+  function decline() {
+    const current = active.current;
+    if (current?.offer && !current.connection) latest.current.taken({ action: "taken", callId: current.callId });
+    hangUp(current?.offer ? "declined" : undefined);
+  }
+
+  return { call, error, clearError: () => setError(""), start, accept, receive, hangUp: decline, takenElsewhere, toggle };
 }
 
 export type Calls = ReturnType<typeof useCall>;

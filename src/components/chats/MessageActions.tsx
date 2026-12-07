@@ -1,19 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { MoreVertical, Reply, Trash2 } from "lucide-react";
+import { Copy, Forward, MoreVertical, Pencil, Reply, Star, Trash2 } from "lucide-react";
 import type { ChatMessageItem } from "@/data/chats";
+import { EDIT_MS } from "@/hooks/use-peer-chat";
 import { useChatActions } from "./ChatActionsContext";
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 const item = "flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-800";
 
-/** Reply, react and delete for a message in a chat with a person. */
+/** What can be done with one message between people. */
 export function MessageActions({ message }: { message: ChatMessageItem }) {
-  const { replyTo, react, remove } = useChatActions();
+  const { replyTo, react, remove, edit, forward, star } = useChatActions();
   const [open, setOpen] = useState(false);
   const mine = message.sender === "buyer";
+  // Checked when the menu opens, so rendering stays free of the clock.
+  const [editable, setEditable] = useState(false);
+  const toggle = () => {
+    setEditable(mine && !message.deleted && !message.media && !message.error && Date.now() - (message.sentAt ?? 0) < EDIT_MS);
+    setOpen((value) => !value);
+  };
   const run = (action: () => void) => () => {
     setOpen(false);
     action();
@@ -21,7 +28,7 @@ export function MessageActions({ message }: { message: ChatMessageItem }) {
 
   return (
     <div className="relative self-center">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-label="Message options" aria-expanded={open} className="rounded p-1 text-zinc-600 hover:text-zinc-300">
+      <button type="button" onClick={toggle} aria-label="Message options" aria-expanded={open} className="rounded p-1 text-zinc-600 hover:text-zinc-300">
         <MoreVertical className="size-3.5" />
       </button>
       {open && (
@@ -40,6 +47,22 @@ export function MessageActions({ message }: { message: ChatMessageItem }) {
                 <button type="button" onClick={run(() => replyTo(message))} className={item}>
                   <Reply className="size-3.5" /> Reply
                 </button>
+                <button type="button" onClick={run(() => forward(message))} className={item}>
+                  <Forward className="size-3.5" /> Forward
+                </button>
+                <button type="button" onClick={run(() => star(message))} className={item}>
+                  <Star className="size-3.5" /> {message.starred ? "Unstar" : "Star"}
+                </button>
+                {message.text && (
+                  <button type="button" onClick={run(() => void navigator.clipboard.writeText(message.text))} className={item}>
+                    <Copy className="size-3.5" /> Copy
+                  </button>
+                )}
+                {editable && (
+                  <button type="button" onClick={run(() => edit(message))} className={item}>
+                    <Pencil className="size-3.5" /> Edit
+                  </button>
+                )}
               </>
             )}
             <button type="button" onClick={run(() => remove(message, false))} className={item}>

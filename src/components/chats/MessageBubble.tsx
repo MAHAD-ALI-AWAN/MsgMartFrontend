@@ -1,4 +1,4 @@
-import { Check, CheckCheck, RotateCcw, Sparkles } from "lucide-react";
+import { Check, CheckCheck, RotateCcw, Sparkles, Star, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ChatMessageItem } from "@/data/chats";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,8 @@ interface MessageBubbleProps {
   isAiThread: boolean;
   isSyncingProducts?: boolean;
   onSendText: (text: string) => void;
+  /** Who wrote it, shown in groups. */
+  senderName?: string;
 }
 
 export function MessageBubble({
@@ -27,6 +29,7 @@ export function MessageBubble({
   isAiThread,
   isSyncingProducts,
   onSendText,
+  senderName,
 }: MessageBubbleProps) {
   const isBuyer = message.sender === "buyer";
   const products = isAiThread ? (message.products ?? []) : [];
@@ -51,6 +54,8 @@ export function MessageBubble({
               : "rounded-bl-md border border-zinc-800 bg-zinc-900 text-zinc-100"
           )}
         >
+          {senderName && <p className="mb-0.5 text-xs font-semibold text-emerald-300">{senderName}</p>}
+          {message.forwarded && <p className="mb-0.5 text-[11px] italic opacity-60">↪ Forwarded</p>}
           {message.replyTo && (
             <p className="mb-1 line-clamp-2 rounded-md border-l-2 border-emerald-300 bg-black/20 px-2 py-1 text-xs opacity-80">{message.replyTo}</p>
           )}
@@ -72,10 +77,9 @@ export function MessageBubble({
               Retry
             </Button>
           )}
-          {(message.reactions?.me || message.reactions?.them) && (
+          {Object.values(message.reactions ?? {}).some(Boolean) && (
             <p className="mt-1 w-fit rounded-full bg-zinc-950/60 px-2 py-0.5 text-sm">
-              {message.reactions.them}
-              {message.reactions.me}
+              {Object.values(message.reactions ?? {}).filter(Boolean).join("")}
             </p>
           )}
           <div
@@ -84,6 +88,9 @@ export function MessageBubble({
               isBuyer ? "text-emerald-100/80" : "text-zinc-500"
             )}
           >
+            {message.starred && <Star className="size-3 fill-current" aria-label="Starred" />}
+            {message.expiresAt && <Timer className="size-3" aria-label="Disappearing" />}
+            {message.edited && <span>edited</span>}
             <span>{message.timestamp}</span>
             {isBuyer && !message.error && !message.deleted && (isAiThread || message.status) &&
               // One tick: sent. Two: delivered. Two blue: read.

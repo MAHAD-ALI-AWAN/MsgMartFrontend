@@ -57,12 +57,21 @@ async function passwordKey(password: string, salt: Uint8Array<ArrayBuffer>) {
   );
 }
 
-/** Layout: "MMB1", 16 bytes of salt, 12 of IV, then the ciphertext. */
-export async function sealBackup(data: unknown, password: string): Promise<Uint8Array<ArrayBuffer>> {
+export interface BackupKey {
+  key: CryptoKey;
+  salt: Uint8Array<ArrayBuffer>;
+}
+
+export async function backupKey(password: string): Promise<BackupKey> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
+  return { salt, key: await passwordKey(password, salt) };
+}
+
+/** Layout: "MMB1", 16 bytes of salt, 12 of IV, then the ciphertext. */
+export async function sealWithKey(data: unknown, { key, salt }: BackupKey): Promise<Uint8Array<ArrayBuffer>> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const plain = new TextEncoder().encode(JSON.stringify(data));
-  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await passwordKey(password, salt), plain));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
   const out = new Uint8Array(32 + cipher.length);
   out.set(MAGIC, 0);
   out.set(salt, 4);
@@ -70,6 +79,8 @@ export async function sealBackup(data: unknown, password: string): Promise<Uint8
   out.set(cipher, 32);
   return out;
 }
+
+export const sealBackup = async (data: unknown, password: string) => sealWithKey(data, await backupKey(password));
 
 export async function openBackup<T>(bytes: ArrayBuffer, password: string): Promise<T> {
   const all = new Uint8Array(bytes);
