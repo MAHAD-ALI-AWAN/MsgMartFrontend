@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Bell, Bookmark, LogOut, MoreVertical, Search, Trash2, X } from "lucide-react";
+import { Bell, Bookmark, CloudUpload, LogOut, MoreVertical, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +19,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChatThreadItem } from "@/data/chats";
 import { stopPush } from "@/lib/push";
 import { clearSession, useSession } from "@/lib/session";
+import type { SecureStatus } from "@/hooks/use-secure-chat";
 import { cn } from "@/lib/utils";
+import { NewChat } from "./NewChat";
 import { ThreadListItem } from "./ThreadListItem";
 import { FILTER_TABS, type FilterTab } from "./types";
 
@@ -33,6 +35,9 @@ interface ChatSidebarProps {
   onFilterChange: (filter: FilterTab) => void;
   onSelectThread: (threadId: string) => void;
   onResetActiveChat: () => void;
+  secureStatus: SecureStatus;
+  onUseHere: () => void;
+  onStartChat: (phone: string) => Promise<string | void>;
   className?: string;
 }
 
@@ -46,12 +51,17 @@ export function ChatSidebar({
   onFilterChange,
   onSelectThread,
   onResetActiveChat,
+  secureStatus,
+  onUseHere,
+  onStartChat,
   className,
 }: ChatSidebarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const session = useSession();
   const activeThread = threads.find((thread) => thread.id === activeThreadId);
+
+  const contacts = threads.filter((thread) => thread.category === "people").length;
 
   return (
     <aside
@@ -68,7 +78,7 @@ export function ChatSidebar({
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-white">Chats</p>
             <p className="truncate text-[11px] text-zinc-400">
-              1 AI shopper · {Math.max(0, threads.length - 1)} contacts
+              {contacts > 0 ? `1 AI shopper · ${contacts} ${contacts === 1 ? "contact" : "contacts"}` : "AI shopper"}
             </p>
           </div>
         </div>
@@ -120,6 +130,14 @@ export function ChatSidebar({
               >
                 <Bookmark className="size-4 text-zinc-400" />
                 Saved products
+              </Link>
+              <Link
+                href="/backup"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
+              >
+                <CloudUpload className="size-4 text-zinc-400" />
+                Chat backup
               </Link>
               <button
                 type="button"
@@ -193,13 +211,14 @@ export function ChatSidebar({
       </Dialog>
 
       <div className="shrink-0 space-y-2 border-b border-zinc-800/60 px-3 py-2.5">
+        <NewChat status={secureStatus} onUseHere={onUseHere} onStart={onStartChat} />
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
           <Input
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search AI chat, friends or family"
+            placeholder="Search chats"
             className="h-8 border-zinc-800 bg-zinc-900 pr-8 pl-8 text-xs text-white placeholder:text-zinc-500 focus-visible:border-emerald-500/50 focus-visible:ring-0"
           />
           {searchQuery && (
@@ -217,8 +236,8 @@ export function ChatSidebar({
         </div>
 
         <Tabs value={activeFilter} onValueChange={(value) => onFilterChange(value as FilterTab)}>
-          <TabsList className="group-data-horizontal/tabs:h-auto w-full justify-start gap-1.5 overflow-x-auto bg-transparent p-0">
-            {FILTER_TABS.map((tab) => (
+          <TabsList className="group-data-horizontal/tabs:h-auto w-full justify-start gap-1.5 overflow-x-auto overflow-y-hidden bg-transparent p-0">
+            {FILTER_TABS.filter((tab) => tab.id !== "people" || contacts > 0).map((tab) => (
               <TabsTrigger
                 key={tab.id}
                 value={tab.id}

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { ChatDealSelection, ChatOrder, ChatSpecCategory } from "@/data/chats";
+import type { ChatDealSelection, ChatMessageItem, ChatOrder, ChatSpecCategory } from "@/data/chats";
 
 export interface SpecFormSubmission {
   category: ChatSpecCategory;
@@ -24,6 +24,9 @@ export interface ChatActions {
   startCheckout: (messageId: string, selection: ChatDealSelection) => void;
   advanceOrder: (orderId: string) => void;
   retry: (messageId: string, text: string) => void;
+  replyTo: (message: ChatMessageItem) => void;
+  react: (message: ChatMessageItem, emoji: string) => void;
+  remove: (message: ChatMessageItem, everyone: boolean) => void;
   lockSeller: (messageId: string, productName: string, currency: string, listing: import("@/data/chats").ChatSellerListing, lowestTotal: number) => void;
   showLocalComparison: (messageId: string, product: import("@/data/chats").ChatProductCard) => void;
 }

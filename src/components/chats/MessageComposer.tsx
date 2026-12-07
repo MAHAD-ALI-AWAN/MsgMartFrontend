@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Attachments } from "./Attachments";
 import { Input } from "@/components/ui/input";
 import { useIsClient } from "@/lib/local-store";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,8 @@ interface MessageComposerProps {
   placeholder: string;
   /** Show the voice-input controls (AI thread only). */
   voice?: boolean;
+  /** Set for chats with people, which can carry files. */
+  onFile?: (file: File) => void;
 }
 
 export function MessageComposer({
@@ -56,6 +59,7 @@ export function MessageComposer({
   onSubmit,
   placeholder,
   voice = false,
+  onFile,
 }: MessageComposerProps) {
   const hasText = value.trim().length > 0;
   const isClient = useIsClient();
@@ -113,10 +117,11 @@ export function MessageComposer({
         </p>
       )}
       <div className="flex items-center gap-2">
+        {onFile && <Attachments onFile={onFile} />}
         <Input
           type="text"
           value={value}
-          maxLength={500}
+          maxLength={onFile ? 2000 : 500}
           onChange={(e) => onChange(e.target.value)}
           placeholder={listening ? "Listening..." : placeholder}
           className="h-10 min-w-0 flex-1 rounded-full border-zinc-800 bg-zinc-950 px-4 text-base text-white placeholder:text-zinc-500 focus-visible:border-emerald-500/50 focus-visible:ring-0 sm:text-sm"

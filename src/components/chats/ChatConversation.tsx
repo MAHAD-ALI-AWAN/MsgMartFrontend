@@ -4,6 +4,7 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageComposer } from "./MessageComposer";
 import { MessageList } from "./MessageList";
 import { QuickReplies } from "./QuickReplies";
+import { Button } from "@/components/ui/button";
 
 interface ChatConversationProps {
   thread: ChatThreadItem;
@@ -15,6 +16,17 @@ interface ChatConversationProps {
   onQuickReply: (text: string) => void;
   onBack: () => void;
   onReset: () => void;
+  loadSecurityCode: () => Promise<string>;
+  onDecide: (action: "accept" | "block") => void;
+  /** Only for chats with people. */
+  peer?: {
+    statusLine: string;
+    uploadNote: string;
+    replyText?: string;
+    onCancelReply: () => void;
+    onFile: (file: File) => void;
+    onCall?: (video: boolean) => void;
+  };
   className?: string;
 }
 
@@ -28,6 +40,9 @@ export function ChatConversation({
   onQuickReply,
   onBack,
   onReset,
+  loadSecurityCode,
+  onDecide,
+  peer,
   className,
 }: ChatConversationProps) {
   return (
@@ -42,6 +57,9 @@ export function ChatConversation({
         isAiTyping={isAiTyping}
         onBack={onBack}
         onReset={onReset}
+        loadSecurityCode={loadSecurityCode}
+        statusLine={peer?.statusLine}
+        onCall={peer?.onCall}
       />
 
       <MessageList
@@ -53,17 +71,46 @@ export function ChatConversation({
 
       <QuickReplies replies={thread.quickReplies} onSelect={onQuickReply} />
 
-      <MessageComposer
-        value={messageText}
-        onChange={onMessageTextChange}
-        onSubmit={onSendMessage}
-        voice={Boolean(thread.isAi)}
-        placeholder={
-          thread.isAi
-            ? "Ask for a product or price..."
-            : `Message ${thread.title}`
-        }
-      />
+      {peer?.replyText !== undefined && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300">
+          <p className="min-w-0 flex-1 truncate border-l-2 border-emerald-400 pl-2">{peer.replyText}</p>
+          <Button type="button" variant="ghost" size="xs" onClick={peer.onCancelReply} className="text-zinc-400">
+            Cancel
+          </Button>
+        </div>
+      )}
+      {peer?.uploadNote && (
+        <p className="shrink-0 border-t border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-400" role="status">
+          {peer.uploadNote}
+        </p>
+      )}
+
+      {thread.request ? (
+        <div className="shrink-0 space-y-2 border-t border-zinc-800 bg-zinc-900 p-3 text-center">
+          <p className="text-sm text-zinc-300">{thread.title} is not in your chats yet. Accept to reply.</p>
+          <div className="flex justify-center gap-2">
+            <Button type="button" variant="outline" onClick={() => onDecide("block")} className="border-rose-500/40 bg-zinc-900 text-rose-300 hover:bg-rose-500/10">
+              Block
+            </Button>
+            <Button type="button" onClick={() => onDecide("accept")} className="bg-emerald-600 text-white hover:bg-emerald-500">
+              Accept
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <MessageComposer
+          value={messageText}
+          onChange={onMessageTextChange}
+          onSubmit={onSendMessage}
+          voice={Boolean(thread.isAi)}
+          onFile={peer?.onFile}
+          placeholder={
+            thread.isAi
+              ? "Ask for a product or price..."
+              : `Message ${thread.title}`
+          }
+        />
+      )}
     </section>
   );
 }

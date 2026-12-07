@@ -26,6 +26,7 @@ import {
 } from "@/hooks/use-user-data";
 import { useLockedDeals } from "@/hooks/use-social";
 import { usePriceWatch } from "@/hooks/use-price-watch";
+import { usePeerChat } from "@/hooks/use-peer-chat";
 import { showNotification } from "@/lib/notify";
 import { nowTime } from "@/lib/time";
 import { getAccessToken } from "@/lib/session";
@@ -132,6 +133,13 @@ export function useChats(initialQuery: string) {
 
   const activeThread =
     threads.find((t) => t.id === activeThreadId) ?? threads[0];
+  const peer = usePeerChat({
+    threads,
+    setThreads,
+    activeThread,
+    // On phones the list covers the conversation until a chat is opened.
+    conversationShown: mobileShowChat || (typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches),
+  });
   const isAiTyping = pendingAi > 0;
 
   const filteredThreads = threads.filter((thread) => {
@@ -307,11 +315,35 @@ export function useChats(initialQuery: string) {
     }
   }
 
+  async function startPeerChat(phone: string): Promise<string | void> {
+    try {
+      setActiveThreadId(await peer.startChat(phone));
+      setMobileShowChat(true);
+    } catch (error) {
+      return error instanceof Error ? error.message : "Could not start the chat.";
+    }
+  }
+
+  async function decideRequest(thread: ChatThreadItem, action: "accept" | "block") {
+    await peer.secure.decide(thread.peerId!, action);
+    if (action === "accept") {
+      updateThread(thread.id, (t) => ({ ...t, request: false }));
+      return;
+    }
+    setThreads((prev) => prev.filter((t) => t.id !== thread.id));
+    setActiveThreadId(AI_THREAD_ID);
+    setMobileShowChat(false);
+  }
+
   async function sendTextToActiveThread(rawText: string) {
     const trimmed = rawText.trim().slice(0, MAX_TEXT);
     if (!trimmed) return;
 
     const thread = activeThread;
+    if (thread.peerId) {
+      await peer.sendText(thread, trimmed);
+      return;
+    }
     const created = await sendChatMessageApi(thread.id, trimmed);
     updateThread(thread.id, (t) =>
       appendMessages(t, [{ ...created, id: newId("msg") }], {
@@ -324,6 +356,7 @@ export function useChats(initialQuery: string) {
 
   async function retry(messageId: string, text: string) {
     const thread = activeThread;
+    if (thread.peerId) return peer.resend(thread, messageId);
     updateThread(thread.id, (t) => ({
       ...t,
       messages: t.messages.filter((m) => m.id !== messageId),
@@ -479,6 +512,13 @@ export function useChats(initialQuery: string) {
   }
 
   function resetThread(threadId: string) {
+    // A chat with a person is removed from this device only.
+    if (threads.find((t) => t.id === threadId)?.peerId) {
+      setThreads((prev) => prev.filter((t) => t.id !== threadId));
+      setActiveThreadId(AI_THREAD_ID);
+      setMobileShowChat(false);
+      return;
+    }
     const fresh = freshThread(threadId);
     if (!fresh) return;
     updateThread(threadId, () => fresh);
@@ -676,6 +716,9 @@ export function useChats(initialQuery: string) {
       setCheckoutTarget({ messageId, selection }),
     advanceOrder,
     retry: (messageId, text) => void retry(messageId, text),
+    replyTo: peer.startReply,
+    react: peer.react,
+    remove: peer.remove,
     lockSeller: (messageId, productName, currency, listing, lowestTotal) => {
       void messageId;
       const selection: ChatDealSelection = {
@@ -738,6 +781,9 @@ export function useChats(initialQuery: string) {
   };
 
   return {
+    peer,
+    startPeerChat,
+    decideRequest,
     threads,
     filteredThreads,
     activeThread,

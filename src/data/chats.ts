@@ -1,3 +1,4 @@
+import type { MediaInfo } from "@/lib/e2ee/engine";
 import { nowTime } from "@/lib/time";
 
 export interface ChatProductCard {
@@ -188,6 +189,13 @@ export interface ChatMessageItem {
   text: string;
   timestamp: string;
   status?: "sent" | "delivered" | "read";
+  /** Files, replies and such in chats between people. */
+  media?: MediaInfo;
+  replyTo?: string;
+  reactions?: { me?: string; them?: string };
+  deleted?: boolean;
+  /** Set once the sender was told this was read. */
+  seen?: boolean;
   products?: ChatProductCard[];
   comparison?: ChatPriceComparison;
   selection?: ChatDealSelection;
@@ -212,6 +220,10 @@ export interface ChatThreadItem {
   lastSeen: string;
   subtitle: string;
   category: "ai" | "people";
+  /** Set for chats with another person. */
+  peerId?: number;
+  /** A first message from someone not accepted yet. */
+  request?: boolean;
   tag: string;
   unreadCount: number;
   lastMessage: string;
@@ -220,6 +232,9 @@ export interface ChatThreadItem {
   quickReplies: string[];
   messages: ChatMessageItem[];
 }
+
+/** Sample chats once shipped with the app; browsers may still have them saved. */
+export const REMOVED_THREAD_IDS = ["friend-hamza", "family-ami", "friend-zain"];
 
 export const CHATS_DUMMY_DATA: ChatThreadItem[] = [
   {
@@ -242,91 +257,6 @@ export const CHATS_DUMMY_DATA: ChatThreadItem[] = [
       "Help me choose a product",
     ],
     messages: [],
-  },
-  {
-    id: "friend-hamza",
-    title: "Hamza Tariq",
-    avatarInitials: "HT",
-    online: true,
-    lastSeen: "online",
-    subtitle: "Friend · Islamabad",
-    category: "people",
-    tag: "Friend",
-    unreadCount: 0,
-    lastMessage: "Kal shaam 6 baje F-9 park chalte hain?",
-    updatedAt: "6:50 PM",
-    quickReplies: ["Haan done", "7 baje milte hain", "Call kar lo"],
-    messages: [
-      {
-        id: "f-1",
-        sender: "other",
-        text: "Yar assignment submit ho gayi?",
-        timestamp: "6:45 PM",
-      },
-      {
-        id: "f-2",
-        sender: "buyer",
-        text: "Haan bas abhi bheji hai.",
-        timestamp: "6:47 PM",
-        status: "read",
-      },
-      {
-        id: "f-3",
-        sender: "other",
-        text: "Kal shaam 6 baje F-9 park chalte hain?",
-        timestamp: "6:50 PM",
-      },
-    ],
-  },
-  {
-    id: "family-ami",
-    title: "Ami",
-    avatarInitials: "AM",
-    online: false,
-    lastSeen: "last seen today at 5:15 PM",
-    subtitle: "Family",
-    category: "people",
-    tag: "Family",
-    unreadCount: 2,
-    lastMessage: "Ghar aate waqt doodh aur bread le aana",
-    updatedAt: "5:15 PM",
-    quickReplies: ["Ji le aata hoon", "Abhi nikal raha hoon", "Kuch aur chahiye?"],
-    messages: [
-      {
-        id: "fam-1",
-        sender: "other",
-        text: "Kab tak aao ge?",
-        timestamp: "5:12 PM",
-      },
-      {
-        id: "fam-2",
-        sender: "other",
-        text: "Ghar aate waqt doodh aur bread le aana",
-        timestamp: "5:15 PM",
-      },
-    ],
-  },
-  {
-    id: "friend-zain",
-    title: "Zainab",
-    avatarInitials: "ZB",
-    online: false,
-    lastSeen: "last seen yesterday",
-    subtitle: "Friend",
-    category: "people",
-    tag: "Friend",
-    unreadCount: 0,
-    lastMessage: "Notes share kar dena jab free ho",
-    updatedAt: "Yesterday",
-    quickReplies: ["Bhej deta hoon", "Thori dair mein share karta hoon"],
-    messages: [
-      {
-        id: "z-1",
-        sender: "other",
-        text: "Notes share kar dena jab free ho",
-        timestamp: "Yesterday",
-      },
-    ],
   },
 ];
 

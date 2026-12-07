@@ -1,0 +1,272 @@
+// End-to-end encryption for chats, using the Matrix project's Olm (double ratchet).
+// Only public keys and ciphertext ever leave this file. The encryption library and
+// the server calls are passed in, so the same code can be tested outside a browser.
+import type * as Sdk from "@matrix-org/matrix-sdk-crypto-wasm";
+
+/** Calls a messaging route; GET when there is no body. */
+export type Api = <T>(path: string, body?: unknown) => Promise<T>;
+
+export interface MediaInfo {
+  /** Name of the encrypted file on the server. */
+  mediaId: string;
+  key: string;
+  iv: string;
+  hash: string;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+export interface CallSignal {
+  action: "offer" | "answer" | "end" | "busy";
+  callId: string;
+  video?: boolean;
+  sdp?: string;
+}
+
+/** Everything one person sends another travels in this, encrypted. */
+export interface SecureText {
+  id: string;
+  sentAt: string;
+  /** A plain message when absent. */
+  kind?: "receipt" | "typing" | "call" | "delete" | "react";
+  text?: string;
+  media?: MediaInfo;
+  replyTo?: string;
+  /** For receipts: which of the reader's messages. */
+  ids?: string[];
+  status?: "delivered" | "read";
+  /** For delete and react: the message meant, and whether its sender wrote it. */
+  targetId?: string;
+  own?: boolean;
+  emoji?: string;
+  call?: CallSignal;
+}
+
+export interface Received {
+  envelopeId: number;
+  from: number;
+  phone: string;
+  accepted: boolean;
+  sentAt: string;
+  /** Null when the message could not be decrypted. */
+  message: SecureText | null;
+}
+
+interface Inbox {
+  replaced: boolean;
+  messages: Array<{ id: number; from: number; phone: string; accepted: boolean; content: unknown; sentAt: string }>;
+  oneTimeKeys: number;
+  unusedFallback: boolean;
+}
+
+const EVENT_TYPE = "com.msgmart.message";
+// How long a looked-up device is trusted before asking the server again.
+const KEYS_FRESH_MS = 60 * 1000;
+
+export const matrixId = (userId: number) => `@u${userId}:msgmart.local`;
+const userIdOf = (id: string) => Number(/^@u(\d+):/.exec(id)?.[1] ?? 0);
+
+export class SecureMessenger {
+  private readonly sdk: typeof Sdk;
+  private readonly api: Api;
+  private readonly machine: Sdk.OlmMachine;
+  readonly deviceId: string;
+  private readonly keysCheckedAt = new Map<number, number>();
+  // The ratchet must advance one step at a time.
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private constructor(sdk: typeof Sdk, api: Api, machine: Sdk.OlmMachine, deviceId: string) {
+    this.sdk = sdk;
+    this.api = api;
+    this.machine = machine;
+    this.deviceId = deviceId;
+  }
+
+  /** Without a store name the keys live only in memory, which suits tests. */
+  static async open(options: { sdk: typeof Sdk; api: Api; userId: number; deviceId: string; storeName?: string }) {
+    const { sdk, api, userId, deviceId, storeName } = options;
+    const machine = await sdk.OlmMachine.initialize(new sdk.UserId(matrixId(userId)), new sdk.DeviceId(deviceId), storeName);
+    return new SecureMessenger(sdk, api, machine, deviceId);
+  }
+
+  /** This device's public identity key, to compare with what the server holds. */
+  get identityKey(): string {
+    return this.machine.identityKeys.curve25519.toBase64();
+  }
+
+  close() {
+    this.machine.close();
+  }
+
+  /** Publishes this device's keys and answers whatever else the library asks for. */
+  register() {
+    return this.serial(() => this.flush());
+  }
+
+  /** `silent` is for receipts and such: no notification on the other side. */
+  send(peerId: number, message: SecureText, silent = false) {
+    return this.serial(async () => {
+      try {
+        await this.encryptAndSend(peerId, message, silent);
+      } catch (error) {
+        // The other person may have just changed device: look them up again once.
+        if (!(error instanceof Error) || !error.message.includes("changed device")) throw error;
+        this.keysCheckedAt.delete(peerId);
+        await this.encryptAndSend(peerId, message, silent);
+      }
+    });
+  }
+
+  /** Resolves when something arrives, or after a while. Runs beside sending. */
+  wait() {
+    return this.api("wait");
+  }
+
+  /** Decrypts what is waiting. Call `ack` only after the messages are saved. */
+  receive() {
+    return this.serial(async () => {
+      const inbox = await this.api<Inbox>(`inbox?deviceId=${this.deviceId}`);
+      if (inbox.replaced) return { replaced: true, messages: [] as Received[] };
+
+      const senders = [...new Set(inbox.messages.map((item) => item.from))];
+      for (const sender of senders) await this.queryKeys(sender);
+
+      const messages: Received[] = [];
+      for (const item of inbox.messages) {
+        const event = { type: "m.room.encrypted", sender: matrixId(item.from), content: item.content };
+        // One unreadable envelope must not lose the others.
+        let [result] = await this.sync([event], inbox).catch(() => []);
+        if (result && result.type !== this.sdk.ProcessedToDeviceEventType.Decrypted) {
+          this.keysCheckedAt.delete(item.from);
+          await this.queryKeys(item.from).catch(() => undefined);
+          [result] = await this.sync([event], inbox).catch(() => [result]);
+        }
+        const received: Received = {
+          envelopeId: item.id,
+          from: item.from,
+          phone: item.phone,
+          accepted: item.accepted,
+          sentAt: item.sentAt,
+          message: null,
+        };
+        if (result?.type === this.sdk.ProcessedToDeviceEventType.Decrypted) {
+          const raw = JSON.parse(result.rawEvent) as { type: string; sender: string; content: SecureText };
+          // The library has checked the sender against their keys.
+          // A mismatch is dropped, and acknowledged so it is not fetched forever.
+          if (userIdOf(raw.sender) !== item.from) {
+            await this.ack([item.id]).catch(() => undefined);
+            continue;
+          }
+          // Upkeep events carry no message; they are only acknowledged.
+          if (raw.type !== EVENT_TYPE) {
+            await this.ack([item.id]).catch(() => undefined);
+            continue;
+          }
+          received.message = raw.content;
+        }
+        messages.push(received);
+      }
+      if (inbox.messages.length === 0) await this.sync([], inbox);
+      // A decrypted message cannot be decrypted again, so a failed upload here is
+      // left for the next round instead of throwing these away.
+      await this.flush().catch(() => undefined);
+      return { replaced: false, messages };
+    });
+  }
+
+  ack(ids: number[]) {
+    return this.api("ack", { ids });
+  }
+
+  /** Both people see the same digits only if nobody swapped a key in between. */
+  securityCode(peerId: number) {
+    return this.serial(async () => {
+      this.keysCheckedAt.delete(peerId);
+      const device = await this.deviceOf(peerId);
+      const mine = `${this.machine.userId.toString()}:${this.machine.identityKeys.ed25519.toBase64()}`;
+      const theirs = `${matrixId(peerId)}:${device.ed25519Key?.toBase64() ?? ""}`;
+      const bytes = new TextEncoder().encode([mine, theirs].sort().join("|"));
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+      return Array.from({ length: 6 }, (_, group) => {
+        const value = hash.slice(group * 5, group * 5 + 5).reduce((total, byte) => total * 256 + byte, 0);
+        return String(value % 100000).padStart(5, "0");
+      }).join(" ");
+    });
+  }
+
+  private serial<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(task, task);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  private async encryptAndSend(peerId: number, message: SecureText, silent: boolean) {
+    const device = await this.deviceOf(peerId);
+    const content = JSON.parse(await device.encryptToDeviceEvent(EVENT_TYPE, message)) as unknown;
+    await this.api("send", { toUserId: peerId, deviceId: device.deviceId.toString(), content, silent });
+  }
+
+  /** The peer's current device, with a ratchet session ready. */
+  private async deviceOf(peerId: number) {
+    await this.queryKeys(peerId);
+    const claim = await this.machine.getMissingSessions([new this.sdk.UserId(matrixId(peerId))]);
+    if (claim) {
+      const response = await this.api("keys-claim", { request: JSON.parse(claim.body) as unknown });
+      await this.machine.markRequestAsSent(claim.id, claim.type, JSON.stringify(response));
+    }
+    const devices = await this.machine.getUserDevices(new this.sdk.UserId(matrixId(peerId)));
+    const device = devices.devices().find((item) => !item.isDeleted());
+    if (!device) throw new Error("This person has not turned on messaging.");
+    return device;
+  }
+
+  private async queryKeys(peerId: number) {
+    if (Date.now() - (this.keysCheckedAt.get(peerId) ?? 0) < KEYS_FRESH_MS) return;
+    await this.machine.updateTrackedUsers([new this.sdk.UserId(matrixId(peerId))]);
+    const query = this.machine.queryKeysForUsers([new this.sdk.UserId(matrixId(peerId))]);
+    const response = await this.api("keys-query", { request: JSON.parse(query.body) as unknown });
+    await this.machine.markRequestAsSent(query.id, query.type, JSON.stringify(response));
+    this.keysCheckedAt.set(peerId, Date.now());
+  }
+
+  private sync(events: unknown[], inbox: Inbox) {
+    return this.machine.receiveSyncChanges(
+      JSON.stringify(events),
+      new this.sdk.DeviceLists(),
+      new Map([["signed_curve25519", inbox.oneTimeKeys]]),
+      new Set(inbox.unusedFallback ? ["signed_curve25519"] : []),
+      new this.sdk.DecryptionSettings(this.sdk.TrustRequirement.Untrusted)
+    );
+  }
+
+  private async flush() {
+    const { RequestType } = this.sdk;
+    for (const request of await this.machine.outgoingRequests()) {
+      const body = JSON.parse((request as { body: string }).body) as Record<string, unknown>;
+      const id = (request as { id: string }).id;
+      let response: unknown = {};
+      if (request.type === RequestType.KeysUpload) {
+        response = await this.api("keys-upload", { deviceId: this.deviceId, request: body });
+      } else if (request.type === RequestType.KeysQuery) {
+        response = await this.api("keys-query", { request: body });
+      } else if (request.type === RequestType.KeysClaim) {
+        response = await this.api("keys-claim", { request: body });
+      } else if (request.type === RequestType.ToDevice) {
+        await this.forward(request as Sdk.ToDeviceRequest, body);
+      }
+      await this.machine.markRequestAsSent(id, request.type, JSON.stringify(response));
+    }
+  }
+
+  /** Session repair messages the library wants delivered. */
+  private async forward(request: Sdk.ToDeviceRequest, body: Record<string, unknown>) {
+    if (request.event_type !== "m.room.encrypted") return;
+    const messages = body.messages as Record<string, Record<string, unknown>>;
+    for (const [user, devices] of Object.entries(messages)) {
+      for (const [deviceId, content] of Object.entries(devices)) {
+        await this.api("send", { toUserId: userIdOf(user), deviceId, content, silent: true }).catch(() => undefined);
+      }
+    }
+  }
+}

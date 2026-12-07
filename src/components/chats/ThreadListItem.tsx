@@ -15,6 +15,9 @@ export function ThreadListItem({
   isActive,
   onSelect,
 }: ThreadListItemProps) {
+  // Chats with people show blue ticks only once the message has been read.
+  const unread = thread.peerId !== undefined && thread.messages.at(-1)?.status !== "read";
+
   return (
     <button
       type="button"
@@ -56,7 +59,7 @@ export function ThreadListItem({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1 text-xs text-zinc-400">
             {thread.lastMessageFromBuyer && (
-              <CheckCheck className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <CheckCheck className={cn("h-3.5 w-3.5 shrink-0", unread ? "text-zinc-500" : "text-sky-400")} />
             )}
             <span className="truncate">{thread.lastMessage}</span>
           </div>
@@ -65,14 +68,14 @@ export function ThreadListItem({
             <Badge className="h-4 min-w-4 shrink-0 bg-emerald-500 px-1 text-[10px] font-bold text-zinc-950">
               {thread.unreadCount}
             </Badge>
-          ) : (
+          ) : thread.tag ? (
             <Badge
               variant="secondary"
               className="h-auto shrink-0 rounded bg-zinc-900 px-1.5 py-0.5 text-[10px] font-normal text-zinc-400"
             >
               {thread.tag}
             </Badge>
-          )}
+          ) : null}
         </div>
       </div>
     </button>

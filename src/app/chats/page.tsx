@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { CallScreen } from "@/components/chats/CallScreen";
 import { ChatActionsProvider } from "@/components/chats/ChatActionsContext";
 import { ChatConversation } from "@/components/chats/ChatConversation";
 import { ChatSidebar } from "@/components/chats/ChatSidebar";
@@ -17,6 +18,8 @@ function ChatsHubContent() {
 
   const chats = useChats(initialQuery);
   const session = useSession();
+  const { peer, activeThread } = chats;
+  const person = activeThread.peerId && !activeThread.request ? activeThread : undefined;
 
   return (
     <ChatActionsProvider value={chats.actions}>
@@ -34,6 +37,9 @@ function ChatsHubContent() {
               onFilterChange={chats.setActiveFilter}
               onSelectThread={chats.selectThread}
               onResetActiveChat={() => chats.resetThread(chats.activeThread.id)}
+              secureStatus={peer.secure.status}
+              onUseHere={peer.secure.moveHere}
+              onStartChat={chats.startPeerChat}
             />
 
             <ChatConversation
@@ -42,14 +48,36 @@ function ChatsHubContent() {
               isAiTyping={chats.isAiTyping}
               syncingMessageIds={chats.syncingMessageIds}
               messageText={chats.messageText}
-              onMessageTextChange={chats.setMessageText}
+              onMessageTextChange={(value) => {
+                chats.setMessageText(value);
+                if (person && value) peer.secure.sendTyping(person.peerId!);
+              }}
               onSendMessage={chats.handleSendMessage}
               onQuickReply={chats.sendTextToActiveThread}
               onBack={() => chats.setMobileShowChat(false)}
               onReset={() => chats.resetThread(chats.activeThread.id)}
+              loadSecurityCode={() => peer.secure.securityCode(activeThread.peerId!)}
+              peer={
+                activeThread.peerId
+                  ? {
+                      statusLine: peer.statusLine,
+                      uploadNote: peer.uploadNote,
+                      replyText: peer.replyText,
+                      onCancelReply: peer.cancelReply,
+                      onFile: (file) => void peer.sendFile(activeThread, file),
+                      onCall:
+                        person && peer.secure.status === "ready"
+                          ? (video) => void peer.calls.start(person.peerId!, person.title, video)
+                          : undefined,
+                    }
+                  : undefined
+              }
+              onDecide={(action) => void chats.decideRequest(chats.activeThread, action)}
             />
           </div>
         </main>
+
+        <CallScreen calls={peer.calls} />
 
         <CheckoutDialog
           target={chats.checkoutTarget}

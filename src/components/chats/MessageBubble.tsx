@@ -11,6 +11,8 @@ import { PriceComparisonCard } from "./PriceComparisonCard";
 import { ProductCard } from "./ProductCard";
 import { VersusCard } from "./VersusCard";
 import { LocalComparisonCard } from "./LocalComparisonCard";
+import { MediaMessage } from "./MediaMessage";
+import { MessageActions } from "./MessageActions";
 import { SpecIntakeCard } from "./SpecIntakeCard";
 
 interface MessageBubbleProps {
@@ -35,10 +37,12 @@ export function MessageBubble({
       <div
         className={cn(
           "min-w-0",
-          message.text || message.error ? "flex" : "hidden",
-          isBuyer ? "justify-end" : "justify-start"
+          message.text || message.error || message.media || message.deleted ? "flex" : "hidden",
+          isBuyer ? "justify-end" : "justify-start",
+          "gap-1"
         )}
       >
+        {!isAiThread && isBuyer && <MessageActions message={message} />}
         <div
           className={cn(
             "relative max-w-[86%] rounded-2xl px-3.5 py-2 text-[15px] break-words shadow-sm sm:max-w-[72%] sm:text-sm",
@@ -47,7 +51,15 @@ export function MessageBubble({
               : "rounded-bl-md border border-zinc-800 bg-zinc-900 text-zinc-100"
           )}
         >
-          <p className="leading-relaxed whitespace-pre-line">{message.text}</p>
+          {message.replyTo && (
+            <p className="mb-1 line-clamp-2 rounded-md border-l-2 border-emerald-300 bg-black/20 px-2 py-1 text-xs opacity-80">{message.replyTo}</p>
+          )}
+          {message.media && <MediaMessage media={message.media} />}
+          {message.deleted ? (
+            <p className="text-sm italic opacity-60">This message was deleted</p>
+          ) : (
+            message.text && <p className="leading-relaxed whitespace-pre-line">{message.text}</p>
+          )}
           {message.error && (
             <Button
               type="button"
@@ -60,6 +72,12 @@ export function MessageBubble({
               Retry
             </Button>
           )}
+          {(message.reactions?.me || message.reactions?.them) && (
+            <p className="mt-1 w-fit rounded-full bg-zinc-950/60 px-2 py-0.5 text-sm">
+              {message.reactions.them}
+              {message.reactions.me}
+            </p>
+          )}
           <div
             className={cn(
               "mt-0.5 flex items-center justify-end gap-1 text-[10px]",
@@ -67,14 +85,18 @@ export function MessageBubble({
             )}
           >
             <span>{message.timestamp}</span>
-            {isBuyer &&
+            {isBuyer && !message.error && !message.deleted && (isAiThread || message.status) &&
+              // One tick: sent. Two: delivered. Two blue: read.
               (message.status === "read" ? (
-                <CheckCheck className="size-3.5 text-sky-300" />
+                <CheckCheck className="size-3.5 text-sky-300" aria-label="Read" />
+              ) : message.status === "delivered" ? (
+                <CheckCheck className="size-3.5 text-emerald-100/70" aria-label="Delivered" />
               ) : (
-                <Check className="size-3.5 text-emerald-100/70" />
+                <Check className="size-3.5 text-emerald-100/70" aria-label="Sent" />
               ))}
           </div>
         </div>
+        {!isAiThread && !isBuyer && <MessageActions message={message} />}
       </div>
 
       {products.length > 0 && isSyncingProducts && (

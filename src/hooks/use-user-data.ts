@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import { CHATS_DUMMY_DATA, type ChatOrder, type ChatProductCard, type ChatThreadItem, type PriceAlert } from "@/data/chats";
+import { useCallback, useMemo } from "react";
+import { CHATS_DUMMY_DATA, REMOVED_THREAD_IDS, type ChatOrder, type ChatProductCard, type ChatThreadItem, type PriceAlert } from "@/data/chats";
 import { useStoredState } from "@/lib/local-store";
 import { advancedCreatedAt } from "@/lib/order-tracking";
 import { storeKey, useSession, userKeyOf } from "@/lib/session";
@@ -18,10 +18,11 @@ export function useUserKey(): string {
 
 export function useThreadsStore() {
   const userKey = useUserKey();
-  const [threads, setThreads] = useStoredState<ChatThreadItem[]>(
+  const [stored, setThreads] = useStoredState<ChatThreadItem[]>(
     storeKey(userKey, "threads"),
     CHATS_DUMMY_DATA
   );
+  const threads = useMemo(() => stored.filter((thread) => !REMOVED_THREAD_IDS.includes(thread.id)), [stored]);
   return { userKey, threads, setThreads };
 }
 

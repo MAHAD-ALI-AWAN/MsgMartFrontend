@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, BadgeCheck, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Phone, RotateCcw, Sparkles, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ChatThreadItem } from "@/data/chats";
+import { SecurityCode } from "./SecurityCode";
 import { ThreadAvatar } from "./ThreadAvatar";
 
 interface ChatHeaderProps {
@@ -20,6 +21,10 @@ interface ChatHeaderProps {
   isAiTyping: boolean;
   onBack: () => void;
   onReset: () => void;
+  loadSecurityCode: () => Promise<string>;
+  /** Presence or typing line for a chat with a person. */
+  statusLine?: string;
+  onCall?: (video: boolean) => void;
 }
 
 export function ChatHeader({
@@ -27,6 +32,9 @@ export function ChatHeader({
   isAiTyping,
   onBack,
   onReset,
+  loadSecurityCode,
+  statusLine,
+  onCall,
 }: ChatHeaderProps) {
   const [resetOpen, setResetOpen] = useState(false);
   const typing = thread.isAi && isAiTyping;
@@ -41,8 +49,8 @@ export function ChatHeader({
         <div className="min-w-0">
           <div className="flex items-center gap-1"><p className="truncate text-[15px] font-semibold text-white">{thread.title}</p>{thread.isAi && <BadgeCheck className="size-4 shrink-0 text-emerald-400" />}</div>
           <p className="truncate text-xs text-zinc-400">
-            {typing ? <span className="text-emerald-400">typing...</span> : thread.online ? <span className="text-emerald-400">{thread.lastSeen}</span> : thread.lastSeen}
-            <span className="text-zinc-600"> · </span>{thread.subtitle}
+            {thread.peerId ? <span className={statusLine === "online" || statusLine === "typing..." ? "text-emerald-400" : undefined}>{statusLine}</span> : typing ? <span className="text-emerald-400">typing...</span> : thread.online ? <span className="text-emerald-400">{thread.lastSeen}</span> : thread.lastSeen}
+            {thread.subtitle && <><span className="text-zinc-600"> · </span>{thread.subtitle}</>}
           </p>
         </div>
       </div>
@@ -52,6 +60,17 @@ export function ChatHeader({
             <Sparkles className="size-3" /><span className="hidden sm:inline">{thread.tag}</span><span className="sm:hidden">AI</span>
           </Badge>
         )}
+        {onCall && (
+          <>
+            <Button type="button" variant="ghost" size="icon" onClick={() => onCall(false)} aria-label="Voice call" className="size-8 text-zinc-300 hover:text-emerald-300">
+              <Phone className="size-4" />
+            </Button>
+            <Button type="button" variant="ghost" size="icon" onClick={() => onCall(true)} aria-label="Video call" className="size-8 text-zinc-300 hover:text-emerald-300">
+              <Video className="size-4" />
+            </Button>
+          </>
+        )}
+        {thread.peerId && <SecurityCode key={thread.id} load={loadSecurityCode} name={thread.title} />}
         <Button
           type="button"
           variant="ghost"
@@ -67,7 +86,9 @@ export function ChatHeader({
           <DialogHeader>
             <DialogTitle className="text-base text-white">Reset this chat?</DialogTitle>
             <DialogDescription className="text-sm text-zinc-400">
-              This will clear the current conversation and remove all locked deals for this thread.
+              {thread.peerId
+                ? "This deletes the chat from this device. The other person keeps their copy."
+                : "This will clear the current conversation and remove all locked deals for this thread."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:justify-end">
