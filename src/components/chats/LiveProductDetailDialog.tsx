@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { ChatProductCard } from "@/data/chats";
 import { getCategoryIcon } from "./product-icons";
+import { PriceHistory } from "./PriceHistory";
 import { ProductGallery } from "./ProductGallery";
 import { StoreReviews } from "./StoreReviews";
 
@@ -71,6 +72,8 @@ export function LiveProductDetailDialog({
                 <p className="text-xs font-medium text-zinc-200">{product.stockLabel}</p>
               </div>
             </div>
+
+            {product.sourceUrl && <PriceHistory url={product.sourceUrl} />}
 
             <div>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">Specifications</h3>

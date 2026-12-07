@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Bell, BellRing, Clock, ExternalLink, MessageSquare, PartyPopper, Trash2, TrendingDown } from "lucide-react";
 import { NotificationToggle } from "@/components/alerts/NotificationToggle";
+import { PriceHistory } from "@/components/chats/PriceHistory";
 import { buttonVariants } from "@/components/ui/button";
 import type { PriceAlert } from "@/data/chats";
 import { useNotifications } from "@/hooks/use-social";
@@ -67,6 +68,12 @@ function AlertCard({ alert, onRemove }: { alert: PriceAlert; onRemove: () => voi
           <p className="mt-1.5 text-xs text-zinc-400">
             {gap > 0 ? `${money(gap)} more to drop` : "Target reached"}
           </p>
+        </div>
+      )}
+
+      {alert.sourceUrl && (
+        <div className="mt-3">
+          <PriceHistory url={alert.sourceUrl} />
         </div>
       )}
 
