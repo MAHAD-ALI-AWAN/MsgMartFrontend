@@ -104,6 +104,8 @@ function appendMessages(
   };
 }
 
+const TOO_FAST = "You are sending messages very quickly. Please wait a minute and try again.";
+
 export function useChats(initialQuery: string) {
   const { userKey, threads, setThreads } = useThreadsStore();
   const { wishlist, setWishlist, toggleWishlist } = useWishlist();
@@ -263,7 +265,7 @@ export function useChats(initialQuery: string) {
         }),
         sleep(MIN_TYPING_MS),
       ]);
-      if (!res.ok) throw new Error(`AI request failed (${res.status})`);
+      if (!res.ok) throw new Error(res.status === 429 ? TOO_FAST : `AI request failed (${res.status})`);
       const data = (await res.json()) as AiReply;
       const message: ChatMessageItem = {
         ...data.message,
@@ -288,11 +290,14 @@ export function useChats(initialQuery: string) {
         })();
       }
       if (data.effects?.length) applyEffects(thread, data.effects);
-    } catch {
+    } catch (error) {
       const message: ChatMessageItem = {
         id: newId("ai-err"),
         sender: "other",
-        text: "I couldn't reach the price finder just now. Please check your connection and try again.",
+        text:
+          error instanceof Error && error.message === TOO_FAST
+            ? TOO_FAST
+            : "I couldn't reach the price finder just now. Please check your connection and try again.",
         timestamp: nowTime(),
         error: { retryText: text },
       };
