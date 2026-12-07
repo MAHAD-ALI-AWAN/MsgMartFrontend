@@ -1,0 +1,757 @@
+"use client";
+
+import { OBSERVABILITY_RESET_EVENT } from "@/lib/events";
+import { useEffect, useRef, useState } from "react";
+import {
+  CHATS_DUMMY_DATA,
+  sendChatMessageApi,
+  type ChatDealSelection,
+  type ChatMessageItem,
+  type ChatOrder,
+  type ChatThreadItem,
+  type ChatSellerListing,
+  type ChatProductCard,
+} from "@/data/chats";
+import { totalCost } from "@/lib/price-compare";
+import type { AiContext, AiEffect, AiReply } from "@/data/ai-types";
+import type {
+  ChatActions,
+  SpecFormSubmission,
+} from "@/components/chats/ChatActionsContext";
+import type { FilterTab } from "@/components/chats/types";
+import {
+  useAlerts,
+  useOrders,
+  useThreadsStore,
+  useWishlist,
+} from "@/hooks/use-user-data";
+import { useLockedDeals } from "@/hooks/use-social";
+import { usePriceWatch } from "@/hooks/use-price-watch";
+import { nowTime } from "@/lib/time";
+import { getAccessToken } from "@/lib/session";
+
+const AI_THREAD_ID = "ai-shopper";
+const MIN_TYPING_MS = 500;
+const MAX_MESSAGES_PER_THREAD = 200;
+const MAX_TEXT = 500;
+const AUTO_SYNC_CONCURRENCY = 2;
+
+export interface CheckoutTarget {
+  messageId: string;
+  selection: ChatDealSelection;
+}
+
+export type PlaceOrderResult =
+  | { ok: true }
+  | { ok: false; error: string; fields?: Record<string, string> };
+
+export interface CheckoutForm {
+  name: string;
+  phone: string;
+  address: string;
+  city: string;
+  payment: ChatOrder["payment"];
+}
+
+function newId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+/** A clean AI thread without the demo conversation. */
+function freshThread(threadId: string): ChatThreadItem | undefined {
+  const original = CHATS_DUMMY_DATA.find((t) => t.id === threadId);
+  if (!original) return undefined;
+  if (!original.isAi) return original;
+  const greeting: ChatMessageItem = {
+    id: "ai-greeting",
+    sender: "other",
+    text: "Hi! Ask me about products, current prices, comparisons, availability, or shopping options. I can search the web and remember this chat.",
+    timestamp: nowTime(),
+  };
+  return {
+    ...original,
+    unreadCount: 0,
+    lastMessage: greeting.text,
+    lastMessageFromBuyer: false,
+    updatedAt: nowTime(),
+    quickReplies: [
+      "Find a phone under PKR 50000",
+      "Compare laptops under PKR 150000",
+      "Show earbud deals under PKR 10000",
+      "Help me choose a product",
+    ],
+    messages: [greeting],
+  };
+}
+
+function appendMessages(
+  thread: ChatThreadItem,
+  messages: ChatMessageItem[],
+  patch: Partial<ChatThreadItem> = {}
+): ChatThreadItem {
+  const last = messages[messages.length - 1];
+  return {
+    ...thread,
+    lastMessage: last.text || `${last.products?.length ?? 0} products found`,
+    lastMessageFromBuyer: last.sender === "buyer",
+    updatedAt: last.timestamp,
+    ...patch,
+    messages: [...thread.messages, ...messages].slice(-MAX_MESSAGES_PER_THREAD),
+  };
+}
+
+export function useChats(initialQuery: string) {
+  const { userKey, threads, setThreads } = useThreadsStore();
+  const { wishlist, setWishlist, toggleWishlist } = useWishlist();
+  const { alerts, setAlerts } = useAlerts();
+  const { orders, setOrders, advanceOrder } = useOrders();
+  const { lockDeal, clearDeals } = useLockedDeals();
+
+  const [activeThreadId, setActiveThreadId] = useState<string>(AI_THREAD_ID);
+  const [mobileShowChat, setMobileShowChat] = useState<boolean>(
+    Boolean(initialQuery)
+  );
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
+  const [messageText, setMessageText] = useState<string>("");
+  const [pendingAi, setPendingAi] = useState<number>(0);
+  const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(
+    null
+  );
+  const [location, setLocation] = useState<AiContext["location"]>(undefined);
+  const [syncingMessageIds, setSyncingMessageIds] = useState<
+    Record<string, boolean>
+  >({});
+  const autoSyncQueue = useRef<Set<string>>(new Set());
+
+  const activeThread =
+    threads.find((t) => t.id === activeThreadId) ?? threads[0];
+  const isAiTyping = pendingAi > 0;
+
+  const filteredThreads = threads.filter((thread) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      thread.title.toLowerCase().includes(q) ||
+      thread.lastMessage.toLowerCase().includes(q) ||
+      thread.subtitle.toLowerCase().includes(q);
+
+    if (!matchesSearch) return false;
+    if (activeFilter === "unread") return thread.unreadCount > 0;
+    if (activeFilter === "ai") return thread.category === "ai";
+    if (activeFilter === "people") return thread.category === "people";
+    return true;
+  });
+
+  /** Latest selection that has not been checked out yet. */
+  function findOpenSelection(thread: ChatThreadItem): CheckoutTarget | null {
+    for (let i = thread.messages.length - 1; i >= 0; i--) {
+      const msg = thread.messages[i];
+      if (msg.selection) {
+        return msg.selection.orderId
+          ? null
+          : { messageId: msg.id, selection: msg.selection };
+      }
+    }
+    return null;
+  }
+
+  function buildContext(thread: ChatThreadItem): AiContext {
+    const openSelection = findOpenSelection(thread);
+    let recentProducts:
+      | Array<{ name: string; seller: string; price: number; currency: string; sourceUrl?: string }>
+      | undefined;
+    for (let i = thread.messages.length - 1; i >= 0; i--) {
+      const products = thread.messages[i].products;
+      if (products?.length) {
+        recentProducts = products.map((product) => ({
+          name: product.name,
+          seller: product.seller,
+          price: product.price,
+          currency: product.currency,
+          sourceUrl: product.sourceUrl,
+        }));
+        break;
+      }
+    }
+    return {
+      location,
+      hasOpenSelection: Boolean(openSelection),
+      selectedListing: openSelection
+        ? {
+            seller: openSelection.selection.listing.seller,
+            price: openSelection.selection.listing.price,
+            deliveryFee: openSelection.selection.listing.deliveryFee,
+            deliveryDays: openSelection.selection.listing.deliveryDays,
+            warranty: openSelection.selection.listing.warranty,
+            verified: openSelection.selection.listing.verified,
+          }
+        : undefined,
+      selectedProductName: openSelection?.selection.productName,
+      recentProducts,
+      wishlist,
+      orders,
+      alerts,
+    };
+  }
+
+  function updateThread(
+    threadId: string,
+    update: (thread: ChatThreadItem) => ChatThreadItem
+  ) {
+    setThreads((prev) =>
+      prev.map((thread) => (thread.id === threadId ? update(thread) : thread))
+    );
+  }
+
+  function applyEffects(thread: ChatThreadItem, effects: AiEffect[]) {
+    for (const effect of effects) {
+      if (effect.type === "wishlist-add") {
+        setWishlist((prev) =>
+          prev.includes(effect.productId) ? prev : [...prev, effect.productId]
+        );
+      } else if (effect.type === "wishlist-remove") {
+        setWishlist((prev) => prev.filter((id) => id !== effect.productId));
+      } else if (effect.type === "alert-add") {
+        setAlerts((prev) => [
+          ...prev.filter((a) => a.productId !== effect.alert.productId),
+          effect.alert,
+        ]);
+      } else if (effect.type === "alert-remove") {
+        setAlerts((prev) => prev.filter((a) => a.id !== effect.alertId));
+      } else if (effect.type === "open-checkout") {
+        setCheckoutTarget(findOpenSelection(thread));
+      }
+    }
+  }
+
+  function setMessageSyncing(messageId: string, value: boolean) {
+    setSyncingMessageIds((prev) => {
+      if (value) {
+        if (prev[messageId]) return prev;
+        return { ...prev, [messageId]: true };
+      }
+      if (!prev[messageId]) return prev;
+      const { [messageId]: _drop, ...rest } = prev;
+      return rest;
+    });
+  }
+
+  async function askAi(
+    thread: ChatThreadItem,
+    text: string,
+    extraContext?: Record<string, unknown>
+  ) {
+    const threadId = thread.id;
+    const context = {
+      ...buildContext(thread),
+      ...(extraContext ?? {}),
+    };
+    setPendingAi((n) => n + 1);
+    try {
+      const [res] = await Promise.all([
+        fetch("/api/ai", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${getAccessToken()}`,
+          },
+          body: JSON.stringify({ text, context }),
+        }),
+        sleep(MIN_TYPING_MS),
+      ]);
+      if (!res.ok) throw new Error(`AI request failed (${res.status})`);
+      const data = (await res.json()) as AiReply;
+      const message: ChatMessageItem = {
+        ...data.message,
+        id: newId("ai"),
+        timestamp: nowTime(),
+      };
+      updateThread(threadId, (t) =>
+        appendMessages(t, [message], { quickReplies: data.quickReplies })
+      );
+      if (message.products?.length) {
+        setMessageSyncing(message.id, true);
+        void (async () => {
+          try {
+            await autoSyncProducts(message);
+          } finally {
+            setMessageSyncing(message.id, false);
+          }
+        })();
+      }
+      if (data.effects?.length) applyEffects(thread, data.effects);
+    } catch {
+      const message: ChatMessageItem = {
+        id: newId("ai-err"),
+        sender: "other",
+        text: "I couldn't reach the price finder just now. Please check your connection and try again.",
+        timestamp: nowTime(),
+        error: { retryText: text },
+      };
+      updateThread(threadId, (t) => appendMessages(t, [message]));
+    } finally {
+      setPendingAi((n) => Math.max(0, n - 1));
+    }
+  }
+
+  async function sendTextToActiveThread(rawText: string) {
+    const trimmed = rawText.trim().slice(0, MAX_TEXT);
+    if (!trimmed) return;
+
+    const thread = activeThread;
+    const created = await sendChatMessageApi(thread.id, trimmed);
+    updateThread(thread.id, (t) =>
+      appendMessages(t, [{ ...created, id: newId("msg") }], {
+        unreadCount: 0,
+      })
+    );
+
+    if (thread.isAi) await askAi(thread, trimmed);
+  }
+
+  async function retry(messageId: string, text: string) {
+    const thread = activeThread;
+    updateThread(thread.id, (t) => ({
+      ...t,
+      messages: t.messages.filter((m) => m.id !== messageId),
+    }));
+    await askAi(thread, text);
+  }
+
+  async function submitSpecForm(submission: SpecFormSubmission) {
+    const thread = activeThread;
+    if (!thread?.isAi) return;
+
+    const buyerMessage: ChatMessageItem = {
+      id: newId("spec"),
+      sender: "buyer",
+      text: `Preferences submitted: ${submission.prompt}`,
+      timestamp: nowTime(),
+      status: "read",
+    };
+
+    updateThread(thread.id, (t) =>
+      appendMessages(t, [buyerMessage], {
+        unreadCount: 0,
+      })
+    );
+
+    await askAi(thread, submission.prompt, {
+      intakeForm: {
+        category: submission.category,
+        preferences: submission.preferences,
+        capturedAt: new Date().toISOString(),
+      },
+    });
+  }
+
+  async function enrichProduct(input: {
+    messageId: string;
+    productId?: string;
+    sourceUrl?: string;
+    productName: string;
+  }): Promise<{ ok: boolean; error?: string }> {
+    if (!input.sourceUrl) {
+      return { ok: false, error: "No source URL found for this product." };
+    }
+
+    try {
+      const res = await fetch("/api/ai/enrich-product", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getAccessToken()}`,
+        },
+        body: JSON.stringify({
+          sourceUrl: input.sourceUrl,
+          productName: input.productName,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        name?: string;
+        description?: string;
+        specs?: string[];
+        imageUrls?: string[];
+        extractionConfidence?: number;
+        confidenceReasons?: string[];
+        freshness?: {
+          fetchedAt: string;
+          expiresAt: string;
+          ageSeconds: number;
+        };
+      };
+
+      if (!res.ok) {
+        return { ok: false, error: data.error ?? "Could not fetch source details." };
+      }
+
+      updateThread(AI_THREAD_ID, (thread) => ({
+        ...thread,
+        messages: thread.messages.map((message) => {
+          if (message.id !== input.messageId || !message.products?.length) return message;
+          return {
+            ...message,
+            products: message.products.map((product) => {
+              const sameById = input.productId && product.id === input.productId;
+              const sameByName = !input.productId && product.name === input.productName;
+              if (!sameById && !sameByName) return product;
+              return {
+                ...product,
+                name: data.name?.trim() || product.name,
+                description: data.description?.trim() || product.description,
+                specs: data.specs?.length ? data.specs : product.specs,
+                imageUrls: data.imageUrls?.length ? data.imageUrls : product.imageUrls,
+                confidenceScore: Number.isFinite(data.extractionConfidence)
+                  ? data.extractionConfidence
+                  : product.confidenceScore,
+                confidenceReasons: data.confidenceReasons?.length
+                  ? data.confidenceReasons
+                  : product.confidenceReasons,
+                freshness: data.freshness ?? product.freshness,
+              };
+            }),
+          };
+        }),
+      }));
+
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error while loading source details." };
+    }
+  }
+
+  async function autoSyncProducts(message: ChatMessageItem) {
+    const products = message.products ?? [];
+    const queue = products.filter((product) => Boolean(product.sourceUrl));
+    if (queue.length === 0) return;
+
+    let index = 0;
+    const worker = async () => {
+      while (index < queue.length) {
+        const product = queue[index++];
+        const key = `${message.id}:${product.id}`;
+        if (autoSyncQueue.current.has(key)) continue;
+        autoSyncQueue.current.add(key);
+        try {
+          await enrichProduct({
+            messageId: message.id,
+            productId: product.id,
+            sourceUrl: product.sourceUrl,
+            productName: product.name,
+          });
+        } finally {
+          autoSyncQueue.current.delete(key);
+        }
+      }
+    };
+
+    const workerCount = Math.min(AUTO_SYNC_CONCURRENCY, queue.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  }
+
+  async function handleSendMessage(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!messageText.trim()) return;
+    const text = messageText;
+    setMessageText("");
+    await sendTextToActiveThread(text);
+  }
+
+  function selectThread(threadId: string) {
+    setActiveThreadId(threadId);
+    setMobileShowChat(true);
+    updateThread(threadId, (t) => ({ ...t, unreadCount: 0 }));
+  }
+
+  function resetThread(threadId: string) {
+    const fresh = freshThread(threadId);
+    if (!fresh) return;
+    updateThread(threadId, () => fresh);
+    if (threadId === AI_THREAD_ID) {
+      setCheckoutTarget(null);
+      clearDeals();
+      void fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"}/ai/history`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
+      })
+        .then(() => window.dispatchEvent(new Event(OBSERVABILITY_RESET_EVENT)))
+        .catch(() => undefined);
+    }
+  }
+
+  async function placeOrder(form: CheckoutForm): Promise<PlaceOrderResult> {
+    if (!checkoutTarget) return { ok: false, error: "Nothing to check out." };
+    const { messageId, selection } = checkoutTarget;
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: selection.productId,
+          sellerId: selection.listing.id,
+          customer: {
+            name: form.name,
+            phone: form.phone,
+            address: form.address,
+            city: form.city,
+          },
+          payment: form.payment,
+        }),
+      });
+      const data = (await res.json()) as {
+        order?: ChatOrder;
+        reply?: AiReply;
+        error?: string;
+        fields?: Record<string, string>;
+      };
+      if (!res.ok || !data.order || !data.reply) {
+        return {
+          ok: false,
+          error: data.error ?? "Could not place the order.",
+          fields: data.fields,
+        };
+      }
+      const order = data.order;
+      const reply: ChatMessageItem = {
+        ...data.reply.message,
+        id: newId("ai"),
+        timestamp: nowTime(),
+      };
+      setOrders((prev) => [order, ...prev]);
+      updateThread(AI_THREAD_ID, (t) =>
+        appendMessages(
+          {
+            ...t,
+            messages: t.messages.map((m) =>
+              m.id === messageId && m.selection
+                ? { ...m, selection: { ...m.selection, orderId: order.id } }
+                : m
+            ),
+          },
+          [reply],
+          { quickReplies: data.reply!.quickReplies }
+        )
+      );
+      setCheckoutTarget(null);
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: "Network error. Please check your connection and try again.",
+      };
+    }
+  }
+
+  async function resetChat() {
+    clearDeals();
+    const fresh = freshThread(AI_THREAD_ID);
+    if (fresh) setThreads((prev) => prev.map((thread) => thread.id === AI_THREAD_ID ? fresh : thread));
+    setCheckoutTarget(null);
+
+    try {
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"}/ai/history`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
+      });
+    } catch {
+      // Frontend reset still succeeds if backend history is unavailable.
+    }
+  }
+
+  // Seed the AI thread from `/chats?q=...` once per navigation.
+  useEffect(() => {
+    if (!initialQuery) return;
+    const timer = setTimeout(() => {
+      window.history.replaceState(null, "", "/chats");
+      const aiThread =
+        threads.find((t) => t.id === AI_THREAD_ID) ?? CHATS_DUMMY_DATA[0];
+      void (async () => {
+        const created = await sendChatMessageApi(AI_THREAD_ID, initialQuery);
+        updateThread(AI_THREAD_ID, (t) =>
+          appendMessages(t, [{ ...created, id: newId("msg") }], {
+            unreadCount: 0,
+          })
+        );
+        await askAi(aiThread, initialQuery.slice(0, MAX_TEXT));
+      })();
+    }, 0);
+    return () => clearTimeout(timer);
+    // Only the query decides whether to seed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
+
+  usePriceWatch((drops) => {
+    const messages: ChatMessageItem[] = drops.map((drop) => ({
+      id: newId("alert"),
+      sender: "other",
+      text: drop.text,
+      timestamp: nowTime(),
+    }));
+    updateThread(AI_THREAD_ID, (thread) =>
+      appendMessages(thread, messages, { unreadCount: thread.unreadCount + messages.length })
+    );
+  });
+
+  // Check price alerts once per user. Only a live price feed can trigger them.
+  const alertsCheckedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (alertsCheckedFor.current === userKey || alerts.length === 0) return;
+    alertsCheckedFor.current = userKey;
+    void (async () => {
+      try {
+        const res = await fetch("/api/alerts/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ alerts }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          triggered: {
+            alertId: string;
+            productName: string;
+            targetPrice: number;
+            currentPrice: number;
+            seller: string;
+          }[];
+        };
+        if (data.triggered.length === 0) return;
+        const messages: ChatMessageItem[] = data.triggered.map((t) => ({
+          id: newId("alert"),
+          sender: "other",
+          text: `Price alert: ${t.productName} is now PKR ${t.currentPrice.toLocaleString("en-US")} at ${t.seller}, at or below your PKR ${t.targetPrice.toLocaleString("en-US")} target.`,
+          timestamp: nowTime(),
+        }));
+        updateThread(AI_THREAD_ID, (thread) =>
+          messages.reduce(
+            (acc, msg) =>
+              appendMessages(acc, [msg], { unreadCount: acc.unreadCount + 1 }),
+            thread
+          )
+        );
+        const done = new Set(data.triggered.map((t) => t.alertId));
+        setAlerts((prev) => prev.filter((a) => !done.has(a.id)));
+      } catch {
+        // Alerts are best-effort; try again next visit.
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userKey, alerts.length]);
+
+  // Get location from browser geolocation API.
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        setLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        }),
+      () => setLocation(undefined),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+    );
+  }, []);
+
+  const actions: ChatActions = {
+    sendText: (text) => void sendTextToActiveThread(text),
+    submitSpecForm: (submission) => void submitSpecForm(submission),
+    enrichProduct,
+    wishlist,
+    toggleWishlist,
+    orders,
+    startCheckout: (messageId, selection) =>
+      setCheckoutTarget({ messageId, selection }),
+    advanceOrder,
+    retry: (messageId, text) => void retry(messageId, text),
+    lockSeller: (messageId, productName, currency, listing, lowestTotal) => {
+      void messageId;
+      const selection: ChatDealSelection = {
+        productId: `live-${productName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
+        productName,
+        currency,
+        listing,
+        lowestTotal,
+      };
+      updateThread(AI_THREAD_ID, (thread) =>
+        appendMessages(thread, [
+          {
+            id: newId("selection"),
+            sender: "other",
+            timestamp: nowTime(),
+            text: `Locked ${listing.seller} for ${productName}.`,
+            selection,
+          },
+        ])
+      );
+      lockDeal({
+        productId: selection.productId,
+        productName,
+        currency,
+        seller: listing.seller,
+        price: listing.price,
+        deliveryFee: listing.deliveryFee,
+        deliveryDays: listing.deliveryDays,
+        rating: listing.rating,
+        reviews: listing.reviews,
+        warranty: listing.warranty,
+        verified: listing.verified,
+        lowestTotal,
+      });
+      // Selection is local: persist it in cart/locked deals without calling AI.
+    },
+    showLocalComparison: (messageId, product) => {
+      updateThread(AI_THREAD_ID, (thread) => {
+        const sourceMessage = thread.messages.find((message) => message.id === messageId);
+        const alternatives = (sourceMessage?.products ?? [])
+          .filter((item): item is ChatProductCard => Boolean(item?.name && item.price > 0))
+          .filter((item, index, list) => list.findIndex((candidate) => candidate?.name === item.name) === index);
+
+        return {
+          ...thread,
+          messages: thread.messages.map((message) =>
+            message.id === messageId
+              ? {
+                  ...message,
+                  localComparison: {
+                    productId: product.id,
+                    alternatives,
+                  },
+                }
+              : message
+          ),
+        };
+      });
+    },
+  };
+
+  return {
+    threads,
+    filteredThreads,
+    activeThread,
+    searchQuery,
+    setSearchQuery,
+    activeFilter,
+    setActiveFilter,
+    mobileShowChat,
+    setMobileShowChat,
+    messageText,
+    setMessageText,
+    isAiTyping,
+    sendTextToActiveThread,
+    handleSendMessage,
+    selectThread,
+    resetThread,
+    checkoutTarget,
+    closeCheckout: () => setCheckoutTarget(null),
+    placeOrder,
+    syncingMessageIds,
+    actions,
+    resetChat,
+  };
+}

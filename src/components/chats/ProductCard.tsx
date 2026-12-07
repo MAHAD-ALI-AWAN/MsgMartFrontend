@@ -1,0 +1,267 @@
+"use client";
+
+import { createElement, useState } from "react";
+import { ExternalLink, Heart, Star } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import type { ChatProductCard } from "@/data/chats";
+import { formatCount, getProductDetail } from "@/data/product-details";
+import { cn } from "@/lib/utils";
+import { useChatActions } from "./ChatActionsContext";
+import { PriceAlertControl } from "./PriceAlertControl";
+import { getCategoryIcon } from "./product-icons";
+import { ProductDetailDialog } from "./ProductDetailDialog";
+import { LiveProductDetailDialog } from "./LiveProductDetailDialog";
+
+interface ProductCardProps {
+  messageId: string;
+  product: ChatProductCard;
+  onCompare?: () => void;
+}
+
+export function ProductCard({ messageId, product, onCompare }: ProductCardProps) {
+  void messageId;
+  const [open, setOpen] = useState(false);
+  const { wishlist, toggleWishlist, sendText } = useChatActions();
+  const saved = Boolean(
+    product.productId && wishlist.includes(product.productId)
+  );
+  const detail = getProductDetail(product.productId);
+  const discount = product.originalPrice
+    ? Math.round((1 - product.price / product.originalPrice) * 100)
+    : 0;
+  const confidence = typeof product.confidenceScore === "number"
+    ? product.confidenceScore
+    : null;
+  const freshnessSeconds = typeof product.freshness?.ageSeconds === "number"
+    ? product.freshness.ageSeconds
+    : null;
+
+  const confidenceBadge = (() => {
+    if (confidence === null) return null;
+    if (confidence >= 75) {
+      return {
+        label: `High confidence ${confidence}`,
+        className: "bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-300",
+      };
+    }
+    if (confidence >= 55) {
+      return {
+        label: `Medium confidence ${confidence}`,
+        className: "bg-amber-500/15 px-1.5 text-[10px] font-semibold text-amber-300",
+      };
+    }
+    return {
+      label: `Low confidence ${confidence}`,
+      className: "bg-rose-500/15 px-1.5 text-[10px] font-semibold text-rose-300",
+    };
+  })();
+
+  const freshnessLabel = (() => {
+    if (freshnessSeconds === null) return null;
+    if (freshnessSeconds < 45) return "Updated just now";
+    if (freshnessSeconds < 3600) return `Updated ${Math.max(1, Math.floor(freshnessSeconds / 60))}m ago`;
+    return `Updated ${Math.max(1, Math.floor(freshnessSeconds / 3600))}h ago`;
+  })();
+
+  const actions = [
+    {
+      label: detail ? "Details" : "View specs",
+      onClick: () => setOpen(true),
+      className: "text-zinc-200 hover:bg-zinc-800 hover:text-white",
+    },
+    onCompare && {
+      label: "Compare",
+      onClick: onCompare,
+      className:
+        "font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300",
+    },
+    product.productId && {
+      label: "History",
+      onClick: () => sendText(`${product.name} price history`),
+      className: "text-zinc-200 hover:bg-zinc-800 hover:text-white",
+    },
+    product.sourceUrl && {
+      label: "Source",
+      onClick: () => {
+        window.open(product.sourceUrl, "_blank", "noopener,noreferrer");
+      },
+      className: "text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200",
+    },
+  ].filter(Boolean) as {
+    label: string;
+    onClick: () => void | Promise<void>;
+    className: string;
+  }[];
+
+  return (
+    <>
+      <Card
+        size="sm"
+        className="w-full min-w-0 gap-0 border border-zinc-800 bg-zinc-900/90 py-0 text-zinc-100 shadow-lg shadow-black/20 ring-0"
+      >
+        <CardContent className="relative flex items-center gap-3 px-3 py-3">
+          {product.productId && (
+            <button
+              type="button"
+              aria-pressed={saved}
+              aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
+              onClick={() => toggleWishlist(product.productId!)}
+              className="absolute top-2 right-2 rounded-full p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-rose-400"
+            >
+              <Heart
+                className={cn("size-4", saved && "fill-rose-500 text-rose-500")}
+              />
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!detail}
+            onClick={() => setOpen(true)}
+            aria-label={`View ${product.name} details`}
+            className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 text-emerald-400 ring-1 ring-emerald-500/20 transition-colors enabled:hover:ring-emerald-400/60"
+          >
+          {createElement(getCategoryIcon(product.category ?? detail?.category), {
+            className: "size-8",
+            strokeWidth: 1.5,
+          })}
+          </button>
+
+          <div className="min-w-0 flex-1 space-y-1 pr-5">
+            <div className="flex items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className="h-4 shrink-0 border-zinc-700 px-1.5 text-[10px] font-normal text-zinc-400"
+              >
+                {product.stockLabel}
+              </Badge>
+              {discount > 0 && (
+                <Badge className="h-4 shrink-0 bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-300">
+                  {discount}% OFF
+                </Badge>
+              )}
+              {confidenceBadge && (
+                <Badge title={product.confidenceReasons?.join(" | ") ?? "Confidence from source, price, and extraction quality"} className={cn("h-4 shrink-0", confidenceBadge.className)}>
+                  {confidenceBadge.label}
+                </Badge>
+              )}
+            </div>
+            <p className="truncate text-sm font-semibold text-white">
+              {product.name}
+            </p>
+            {detail ? (
+              <p className="flex items-center gap-1 text-xs text-zinc-400">
+                <Star className="size-3 fill-amber-400 text-amber-400" />
+                <span className="font-medium text-zinc-200">
+                  {detail.rating.toFixed(1)}
+                </span>
+                <span>({formatCount(detail.reviewCount)})</span>
+                <span className="text-zinc-600">·</span>
+                <span className="truncate">{product.specSummary}</span>
+              </p>
+            ) : (
+              <p className="truncate text-xs text-zinc-400">
+                {product.specSummary}
+              </p>
+            )}
+            {!detail && product.rating !== undefined && (
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200"
+              >
+                <Star className="size-3 fill-amber-400 text-amber-400" />
+                <span className="font-medium text-zinc-200">{product.rating.toFixed(1)}</span>
+                {product.reviewCount !== undefined && <span>({formatCount(product.reviewCount)})</span>}
+              </button>
+            )}
+            {product.qualityReason && (
+              <p className="truncate text-[11px] text-amber-300" title={product.qualityReason}>
+                ★ {product.qualityReason}
+              </p>
+            )}
+            <div className="flex items-baseline gap-2 pt-0.5">
+              <span className="text-base leading-none font-bold text-white tabular-nums">
+                <span className="mr-1 text-[11px] font-medium text-zinc-400">
+                  {product.currency}
+                </span>
+                {product.price.toLocaleString()}
+              </span>
+              {product.originalPrice && (
+                <span className="text-[11px] text-zinc-500 tabular-nums line-through">
+                  {product.originalPrice.toLocaleString()}
+                </span>
+              )}
+            </div>
+            <p className="truncate text-[11px] text-zinc-500">
+              Source · {product.seller}
+            </p>
+            {freshnessLabel && (
+              <p className="truncate text-[11px] text-zinc-500">{freshnessLabel}</p>
+            )}
+            {product.sourceUrl && (
+              <a
+                href={product.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <ExternalLink className="size-3" />
+                Open store page
+              </a>
+            )}
+          </div>
+        </CardContent>
+
+        {product.sourceUrl && <PriceAlertControl product={product} />}
+
+        <div
+          className={cn(
+            "grid gap-px border-t border-zinc-800 bg-zinc-800",
+            actions.length === 3
+              ? "grid-cols-3"
+              : actions.length === 2
+                ? "grid-cols-2"
+                : "grid-cols-1"
+          )}
+        >
+          {actions.map((action, index) => (
+            <Button
+              key={action.label}
+              type="button"
+              variant="ghost"
+              onClick={action.onClick}
+              className={cn(
+                "h-10 rounded-none bg-zinc-900 text-xs font-medium",
+                index === 0 && "rounded-bl-xl",
+                index === actions.length - 1 && "rounded-br-xl",
+                action.className
+              )}
+            >
+              {action.label}
+            </Button>
+          ))}
+        </div>
+      </Card>
+
+      {detail ? (
+        <ProductDetailDialog
+          open={open}
+          onOpenChange={setOpen}
+          product={product}
+          detail={detail}
+          onCompare={onCompare}
+        />
+      ) : (
+        <LiveProductDetailDialog
+          open={open}
+          onOpenChange={setOpen}
+          product={product}
+          onCompare={onCompare}
+        />
+      )}
+    </>
+  );
+}

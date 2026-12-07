@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ChatThreadItem } from "@/data/chats";
+import { MessageBubble } from "./MessageBubble";
+
+interface MessageListProps {
+  thread: ChatThreadItem;
+  isAiTyping: boolean;
+  syncingMessageIds: Record<string, boolean>;
+  onSendText: (text: string) => void;
+}
+
+export function MessageList({
+  thread,
+  isAiTyping,
+  syncingMessageIds,
+  onSendText,
+}: MessageListProps) {
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [thread.id, thread.messages.length, isAiTyping]);
+
+  return (
+    <div
+      className="thin-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+      style={{
+        backgroundImage:
+          "radial-gradient(rgba(255,255,255,0.035) 1px, transparent 0)",
+        backgroundSize: "22px 22px",
+      }}
+    >
+      <div className="min-w-0 space-y-3 px-3 py-4 sm:px-6">
+        <div className="flex justify-center pb-1">
+          <Badge
+            variant="outline"
+            className="rounded-full border-zinc-800/90 bg-zinc-900/90 px-3 py-1 text-[10px] font-medium tracking-wider text-zinc-400 uppercase shadow-sm"
+          >
+            Today
+          </Badge>
+        </div>
+
+        {thread.messages.map((msg) => (
+          <MessageBubble
+            key={msg.id}
+            message={msg}
+            isAiThread={Boolean(thread.isAi)}
+            isSyncingProducts={Boolean(syncingMessageIds[msg.id])}
+            onSendText={onSendText}
+          />
+        ))}
+
+        {thread.isAi && isAiTyping && (
+          <div className="flex max-w-md flex-col gap-2">
+            <div className="flex items-center gap-1.5 self-start rounded-2xl rounded-bl-md border border-zinc-800 bg-zinc-900 px-3.5 py-2.5">
+              {[0, 150, 300].map((delay) => (
+                <span
+                  key={delay}
+                  className="size-1.5 animate-bounce rounded-full bg-emerald-400"
+                  style={{ animationDelay: `${delay}ms` }}
+                />
+              ))}
+              <span className="ml-1 text-xs text-zinc-400">
+                Checking sellers...
+              </span>
+            </div>
+            <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
+              <Skeleton className="h-3.5 w-2/5" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          </div>
+        )}
+
+        <div ref={endRef} />
+      </div>
+    </div>
+  );
+}

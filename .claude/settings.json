@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./node_modules/**)",
+      "Read(./dist/**)",
+      "Read(./build/**)",
+      "Read(./.next/**)",
+      "Read(./**/*.lock)",
+      "Read(./**/*.log)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  }
+}
