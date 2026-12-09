@@ -30,6 +30,13 @@ export function startNativePush() {
       if (getAccessToken()) void send("POST", value).catch(() => undefined);
     });
     await PushNotifications.addListener("registrationError", () => undefined);
+    // A chat or call notification built by the app itself opens the right page when tapped.
+    const open = ({ url }: { url?: string }) => {
+      if (url?.startsWith("/")) window.location.assign(url.replace(/\/?$/, "/"));
+    };
+    const { MsgMartNativePlugin } = await import("@/lib/notify-key");
+    await MsgMartNativePlugin.addListener("launchAction", open);
+    void MsgMartNativePlugin.takeLaunchAction().then(open).catch(() => undefined);
     await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
       const url = (notification.data as { url?: string } | undefined)?.url;
       // The app's pages are folders, so the address ends with a slash.

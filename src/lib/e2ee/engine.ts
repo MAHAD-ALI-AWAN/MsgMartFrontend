@@ -3,6 +3,7 @@
 // the server calls are passed in, so the same code can be tested outside a browser.
 import type * as Sdk from "@matrix-org/matrix-sdk-crypto-wasm";
 import type { MartAnswer } from "@/lib/mart";
+import { previewFor, publishNotifyKey } from "@/lib/notify-key";
 
 /** Calls a messaging route; GET when there is no body. */
 export type Api = <T>(path: string, body?: unknown) => Promise<T>;
@@ -127,7 +128,10 @@ export class SecureMessenger {
 
   /** Publishes this device's keys and answers whatever else the library asks for. */
   register() {
-    return this.serial(() => this.flush());
+    return this.serial(async () => {
+      await this.flush();
+      void publishNotifyKey(this.deviceId);
+    });
   }
 
   /** Encrypts for every device of that person; my own id means my other devices. */
@@ -254,7 +258,8 @@ export class SecureMessenger {
     for (const device of devices) {
       try {
         const content = JSON.parse(await device.encryptToDeviceEvent(EVENT_TYPE, message)) as unknown;
-        await this.api("send", { toUserId: peerId, deviceId: device.deviceId.toString(), content, ...options });
+        const id = device.deviceId.toString();
+        await this.api("send", { toUserId: peerId, deviceId: id, content, ...options, ...(await this.previewOf(peerId, id, message, options)) });
         sent += 1;
       } catch (error) {
         failure = error;
@@ -263,6 +268,13 @@ export class SecureMessenger {
     // One reachable device is enough; the list is refreshed for next time.
     if (failure) this.keysCheckedAt.delete(peerId);
     if (sent === 0) throw failure;
+  }
+
+  /** The notification preview for one phone: only plain text, never to myself or for upkeep. */
+  private async previewOf(peerId: number, deviceId: string, message: SecureText, options: SendOptions) {
+    if (options.silent || peerId === this.userId || message.kind || !message.text) return {};
+    const preview = await previewFor(peerId, deviceId, message.text);
+    return preview ? { preview } : {};
   }
 
   /** That person's devices (not this one), each with a ratchet session ready. */
