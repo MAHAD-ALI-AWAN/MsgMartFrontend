@@ -65,7 +65,7 @@ export function CheckoutDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="flex max-h-[94dvh] w-full max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden border border-zinc-800 bg-zinc-950 p-0 text-zinc-100 ring-0 sm:max-w-4xl">
+      <DialogContent className="flex max-h-[94dvh] w-full max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden border border-shade-800 bg-shade-950 p-0 text-shade-100 ring-0 sm:max-w-4xl">
         {target && (
           <CheckoutBody
             target={target}
@@ -88,9 +88,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+    <section className="rounded-xl border border-shade-800 bg-shade-900/50 p-4">
       <div className="mb-3 flex items-center gap-2.5">
-        <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500/15 text-xs font-semibold text-emerald-400 ring-1 ring-emerald-500/30">
+        <span className="flex size-6 items-center justify-center rounded-full bg-brand-500/15 text-xs font-semibold text-brand-400 ring-1 ring-brand-500/30">
           {step}
         </span>
         <h3 className="text-sm font-semibold text-white">{title}</h3>
@@ -111,11 +111,11 @@ function SummaryRow({
 }) {
   return (
     <div className="flex items-center justify-between text-sm">
-      <span className="text-zinc-400">{label}</span>
+      <span className="text-shade-400">{label}</span>
       <span
         className={cn(
           "tabular-nums",
-          accent ? "text-emerald-400" : "text-zinc-200"
+          accent ? "text-brand-400" : "text-shade-200"
         )}
       >
         {value}
@@ -177,7 +177,7 @@ function CheckoutBody({
   }
 
   const inputClass =
-    "h-10 border-zinc-800 bg-zinc-950 text-sm text-white placeholder:text-zinc-600 focus-visible:border-emerald-500/60 focus-visible:ring-0";
+    "h-10 border-shade-800 bg-shade-950 text-sm text-white placeholder:text-shade-600 focus-visible:border-brand-500/60 focus-visible:ring-0";
 
   function field(
     key: "name" | "phone" | "address" | "city",
@@ -189,7 +189,7 @@ function CheckoutBody({
     const id = `checkout-${key}`;
     return (
       <div className={cn("space-y-1.5", className)}>
-        <label htmlFor={id} className="text-xs font-medium text-zinc-300">
+        <label htmlFor={id} className="text-xs font-medium text-shade-300">
           {label}
         </label>
         <Input
@@ -213,15 +213,15 @@ function CheckoutBody({
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b border-zinc-800 px-5 py-4 pr-14">
-        <div className="flex size-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+      <header className="flex items-center gap-3 border-b border-shade-800 px-5 py-4 pr-14">
+        <div className="flex size-9 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/15 text-brand-400">
           <Lock className="size-4" />
         </div>
         <div className="min-w-0">
           <DialogTitle className="text-base font-semibold text-white">
             Secure checkout
           </DialogTitle>
-          <DialogDescription className="text-xs text-zinc-400">
+          <DialogDescription className="text-xs text-shade-400">
             Confirm your details to order from {listing.seller}.
           </DialogDescription>
         </div>
@@ -275,26 +275,26 @@ function CheckoutBody({
                     className={cn(
                       "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors",
                       selected
-                        ? "border-emerald-500/60 bg-emerald-500/10"
-                        : "border-zinc-800 bg-zinc-950 hover:bg-zinc-900"
+                        ? "border-brand-500/60 bg-brand-500/10"
+                        : "border-shade-800 bg-shade-950 hover:bg-shade-900"
                     )}
                   >
                     <Icon
                       className={cn(
                         "mt-0.5 size-4 shrink-0",
-                        selected ? "text-emerald-400" : "text-zinc-500"
+                        selected ? "text-brand-400" : "text-shade-500"
                       )}
                     />
                     <span className="min-w-0">
                       <span
                         className={cn(
                           "block text-sm font-medium",
-                          selected ? "text-emerald-200" : "text-zinc-200"
+                          selected ? "text-brand-200" : "text-shade-200"
                         )}
                       >
                         {PAYMENT_LABEL[method]}
                       </span>
-                      <span className="block text-[11px] text-zinc-500">
+                      <span className="block text-[11px] text-shade-500">
                         {hint}
                       </span>
                     </span>
@@ -307,7 +307,7 @@ function CheckoutBody({
                 {fieldErrors.payment}
               </p>
             )}
-            <p className="mt-3 flex items-center gap-1.5 text-[11px] text-zinc-500">
+            <p className="mt-3 flex items-center gap-1.5 text-[11px] text-shade-500">
               <ShieldCheck className="size-3.5 shrink-0" />
               Demo checkout: no real payment is taken and no card details are
               collected.
@@ -315,29 +315,29 @@ function CheckoutBody({
           </Section>
         </div>
 
-        <aside className="space-y-4 border-t border-zinc-800 bg-zinc-900/40 p-5 md:overflow-y-auto md:border-t-0 md:border-l thin-scrollbar">
+        <aside className="space-y-4 border-t border-shade-800 bg-shade-900/40 p-5 md:overflow-y-auto md:border-t-0 md:border-l thin-scrollbar">
           <h3 className="text-sm font-semibold text-white">Order summary</h3>
 
-          <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+          <div className="space-y-2 rounded-xl border border-shade-800 bg-shade-950 p-3">
             <p className="text-sm font-medium leading-snug text-white">
               {selection.productName}
             </p>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
-              <span className="inline-flex items-center gap-1 text-zinc-200">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-shade-400">
+              <span className="inline-flex items-center gap-1 text-shade-200">
                 {listing.verified && (
-                  <BadgeCheck className="size-3.5 text-emerald-400" />
+                  <BadgeCheck className="size-3.5 text-brand-400" />
                 )}
                 {listing.seller}
               </span>
               <span className="inline-flex items-center gap-0.5">
                 <Star className="size-3 fill-amber-400 text-amber-400" />
                 {listing.rating.toFixed(1)}
-                <span className="text-zinc-500">
+                <span className="text-shade-500">
                   ({listing.reviews.toLocaleString()})
                 </span>
               </span>
             </div>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-[11px] text-shade-500">
               Warranty: {listing.warranty}
             </p>
           </div>
@@ -356,7 +356,7 @@ function CheckoutBody({
               }
               accent={listing.deliveryFee === 0}
             />
-            <div className="flex items-center justify-between border-t border-zinc-800 pt-3">
+            <div className="flex items-center justify-between border-t border-shade-800 pt-3">
               <span className="text-sm font-medium text-white">Total</span>
               <span className="text-lg font-bold text-white tabular-nums">
                 {currency} {total.toLocaleString()}
@@ -365,7 +365,7 @@ function CheckoutBody({
             <p
               className={cn(
                 "text-[11px]",
-                aboveLowest <= 0 ? "text-emerald-400" : "text-zinc-500"
+                aboveLowest <= 0 ? "text-brand-400" : "text-shade-500"
               )}
             >
               {aboveLowest <= 0
@@ -374,15 +374,15 @@ function CheckoutBody({
             </p>
           </div>
 
-          <ul className="space-y-1.5 text-xs text-zinc-400">
+          <ul className="space-y-1.5 text-xs text-shade-400">
             <li className="flex items-center gap-2">
-              <Truck className="size-3.5 shrink-0 text-zinc-500" />
+              <Truck className="size-3.5 shrink-0 text-shade-500" />
               Delivery in {listing.deliveryDays}{" "}
               {listing.deliveryDays === 1 ? "day" : "days"}
             </li>
             {arrival && (
               <li className="flex items-center gap-2">
-                <CalendarClock className="size-3.5 shrink-0 text-zinc-500" />
+                <CalendarClock className="size-3.5 shrink-0 text-shade-500" />
                 Estimated arrival: {arrival}
               </li>
             )}
@@ -400,7 +400,7 @@ function CheckoutBody({
           <Button
             type="submit"
             disabled={submitting}
-            className="h-11 w-full bg-emerald-500 text-sm font-semibold text-zinc-950 hover:bg-emerald-400"
+            className="h-11 w-full bg-brand-500 text-sm font-semibold text-shade-950 hover:bg-brand-400"
           >
             {submitting
               ? "Placing order..."

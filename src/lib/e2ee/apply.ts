@@ -1,6 +1,7 @@
 // What arriving events do to the chats saved on this device.
 import type { ChatMessageItem, ChatThreadItem } from "@/data/chats";
 import type { CallSignal, MediaInfo, Received, SecureText } from "./engine";
+import { cleanMart } from "../mart";
 
 export const MAX_KEPT = 500;
 const RANK = { sent: 1, delivered: 2, read: 3 } as const;
@@ -65,6 +66,8 @@ export interface Effects {
   unknownGroup: boolean;
 }
 
+const choiceOf = (value: unknown) => (Number.isInteger(value) ? Math.min(20, Math.max(-1, value as number)) : -1);
+
 /** Disappearing messages last at most this many seconds. */
 const MAX_TIMER = 90 * 24 * 60 * 60;
 export const cleanTimer = (value: unknown) => {
@@ -95,6 +98,11 @@ export function cleanMedia(media: MediaInfo | undefined): MediaInfo | undefined 
     mime: text(media.mime, 100),
     size: Number(media.size) || 0,
   };
+}
+
+function martFields(value: unknown): Pick<ChatMessageItem, "mart" | "products"> {
+  const answer = cleanMart(value);
+  return answer ? { mart: { summary: answer.summary, read: answer.read, decides: answer.decides, drop: answer.drop }, products: answer.products } : {};
 }
 
 /** One tick until everyone has it, two blue once everyone has read it. */
@@ -130,11 +138,13 @@ function change(thread: ChatThreadItem, from: number, event: SecureText, myId: n
   const raw = text(event.targetId, 80);
   const target = author === myId ? raw : incomingId(author, raw);
   // Someone can only edit or delete what they wrote.
-  if (event.kind !== "react" && author !== from) return thread;
+  if (event.kind !== "react" && event.kind !== "vote" && author !== from) return thread;
 
   const messages = thread.messages.map((m) => {
     if (m.id !== target) return m;
     if (event.kind === "react") return { ...m, reactions: { ...m.reactions, [from]: text(event.emoji, 8) || undefined } };
+    // Anyone in the group votes on the AI's answer, one vote each.
+    if (event.kind === "vote") return m.mart ? { ...m, votes: { ...m.votes, [from]: choiceOf(event.choice) } } : m;
     if (m.sender !== "other") return m;
     if (event.kind === "edit") return m.deleted ? m : { ...m, text: text(event.text, 2000), edited: true };
     return { id: m.id, sender: m.sender, from: m.from, timestamp: m.timestamp, text: "", deleted: true, seen: true };
@@ -157,6 +167,7 @@ function mirrored(thread: ChatThreadItem, event: SecureText, myId: number): Chat
     const messages = thread.messages.map((m) => {
       if (m.id !== target) return m;
       if (event.kind === "react") return { ...m, reactions: { ...m.reactions, me: text(event.emoji, 8) || undefined } };
+      if (event.kind === "vote") return m.mart ? { ...m, votes: { ...m.votes, me: choiceOf(event.choice) } } : m;
       if (event.kind === "edit") return { ...m, text: text(event.text, 2000), edited: true };
       return { id: m.id, sender: m.sender, timestamp: m.timestamp, text: "", deleted: true, status: m.status };
     });
@@ -175,6 +186,7 @@ function mirrored(thread: ChatThreadItem, event: SecureText, myId: number): Chat
     media: cleanMedia(event.media),
     replyTo: text(event.replyTo, 200) || undefined,
     forwarded: Boolean(event.forwarded) || undefined,
+    ...martFields(event.mart),
     timestamp: clock(event.sentAt),
     sentAt,
     expiresAt: timer ? sentAt + timer * 1000 : undefined,
@@ -254,6 +266,7 @@ export function applyIncoming(threads: ChatThreadItem[], received: Received[], o
       media: cleanMedia(event?.media),
       replyTo: text(event?.replyTo, 200) || undefined,
       forwarded: Boolean(event?.forwarded) || undefined,
+      ...(groupId ? martFields(event?.mart) : {}),
       timestamp: clock(item.sentAt),
       sentAt: Date.parse(item.sentAt),
       expiresAt: timer ? Date.parse(item.sentAt) + timer * 1000 : undefined,

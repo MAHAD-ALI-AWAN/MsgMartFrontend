@@ -192,24 +192,24 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
   const onSubmit = form.category === "phone" ? submitPhone : submitGeneric;
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-zinc-900 to-zinc-950 p-3.5 shadow-lg shadow-emerald-900/20">
+    <div className="w-full max-w-md rounded-2xl border border-brand-500/30 bg-gradient-to-br from-brand-500/10 via-shade-900 to-shade-950 p-3.5 shadow-lg shadow-brand-900/20">
       <div className="mb-3">
-        <p className="text-sm font-semibold text-emerald-200">{title}</p>
-        <p className="mt-0.5 text-xs text-zinc-400">
+        <p className="text-sm font-semibold text-brand-200">{title}</p>
+        <p className="mt-0.5 text-xs text-shade-400">
           {form.helperText ?? "Fill this tiny form and I will search with your exact requirements."}
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
+          <label className="mb-1 block text-[11px] font-medium tracking-wide text-shade-400 uppercase">
             Budget (PKR)
           </label>
           <Input
             value={phone.budget}
             onChange={(e) => setPhone((prev) => ({ ...prev, budget: e.target.value }))}
             placeholder="e.g. 60000"
-            className="border-zinc-700 bg-zinc-900/80"
+            className="border-shade-700 bg-shade-900/80"
             disabled={submitted}
           />
         </div>
@@ -217,13 +217,13 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
         {form.category === "phone" && (
           <>
             <div>
-              <label className="mb-1 block text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
+              <label className="mb-1 block text-[11px] font-medium tracking-wide text-shade-400 uppercase">
                 RAM / Storage
               </label>
               <select
                 value={phone.ramStorage}
                 onChange={(e) => setPhone((prev) => ({ ...prev, ramStorage: e.target.value }))}
-                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900/80 px-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                className="h-9 w-full rounded-md border border-shade-700 bg-shade-900/80 px-2.5 text-sm text-shade-100 outline-none focus:border-brand-500"
                 disabled={submitted}
               >
                 {PHONE_RAM_OPTIONS.map((option) => (
@@ -235,7 +235,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
             </div>
 
             <div>
-              <label className="mb-1 block text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
+              <label className="mb-1 block text-[11px] font-medium tracking-wide text-shade-400 uppercase">
                 Camera Priority
               </label>
               <select
@@ -243,7 +243,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
                 onChange={(e) =>
                   setPhone((prev) => ({ ...prev, cameraPriority: e.target.value as Tone }))
                 }
-                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900/80 px-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                className="h-9 w-full rounded-md border border-shade-700 bg-shade-900/80 px-2.5 text-sm text-shade-100 outline-none focus:border-brand-500"
                 disabled={submitted}
               >
                 <option value="camera">Camera</option>
@@ -254,7 +254,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
+              <label className="mb-1 block text-[11px] font-medium tracking-wide text-shade-400 uppercase">
                 Battery Preference
               </label>
               <Input
@@ -263,13 +263,13 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
                   setPhone((prev) => ({ ...prev, batteryPreference: e.target.value }))
                 }
                 placeholder="e.g. 5000mAh+ and fast charging"
-                className="border-zinc-700 bg-zinc-900/80"
+                className="border-shade-700 bg-shade-900/80"
                 disabled={submitted}
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
+              <label className="mb-1 block text-[11px] font-medium tracking-wide text-shade-400 uppercase">
                 Preferred Brand (Optional)
               </label>
               <Input
@@ -278,7 +278,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
                   setPhone((prev) => ({ ...prev, brandPreference: e.target.value }))
                 }
                 placeholder="Samsung, Xiaomi, Infinix..."
-                className="border-zinc-700 bg-zinc-900/80"
+                className="border-shade-700 bg-shade-900/80"
                 disabled={submitted}
               />
             </div>
@@ -287,7 +287,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
 
         {fields.map((field) => (
           <div key={field.key} className="sm:col-span-2">
-            <label className="mb-1 block text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
+            <label className="mb-1 block text-[11px] font-medium tracking-wide text-shade-400 uppercase">
               {field.label}
               {field.optional ? " (Optional)" : ""}
             </label>
@@ -296,7 +296,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
               onChange={(e) => setSpecs((prev) => ({ ...prev, [field.key]: e.target.value }))}
               placeholder={field.placeholder}
               maxLength={80}
-              className="border-zinc-700 bg-zinc-900/80"
+              className="border-shade-700 bg-shade-900/80"
               disabled={submitted}
             />
           </div>
@@ -305,7 +305,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
 
       {form.category === "phone" && (
       <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-        <label className="flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-2 py-1.5 text-xs text-zinc-200">
+        <label className="flex items-center gap-2 rounded-md border border-shade-700 bg-shade-900/70 px-2 py-1.5 text-xs text-shade-200">
           <input
             type="checkbox"
             checked={phone.bluetoothRequired}
@@ -316,7 +316,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
           />
           Bluetooth
         </label>
-        <label className="flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-2 py-1.5 text-xs text-zinc-200">
+        <label className="flex items-center gap-2 rounded-md border border-shade-700 bg-shade-900/70 px-2 py-1.5 text-xs text-shade-200">
           <input
             type="checkbox"
             checked={phone.require5g}
@@ -325,7 +325,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
           />
           5G
         </label>
-        <label className="flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900/70 px-2 py-1.5 text-xs text-zinc-200">
+        <label className="flex items-center gap-2 rounded-md border border-shade-700 bg-shade-900/70 px-2 py-1.5 text-xs text-shade-200">
           <input
             type="checkbox"
             checked={phone.ptaApproved}
@@ -340,7 +340,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
       )}
 
       <div className="mt-3 flex items-center justify-between">
-        <p className="text-[11px] text-zinc-500">
+        <p className="text-[11px] text-shade-500">
           {submitted ? "Submitted. Searching with your preferences..." : "Takes less than 10 seconds."}
         </p>
         <Button
@@ -348,7 +348,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
           size="sm"
           disabled={!canSubmit || submitted}
           onClick={onSubmit}
-          className="bg-emerald-600 text-white hover:bg-emerald-500"
+          className="bg-brand-600 text-white hover:bg-brand-500"
         >
           {submitted ? "Submitted" : form.submitLabel ?? "Find Matches"}
         </Button>

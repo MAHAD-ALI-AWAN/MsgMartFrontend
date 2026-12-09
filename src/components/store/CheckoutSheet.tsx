@@ -1,0 +1,128 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Banknote, Loader2, TicketPercent, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { money, storeApi, type Price } from "@/lib/store";
+
+export interface Delivery {
+  customerName: string;
+  contact: string;
+  address: string;
+  city: string;
+}
+
+const FIELDS: Array<{ key: keyof Delivery; label: string; min: number; max: number; auto: string }> = [
+  { key: "customerName", label: "Full name", min: 2, max: 60, auto: "name" },
+  { key: "contact", label: "Phone number", min: 7, max: 20, auto: "tel" },
+  { key: "address", label: "House, street, area", min: 8, max: 200, auto: "street-address" },
+  { key: "city", label: "City", min: 2, max: 60, auto: "address-level2" },
+];
+
+export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, onClose, onPlace }: {
+  subtotal: number;
+  deliveryFee: number;
+  coupons: Array<{ code: string; about: string }>;
+  start: Delivery;
+  /** A coupon the buyer already chose in the chat, tried as the sheet opens. */
+  startCode?: string;
+  /** The seller's shop being ordered from; its own coupons apply. */
+  shopId?: number;
+  onClose: () => void;
+  /** Throws with the reason when the order is refused. */
+  onPlace: (delivery: Delivery, coupon: string) => Promise<void>;
+}) {
+  const [code, setCode] = useState(startCode ?? "");
+  const [price, setPrice] = useState<Price>();
+  const [couponNote, setCouponNote] = useState("");
+  const total = price?.total ?? subtotal + deliveryFee;
+  useEffect(() => {
+    if (!startCode) return;
+    storeApi<Price>("coupon", { subtotal, code: startCode, ...(shopId ? { shopId } : {}) }).then(setPrice, (problem: Error) => setCouponNote(problem.message));
+    // Only once, as the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function apply(next: string) {
+    setCode(next);
+    setCouponNote("");
+    try {
+      setPrice(await storeApi<Price>("coupon", { subtotal, code: next, ...(shopId ? { shopId } : {}) }));
+    } catch (problem) {
+      setPrice(undefined);
+      setCouponNote(problem instanceof Error ? problem.message : "The code could not be checked.");
+    }
+  }
+  const [form, setForm] = useState(start);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await onPlace(form, price?.coupon ?? "");
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "The order could not be placed.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto border-shade-800 bg-shade-950 text-shade-100">
+        <DialogHeader>
+          <DialogTitle className="text-base text-white">Checkout</DialogTitle>
+          <DialogDescription className="text-sm text-shade-400">Demo store: nothing is charged and nothing is shipped.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-2.5">
+          {FIELDS.map(({ key, label, min, max, auto }) => (
+            <Input key={key} required minLength={min} maxLength={max} autoComplete={auto} aria-label={label} placeholder={label} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className="h-11 border-shade-700 bg-shade-900 text-white placeholder:text-shade-500" />
+          ))}
+          <div className="space-y-2 rounded-2xl border border-dashed border-shade-700 p-3">
+            {price ? (
+              <p className="flex items-center gap-2 text-sm text-emerald-300">
+                <TicketPercent className="size-4" /> <span className="flex-1">{price.coupon} applied</span>
+                <button type="button" aria-label="Remove coupon" onClick={() => { setPrice(undefined); setCode(""); }} className="text-shade-400 hover:text-white">
+                  <X className="size-4" />
+                </button>
+              </p>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  <Input value={code} maxLength={20} onChange={(event) => setCode(event.target.value.toUpperCase())} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (code.trim().length > 1) void apply(code); } }} placeholder="Coupon code" aria-label="Coupon code" className="h-9 border-shade-700 bg-shade-900 text-sm text-white placeholder:text-shade-500" />
+                  <Button type="button" variant="outline" disabled={code.trim().length < 2} onClick={() => void apply(code)} className="h-9 border-brand-500/50 text-xs text-brand-200">Apply</Button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {coupons.map((coupon) => (
+                    <button key={coupon.code} type="button" title={coupon.about} onClick={() => void apply(coupon.code)} className="rounded-full bg-brand-500/15 px-2.5 py-1 text-[11px] font-semibold text-brand-200 hover:bg-brand-500/30">
+                      {coupon.code}
+                    </button>
+                  ))}
+                </div>
+                {couponNote && <p role="alert" className="text-xs text-amber-300">{couponNote}</p>}
+              </>
+            )}
+          </div>
+          <dl className="space-y-1 px-1 text-xs text-shade-400">
+            <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(subtotal)}</dd></div>
+            {price && price.discount > 0 && <div className="flex justify-between text-emerald-300"><dt>Discount</dt><dd>- {money(price.discount)}</dd></div>}
+            <div className="flex justify-between"><dt>Delivery</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
+            <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total)}</dd></div>
+          </dl>
+          <p className="flex items-center gap-2 rounded-2xl bg-shade-900 px-3 py-2.5 text-sm text-shade-200">
+            <Banknote className="size-4 text-brand-300" /> Cash on delivery
+          </p>
+          {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+          <Button type="submit" disabled={busy} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
+            {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+            Place order · {money(total)}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

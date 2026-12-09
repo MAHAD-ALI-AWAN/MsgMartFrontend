@@ -14,7 +14,7 @@ export function GroupCallScreen({ calls, nameOf }: { calls: GroupCalls; nameOf: 
   if (!call) {
     if (!error) return null;
     return (
-      <div role="alert" className="fixed inset-x-4 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-rose-500/40 bg-zinc-900 p-3 text-sm text-rose-200 shadow-xl">
+      <div role="alert" className="fixed inset-x-4 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-rose-500/40 bg-shade-900 p-3 text-sm text-rose-200 shadow-xl">
         <p className="flex-1">{error}</p>
         <button type="button" onClick={clearError} aria-label="Close">
           <X className="size-4" />
@@ -23,14 +23,14 @@ export function GroupCallScreen({ calls, nameOf }: { calls: GroupCalls; nameOf: 
     );
   }
 
-  const tile = "relative flex min-h-32 items-center justify-center overflow-hidden rounded-2xl bg-zinc-900";
+  const tile = "relative flex min-h-32 items-center justify-center overflow-hidden rounded-2xl bg-shade-900";
   const label = "absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white";
 
   return (
-    <div role="dialog" aria-label="Group call" className="fixed inset-0 z-50 flex flex-col gap-4 bg-zinc-950 p-4">
+    <div role="dialog" aria-label="Group call" className="fixed inset-0 z-50 flex flex-col gap-4 bg-shade-950 p-4">
       <div className="text-center">
         <p className="text-xl font-semibold text-white">{call.name}</p>
-        <p className="text-sm text-zinc-400" role="status">
+        <p className="text-sm text-shade-400" role="status">
           {call.phase === "incoming"
             ? `Incoming group ${call.video ? "video" : "voice"} call`
             : call.remotes.length
@@ -60,17 +60,17 @@ export function GroupCallScreen({ calls, nameOf }: { calls: GroupCalls; nameOf: 
             <button type="button" onClick={leave} aria-label="Decline" className={cn(round, "bg-rose-600")}>
               <PhoneOff className="size-6" />
             </button>
-            <button type="button" onClick={join} aria-label="Answer" className={cn(round, "bg-emerald-600")}>
+            <button type="button" onClick={join} aria-label="Answer" className={cn(round, "bg-brand-600")}>
               {call.video ? <Video className="size-6" /> : <Phone className="size-6" />}
             </button>
           </>
         ) : (
           <>
-            <button type="button" onClick={() => toggle("audio")} aria-label={call.muted ? "Unmute" : "Mute"} className={cn(round, "bg-zinc-800")}>
+            <button type="button" onClick={() => toggle("audio")} aria-label={call.muted ? "Unmute" : "Mute"} className={cn(round, "bg-shade-800")}>
               {call.muted ? <MicOff className="size-6" /> : <Mic className="size-6" />}
             </button>
             {call.video && (
-              <button type="button" onClick={() => toggle("video")} aria-label={call.cameraOff ? "Camera on" : "Camera off"} className={cn(round, "bg-zinc-800")}>
+              <button type="button" onClick={() => toggle("video")} aria-label={call.cameraOff ? "Camera on" : "Camera off"} className={cn(round, "bg-shade-800")}>
                 {call.cameraOff ? <VideoOff className="size-6" /> : <Video className="size-6" />}
               </button>
             )}

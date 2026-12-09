@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Mic, Paperclip, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const plain = "size-9 shrink-0 rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-emerald-300";
+const plain = "size-9 shrink-0 rounded-full text-shade-400 hover:bg-shade-800 hover:text-brand-300";
 
 /** Attach a file or record a voice note. */
 export function Attachments({ onFile }: { onFile: (file: File) => void }) {

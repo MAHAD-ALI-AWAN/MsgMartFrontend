@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreVertical, Search, Trash2, X } from "lucide-react";
+import { MoreVertical, Search, SquarePen, Trash2, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,9 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChatThreadItem } from "@/data/chats";
 import { useSession } from "@/lib/session";
-import type { SecureStatus } from "@/hooks/use-secure-chat";
 import { cn } from "@/lib/utils";
-import { NewChat } from "./NewChat";
 import { ThreadListItem } from "./ThreadListItem";
 import { FILTER_TABS, type FilterTab } from "./types";
 
@@ -33,13 +31,8 @@ interface ChatSidebarProps {
   onFilterChange: (filter: FilterTab) => void;
   onSelectThread: (threadId: string) => void;
   onResetActiveChat: () => void;
-  secureStatus: SecureStatus;
-  linkCode: string;
-  onUseOnly: () => void;
-  onRelink: () => void;
-  onStartChat: (phone: string) => Promise<string | void>;
-  /** The button that makes a group. */
-  newGroup?: React.ReactNode;
+  onNewChat: () => void;
+  onNewGroup: () => void;
   className?: string;
 }
 
@@ -53,12 +46,8 @@ export function ChatSidebar({
   onFilterChange,
   onSelectThread,
   onResetActiveChat,
-  secureStatus,
-  linkCode,
-  onUseOnly,
-  onRelink,
-  onStartChat,
-  newGroup,
+  onNewChat,
+  onNewGroup,
   className,
 }: ChatSidebarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,22 +59,19 @@ export function ChatSidebar({
 
   return (
     <aside
+      data-area="chat list"
+      data-private="chat list"
       className={cn(
-        "relative w-full min-w-0 flex-col border-r border-zinc-800/80 bg-zinc-950/90 md:w-[350px] md:shrink-0 lg:w-[380px]",
+        "relative w-full min-w-0 flex-col border-r border-shade-800/80 bg-shade-950/90 md:w-[350px] md:shrink-0 lg:w-[380px]",
         className
       )}
     >
-      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/80 px-3.5 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-            MM
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white">Chats</p>
-            <p className="truncate text-[11px] text-zinc-400">
-              {contacts > 0 ? `1 AI shopper · ${contacts} ${contacts === 1 ? "contact" : "contacts"}` : "AI shopper"}
-            </p>
-          </div>
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 bg-shade-950/90 px-4">
+        <div className="min-w-0">
+          <h2 className="truncate text-xl font-bold text-white">Chats</h2>
+          <p className="sr-only">
+            {contacts > 0 ? `1 AI shopper · ${contacts} ${contacts === 1 ? "contact" : "contacts"}` : "AI shopper"}
+          </p>
         </div>
 
         <div className="flex items-center gap-1">
@@ -93,12 +79,23 @@ export function ChatSidebar({
             type="button"
             variant="ghost"
             size="icon"
+            onClick={onNewChat}
+            aria-label="New chat"
+            title="New chat"
+            className="size-9 rounded-full text-shade-300 hover:bg-shade-800 hover:text-white"
+          >
+            <SquarePen className="size-5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setMenuOpen((open) => !open)}
             aria-label="Open chats menu"
             aria-expanded={menuOpen}
-            className="size-8 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="size-9 rounded-full text-shade-300 hover:bg-shade-800 hover:text-white"
           >
-            {menuOpen ? <X className="size-4" /> : <MoreVertical className="size-4" />}
+            {menuOpen ? <X className="size-5" /> : <MoreVertical className="size-5" />}
           </Button>
         </div>
       </div>
@@ -111,24 +108,35 @@ export function ChatSidebar({
             className="fixed inset-0 z-30 cursor-default"
             onClick={() => setMenuOpen(false)}
           />
-          <div className="absolute right-2 top-12 z-40 w-[min(19rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-zinc-700/90 bg-zinc-950 py-1.5 shadow-2xl">
+          <div className="absolute right-2 top-12 z-40 w-[min(19rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-shade-700/90 bg-shade-950 py-1.5 shadow-2xl">
             {session && (
-              <div className="mx-1 mb-1 rounded-lg bg-zinc-900 px-3 py-2">
+              <div className="mx-1 mb-1 rounded-lg bg-shade-900 px-3 py-2">
                 <p className="truncate text-xs font-medium text-white">{session.phone}</p>
-                <p className="text-[10px] text-zinc-500">Signed in</p>
+                <p className="text-[10px] text-shade-500">Signed in</p>
               </div>
             )}
 
-            <div className="mx-1 border-t border-zinc-800 pt-1">
+            <div className="mx-1 border-t border-shade-800 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onNewGroup();
+                }}
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-sm text-shade-300 hover:bg-shade-800"
+              >
+                <Users className="size-4 text-shade-400" />
+                New group
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
                   setClearOpen(true);
                 }}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800"
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-sm text-shade-300 hover:bg-shade-800"
               >
-                <Trash2 className="size-4 text-zinc-400" />
+                <Trash2 className="size-4 text-shade-400" />
                 Clear active chat
               </button>
             </div>
@@ -137,10 +145,10 @@ export function ChatSidebar({
       )}
 
       <Dialog open={clearOpen} onOpenChange={setClearOpen}>
-        <DialogContent className="max-w-sm border-zinc-800 bg-zinc-950 text-zinc-100">
+        <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">
           <DialogHeader>
             <DialogTitle className="text-base text-white">Clear active chat?</DialogTitle>
-            <DialogDescription className="text-sm text-zinc-400">
+            <DialogDescription className="text-sm text-shade-400">
               {`This will clear messages in ${activeThread?.title ?? "this chat"} and reset its session context.`}
             </DialogDescription>
           </DialogHeader>
@@ -148,7 +156,7 @@ export function ChatSidebar({
             <Button
               type="button"
               variant="outline"
-              className="border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+              className="border-shade-700 bg-shade-900 text-shade-200 hover:bg-shade-800"
               onClick={() => setClearOpen(false)}
             >
               Cancel
@@ -167,17 +175,15 @@ export function ChatSidebar({
         </DialogContent>
       </Dialog>
 
-      <div className="shrink-0 space-y-2 border-b border-zinc-800/60 px-3 py-2.5">
-        <NewChat status={secureStatus} code={linkCode} onUseOnly={onUseOnly} onRelink={onRelink} onStart={onStartChat} />
-        {newGroup}
+      <div className="shrink-0 space-y-2 border-b border-shade-800/60 px-3 pb-2.5">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-shade-500" />
           <Input
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search chats"
-            className="h-8 border-zinc-800 bg-zinc-900 pr-8 pl-8 text-xs text-white placeholder:text-zinc-500 focus-visible:border-emerald-500/50 focus-visible:ring-0"
+            placeholder="Search or start a new chat"
+            className="h-9 rounded-lg border-0 bg-shade-900 pr-8 pl-8 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/50 focus-visible:ring-0"
           />
           {searchQuery && (
             <Button
@@ -186,7 +192,7 @@ export function ChatSidebar({
               size="icon-xs"
               onClick={() => onSearchChange("")}
               aria-label="Clear search"
-              className="absolute top-1/2 right-1.5 -translate-y-1/2 text-zinc-500 hover:bg-transparent hover:text-zinc-300"
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 text-shade-500 hover:bg-transparent hover:text-shade-300"
             >
               <X className="h-3.5 w-3.5" />
             </Button>
@@ -199,7 +205,7 @@ export function ChatSidebar({
               <TabsTrigger
                 key={tab.id}
                 value={tab.id}
-                className="h-auto flex-none rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 data-active:bg-emerald-500/20 data-active:text-emerald-300 data-active:ring-1 data-active:ring-emerald-500/35 dark:data-active:border-transparent dark:data-active:bg-emerald-500/20 dark:data-active:text-emerald-300"
+                className="h-auto flex-none rounded-full bg-shade-900 px-2.5 py-1 text-[11px] text-shade-400 hover:bg-shade-800 hover:text-shade-200 data-active:bg-brand-500/20 data-active:text-brand-300 data-active:ring-1 data-active:ring-brand-500/35 dark:data-active:border-transparent dark:data-active:bg-brand-500/20 dark:data-active:text-brand-300"
               >
                 {tab.label}
               </TabsTrigger>
@@ -210,11 +216,11 @@ export function ChatSidebar({
 
       <ScrollArea className="min-h-0 flex-1">
         {filteredThreads.length === 0 ? (
-          <div className="px-4 py-10 text-center text-xs text-zinc-500">No chats match your filter.</div>
+          <div className="px-4 py-10 text-center text-xs text-shade-500">No chats match your filter.</div>
         ) : (
           filteredThreads.map((thread, index) => (
             <div key={thread.id}>
-              {index > 0 && <Separator className="bg-zinc-900" />}
+              {index > 0 && <Separator className="bg-shade-900" />}
               <ThreadListItem thread={thread} isActive={thread.id === activeThreadId} onSelect={onSelectThread} />
             </div>
           ))

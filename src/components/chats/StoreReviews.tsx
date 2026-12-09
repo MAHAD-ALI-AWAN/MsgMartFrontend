@@ -57,20 +57,20 @@ export function StoreReviews({ reviews }: { reviews: Review[] }) {
   return (
     <div className="space-y-2">
       {written.length > 1 && (!current || data?.liked || data?.disliked) && (
-        <div className="space-y-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+        <div className="space-y-1.5 rounded-xl border border-brand-500/25 bg-brand-500/5 p-3 text-sm">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-300">
             <Sparkles className="size-3.5" />
             AI summary of {written.length} reviews
           </p>
-          {!data && <p className="text-zinc-500">Reading reviews...</p>}
+          {!data && <p className="text-shade-500">Reading reviews...</p>}
           {data?.liked && (
-            <p className="flex items-start gap-2 text-zinc-100">
-              <ThumbsUp className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-label="Liked" />
+            <p className="flex items-start gap-2 text-shade-100">
+              <ThumbsUp className="mt-0.5 size-4 shrink-0 text-brand-400" aria-label="Liked" />
               {data.liked}
             </p>
           )}
           {data && (
-            <p className="flex items-start gap-2 text-zinc-300">
+            <p className="flex items-start gap-2 text-shade-300">
               <ThumbsDown className="mt-0.5 size-4 shrink-0 text-rose-400" aria-label="Disliked" />
               {data.disliked || "No complaints in these reviews."}
             </p>
@@ -83,15 +83,15 @@ export function StoreReviews({ reviews }: { reviews: Review[] }) {
         const translated = Boolean(english && english.body !== review.body.trim());
         const title = translated ? english?.title : review.title;
         return (
-          <div key={index} className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
-            <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
+          <div key={index} className="rounded-xl border border-shade-800 bg-shade-900/70 p-3">
+            <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-shade-500">
               <span className="text-amber-400">{"★".repeat(Math.round(review.rating))}</span>
-              <span className="font-medium text-zinc-300">{review.author}</span>
+              <span className="font-medium text-shade-300">{review.author}</span>
               {review.date && <span>· {review.date}</span>}
               {translated && <span>· Translated to English</span>}
             </p>
-            {title && <p className="mt-1 text-sm font-medium text-zinc-100">{title}</p>}
-            <p className="mt-1 text-sm text-zinc-300">{translated ? english?.body : review.body}</p>
+            {title && <p className="mt-1 text-sm font-medium text-shade-100">{title}</p>}
+            <p className="mt-1 text-sm text-shade-300">{translated ? english?.body : review.body}</p>
           </div>
         );
       })}

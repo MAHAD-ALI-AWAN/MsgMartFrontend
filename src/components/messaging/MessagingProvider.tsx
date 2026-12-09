@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { CallScreen } from "@/components/chats/CallScreen";
 import { GroupCallScreen } from "@/components/chats/GroupCallScreen";
 import { LockScreen } from "@/components/messaging/LockScreen";
+import { RestorePrompt } from "@/components/messaging/RestorePrompt";
 import type { ChatThreadItem } from "@/data/chats";
 import { useCall } from "@/hooks/use-call";
 import { useGroupCall } from "@/hooks/use-group-call";
@@ -17,9 +18,14 @@ import { backUpIfDue } from "@/lib/e2ee/auto-backup";
 import type { CallSignal, SecureText } from "@/lib/e2ee/engine";
 import { applyGroups, applyProfiles, type GroupInfo, type Profile } from "@/lib/e2ee/groups";
 import { uploadMedia } from "@/lib/e2ee/media";
-import { DEFAULT_SETTINGS, NO_CALLS, type CallRecord, type Settings } from "@/lib/e2ee/settings";
+import { NO_CALLS, type CallRecord } from "@/lib/e2ee/settings";
 import { applyStatuses, liveStatuses, NO_STATUSES, type Status } from "@/lib/e2ee/statuses";
-import { useStoredState } from "@/lib/local-store";
+import { readStored, useStoredState, writeStored } from "@/lib/local-store";
+import { useSyncedList } from "@/hooks/use-synced-list";
+import { usePreferences } from "@/hooks/use-preferences";
+import { notifyPermission, showNotification } from "@/lib/notify";
+import { findDrops } from "@/lib/price-drop";
+import { daysLeft, NO_WARRANTIES, REMIND_DAYS, type Warranty } from "@/lib/warranty";
 import { clearSession, storeKey } from "@/lib/session";
 import { nowTime } from "@/lib/time";
 
@@ -30,23 +36,33 @@ const DEVICES_MS = 15 * 1000;
 const EXPIRY_MS = 5 * 1000;
 const NO_DEVICES: LinkedDevice[] = [];
 
+export type GroupAction = "add" | "remove" | "leave" | "rename" | "photo" | "delete";
+
 type Event = Omit<SecureText, "id" | "sentAt"> & { id?: string };
 
 function useMessagingValue() {
   const { userKey, threads, setThreads } = useThreadsStore();
   const [statuses, setStatuses] = useStoredState<Status[]>(storeKey(userKey, "statuses"), NO_STATUSES);
   const [callLog, setCallLog] = useStoredState<CallRecord[]>(storeKey(userKey, "calls"), NO_CALLS);
-  const [settings, setSettings] = useStoredState<Settings>(storeKey(userKey, "settings"), DEFAULT_SETTINGS);
+  const { settings, setSettings, chooseTheme } = usePreferences();
   const [openThreadId, setOpenThread] = useState("");
   const [lock, setLock] = useStoredState<Lock | null>(storeKey(userKey, "lock"), null);
   const [unlocked, setUnlocked] = useState("");
+  // Loaded here too, so reminders work on a device that never opened the locker.
+  const { items: warranties } = useSyncedList<Warranty>("warranties", NO_WARRANTIES);
 
   /** For a forgotten PIN: nothing private stays behind. */
   function wipeAndSignOut() {
     setThreads(() => []);
     setStatuses([]);
     setCallLog([]);
+    // Only this device is wiped: the empty list must not be sent to the account.
+    writeStored(storeKey(userKey, "warranties-unsaved"), false);
+    writeStored(storeKey(userKey, "warranties"), NO_WARRANTIES);
+    writeStored(storeKey(userKey, "store-chat"), []);
+    writeStored(storeKey(userKey, "store-delivery"), null);
     indexedDB.deleteDatabase(`msgmart-media-${userKey}`);
+    indexedDB.deleteDatabase(`msgmart-backup-${userKey}`);
     setLock(null);
     clearSession();
   }
@@ -162,6 +178,55 @@ function useMessagingValue() {
     return () => clearInterval(timer);
   }, [ready, userKey]);
 
+  // What a group chose is watched, and the group is told when it gets cheaper.
+  async function watchPrices() {
+    const key = storeKey(userKey, "watched");
+    const checked = readStored<Record<string, number>>(key, {});
+    const next = { ...checked };
+    const drops = await findDrops(latestThreads.current, next);
+    writeStored(key, next);
+    const me = secureRef.current;
+    if (!me?.myId) return;
+    for (const { thread, id, text, mart, products } of drops) {
+      if (thread.messages.some((m) => m.id === id)) continue;
+      const others = (thread.members ?? []).map((member) => member.userId).filter((userId) => userId !== me.myId);
+      const event: Event = { id, text, mart: { ...mart, products }, expiresIn: thread.timer };
+      const sent = await Promise.allSettled(others.map((userId) => me.send(userId, event, { groupId: thread.groupId })));
+      if (sent.length && sent.every((result) => result.status === "rejected")) continue;
+      mirror({ groupId: thread.groupId }, event);
+      const sentAt = Date.now();
+      const expiresAt = thread.timer ? sentAt + thread.timer * 1000 : undefined;
+      setThreads((prev) =>
+        prev.map((item) =>
+          item.id === thread.id && !item.messages.some((m) => m.id === id)
+            ? { ...item, lastMessage: text, lastAt: sentAt, updatedAt: nowTime(), messages: [...item.messages, { id, sender: "buyer" as const, status: "sent" as const, text, mart, products, sentAt, expiresAt, timestamp: nowTime() }].slice(-MAX_KEPT) }
+            : item
+        )
+      );
+    }
+  }
+  const watch = useRef(watchPrices);
+  useEffect(() => {
+    watch.current = watchPrices;
+  });
+  useEffect(() => {
+    if (!ready) return;
+    const run = () => void watch.current().catch(() => undefined);
+    run();
+    const timer = setInterval(run, BACKUP_MS);
+    return () => clearInterval(timer);
+  }, [ready]);
+
+  // One reminder for each warranty that is about to end.
+  useEffect(() => {
+    const key = storeKey(userKey, "reminded");
+    const done = readStored<string[]>(key, []);
+    const ending = warranties.filter((item) => !done.includes(item.id) && daysLeft(item) >= 0 && daysLeft(item) <= REMIND_DAYS);
+    if (!ending.length || notifyPermission() !== "granted") return;
+    for (const item of ending) void showNotification("Warranty ending soon", `${item.name}: ${daysLeft(item)} days left`, "/warranty");
+    writeStored(key, [...done, ...ending.map((item) => item.id)]);
+  }, [userKey, warranties]);
+
   // Linked devices, so a new one asking to join is noticed.
   const [devices, setDevices] = useState<LinkedDevice[]>(NO_DEVICES);
   const refreshDevices = async () => {
@@ -191,13 +256,13 @@ function useMessagingValue() {
   /** People who can be added to a group, or who see my status. */
   const contacts = threads.filter((thread) => thread.peerId && !thread.request);
 
-  async function createGroup(name: string, memberIds: number[]) {
-    const group = await messagesApi<GroupInfo>("groups", { name, memberIds });
+  async function createGroup(name: string, memberIds: number[], avatar = "") {
+    const group = await messagesApi<GroupInfo>("groups", { name, memberIds, ...(avatar ? { avatar } : {}) });
     await syncGroups();
     return groupThreadId(group.groupId);
   }
 
-  async function changeGroup(groupId: string, action: "add" | "remove" | "leave" | "rename", extra: { userId?: number; name?: string } = {}) {
+  async function changeGroup(groupId: string, action: GroupAction, extra: { userId?: number; name?: string; avatar?: string } = {}) {
     await messagesApi(`groups/${groupId}`, { action, ...extra });
     await syncGroups();
   }
@@ -254,6 +319,7 @@ function useMessagingValue() {
     clearCallLog: () => setCallLog([]),
     settings,
     setSettings,
+    chooseTheme,
     devices,
     refreshDevices,
     mirror,
@@ -275,6 +341,8 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
     <MessagingContext.Provider value={value}>
       <LockScreen lock={value.lock} unlocked={value.unlocked} setUnlocked={value.setUnlocked} onForgot={value.wipeAndSignOut}>
         {children}
+        {/* A dialog sits outside the lock screen, so it waits for the PIN. */}
+        {(!value.lock || value.unlocked === value.lock.hash) && <RestorePrompt userKey={value.userKey} setThreads={value.setThreads} />}
       </LockScreen>
       {/* Calls can still be answered while locked. */}
       <CallScreen calls={value.calls} />

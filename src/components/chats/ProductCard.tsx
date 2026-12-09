@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { createElement, useState } from "react";
-import { Bookmark, ExternalLink, Heart, Share2, Star } from "lucide-react";
+import { Bookmark, Check, ExternalLink, Heart, Share2, ShieldCheck, Star, Vote } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ChatProductCard } from "@/data/chats";
-import { formatCount, getProductDetail } from "@/data/product-details";
+import { formatCount } from "@/data/product-details";
+import { useProductDetail } from "@/lib/ai-catalog";
 import { cn } from "@/lib/utils";
 import { useChatActions } from "./ChatActionsContext";
 import { useSavedProducts } from "@/hooks/use-user-data";
@@ -20,16 +22,18 @@ interface ProductCardProps {
   messageId: string;
   product: ChatProductCard;
   onCompare?: () => void;
+  /** In a group's vote: this device owner's choice and the votes so far. */
+  vote?: { mine: boolean; count: number; closed: boolean; onVote: () => void };
 }
 
-export function ProductCard({ messageId, product, onCompare }: ProductCardProps) {
+export function ProductCard({ messageId, product, onCompare, vote }: ProductCardProps) {
   void messageId;
   const [open, setOpen] = useState(false);
   const { wishlist, toggleWishlist, sendText } = useChatActions();
   const saved = Boolean(
     product.productId && wishlist.includes(product.productId)
   );
-  const detail = getProductDetail(product.productId);
+  const detail = useProductDetail(product.productId);
   const discount = product.originalPrice
     ? Math.round((1 - product.price / product.originalPrice) * 100)
     : 0;
@@ -45,7 +49,7 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
     if (confidence >= 75) {
       return {
         label: `High confidence ${confidence}`,
-        className: "bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-300",
+        className: "bg-brand-500/15 px-1.5 text-[10px] font-semibold text-brand-300",
       };
     }
     if (confidence >= 55) {
@@ -74,28 +78,41 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
     {
       label: detail ? "Details" : "View specs",
       onClick: () => setOpen(true),
-      className: "text-zinc-200 hover:bg-zinc-800 hover:text-white",
+      className: "text-shade-200 hover:bg-shade-800 hover:text-white",
     },
     onCompare && {
       label: "Compare",
       onClick: onCompare,
       className:
-        "font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300",
+        "font-semibold text-brand-400 hover:bg-brand-500/10 hover:text-brand-300",
     },
     product.productId && {
       label: "History",
       onClick: () => sendText(`${product.name} price history`),
-      className: "text-zinc-200 hover:bg-zinc-800 hover:text-white",
+      className: "text-shade-200 hover:bg-shade-800 hover:text-white",
     },
     product.sourceUrl && {
       label: "Source",
       onClick: () => {
         window.open(product.sourceUrl, "_blank", "noopener,noreferrer");
       },
-      className: "text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200",
+      className: "text-brand-300 hover:bg-brand-500/10 hover:text-brand-200",
+    },
+    vote && {
+      label: `${vote.mine ? "Voted" : "Vote"} · ${vote.count}`,
+      onClick: vote.onVote,
+      disabled: vote.closed,
+      icon: vote.mine ? Check : Vote,
+      pressed: vote.mine,
+      className: vote.mine
+        ? "bg-brand-600 font-semibold text-white hover:bg-brand-500 hover:text-white"
+        : "font-semibold text-brand-300 hover:bg-brand-500/10 hover:text-brand-200",
     },
   ].filter(Boolean) as {
     label: string;
+    disabled?: boolean;
+    icon?: typeof Vote;
+    pressed?: boolean;
     onClick: () => void | Promise<void>;
     className: string;
   }[];
@@ -104,7 +121,7 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
     <>
       <Card
         size="sm"
-        className="w-full min-w-0 gap-0 border border-zinc-800 bg-zinc-900/90 py-0 text-zinc-100 shadow-lg shadow-black/20 ring-0"
+        className="w-full min-w-0 gap-0 border border-shade-800 bg-shade-900/90 py-0 text-shade-100 shadow-lg shadow-black/20 ring-0"
       >
         <CardContent className="relative flex items-center gap-3 px-3 py-3">
           {product.productId && (
@@ -113,7 +130,7 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
               aria-pressed={saved}
               aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}
               onClick={() => toggleWishlist(product.productId!)}
-              className="absolute top-2 right-2 rounded-full p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-rose-400"
+              className="absolute top-2 right-2 rounded-full p-1.5 text-shade-500 transition-colors hover:bg-shade-800 hover:text-rose-400"
             >
               <Heart
                 className={cn("size-4", saved && "fill-rose-500 text-rose-500")}
@@ -126,9 +143,9 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
               aria-pressed={isKept}
               aria-label={isKept ? "Remove from saved" : "Save product"}
               onClick={() => toggleSaved(product)}
-              className="absolute top-2 right-2 rounded-full p-1.5 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-emerald-300"
+              className="absolute top-2 right-2 rounded-full p-1.5 text-shade-500 transition-colors hover:bg-shade-800 hover:text-brand-300"
             >
-              <Bookmark className={cn("size-4", isKept && "fill-emerald-400 text-emerald-400")} />
+              <Bookmark className={cn("size-4", isKept && "fill-brand-400 text-brand-400")} />
             </button>
           )}
           <button
@@ -136,7 +153,7 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
             disabled={!detail}
             onClick={() => setOpen(true)}
             aria-label={`View ${product.name} details`}
-            className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 text-emerald-400 ring-1 ring-emerald-500/20 transition-colors enabled:hover:ring-emerald-400/60"
+            className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500/20 to-brand-500/5 text-brand-400 ring-1 ring-brand-500/20 transition-colors enabled:hover:ring-brand-400/60"
           >
           {createElement(getCategoryIcon(product.category ?? detail?.category), {
             className: "size-8",
@@ -148,12 +165,12 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
             <div className="flex items-center gap-1.5">
               <Badge
                 variant="outline"
-                className="h-4 shrink-0 border-zinc-700 px-1.5 text-[10px] font-normal text-zinc-400"
+                className="h-4 shrink-0 border-shade-700 px-1.5 text-[10px] font-normal text-shade-400"
               >
                 {product.stockLabel}
               </Badge>
               {discount > 0 && (
-                <Badge className="h-4 shrink-0 bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-300">
+                <Badge className="h-4 shrink-0 bg-brand-500/15 px-1.5 text-[10px] font-semibold text-brand-300">
                   {discount}% OFF
                 </Badge>
               )}
@@ -167,17 +184,17 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
               {product.name}
             </p>
             {detail ? (
-              <p className="flex items-center gap-1 text-xs text-zinc-400">
+              <p className="flex items-center gap-1 text-xs text-shade-400">
                 <Star className="size-3 fill-amber-400 text-amber-400" />
-                <span className="font-medium text-zinc-200">
+                <span className="font-medium text-shade-200">
                   {detail.rating.toFixed(1)}
                 </span>
                 <span>({formatCount(detail.reviewCount)})</span>
-                <span className="text-zinc-600">·</span>
+                <span className="text-shade-600">·</span>
                 <span className="truncate">{product.specSummary}</span>
               </p>
             ) : (
-              <p className="truncate text-xs text-zinc-400">
+              <p className="truncate text-xs text-shade-400">
                 {product.specSummary}
               </p>
             )}
@@ -185,10 +202,10 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
               <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200"
+                className="flex items-center gap-1 text-[11px] text-shade-400 hover:text-shade-200"
               >
                 <Star className="size-3 fill-amber-400 text-amber-400" />
-                <span className="font-medium text-zinc-200">{product.rating.toFixed(1)}</span>
+                <span className="font-medium text-shade-200">{product.rating.toFixed(1)}</span>
                 {product.reviewCount !== undefined && <span>({formatCount(product.reviewCount)})</span>}
               </button>
             )}
@@ -199,29 +216,41 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
             )}
             <div className="flex items-baseline gap-2 pt-0.5">
               <span className="text-base leading-none font-bold text-white tabular-nums">
-                <span className="mr-1 text-[11px] font-medium text-zinc-400">
+                <span className="mr-1 text-[11px] font-medium text-shade-400">
                   {product.currency}
                 </span>
                 {product.price.toLocaleString()}
               </span>
               {product.originalPrice && (
-                <span className="text-[11px] text-zinc-500 tabular-nums line-through">
+                <span className="text-[11px] text-shade-500 tabular-nums line-through">
                   {product.originalPrice.toLocaleString()}
                 </span>
               )}
             </div>
-            <p className="truncate text-[11px] text-zinc-500">
+            <p className="truncate text-[11px] text-shade-500">
               Source · {product.seller}
             </p>
             {freshnessLabel && (
-              <p className="truncate text-[11px] text-zinc-500">{freshnessLabel}</p>
+              <p className="truncate text-[11px] text-shade-500">{freshnessLabel}</p>
+            )}
+            {product.price > 0 && product.currency === "PKR" && (
+              <p className="flex gap-3 text-[11px] text-brand-300">
+                <Link href={`/installments?${new URLSearchParams({ price: String(Math.round(product.price)), name: product.name })}`} className="hover:text-brand-200">Installments</Link>
+                <Link href={`/goals?${new URLSearchParams({ price: String(Math.round(product.price)), name: product.name, url: product.sourceUrl ?? "" })}`} className="hover:text-brand-200">Save up</Link>
+              </p>
+            )}
+            {product.seller === "OLX" && (
+              <Link href={`/shield?ad=${encodeURIComponent(`${product.name} - PKR ${product.price} - ${product.specSummary}`)}`} className="mr-3 inline-flex items-center gap-1 text-[11px] text-amber-300 hover:text-amber-200">
+                <ShieldCheck className="size-3" />
+                Scam check
+              </Link>
             )}
             {product.sourceUrl && (
               <a
                 href={whatsAppLink(product)}
                 target="_blank"
                 rel="noreferrer"
-                className="mr-3 inline-flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200"
+                className="mr-3 inline-flex items-center gap-1 text-[11px] text-brand-300 hover:text-brand-200"
               >
                 <Share2 className="size-3" />
                 WhatsApp
@@ -232,7 +261,7 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
                 href={product.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200"
+                className="inline-flex items-center gap-1 text-[11px] text-brand-300 hover:text-brand-200"
                 onClick={(event) => event.stopPropagation()}
               >
                 <ExternalLink className="size-3" />
@@ -242,12 +271,15 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
           </div>
         </CardContent>
 
-        {product.sourceUrl && <PriceAlertControl product={product} />}
+        {/* OLX pages cannot be read, so their price cannot be watched. */}
+        {product.sourceUrl && product.seller !== "OLX" && <PriceAlertControl product={product} />}
 
         <div
           className={cn(
-            "grid gap-px border-t border-zinc-800 bg-zinc-800",
-            actions.length === 3
+            "grid gap-px border-t border-shade-800 bg-shade-800",
+            actions.length === 4
+              ? "grid-cols-4"
+              : actions.length === 3
               ? "grid-cols-3"
               : actions.length === 2
                 ? "grid-cols-2"
@@ -260,13 +292,16 @@ export function ProductCard({ messageId, product, onCompare }: ProductCardProps)
               type="button"
               variant="ghost"
               onClick={action.onClick}
+              disabled={action.disabled}
+              aria-pressed={action.pressed}
               className={cn(
-                "h-10 rounded-none bg-zinc-900 text-xs font-medium",
+                "h-10 gap-1 rounded-none bg-shade-900 text-xs font-medium",
                 index === 0 && "rounded-bl-xl",
                 index === actions.length - 1 && "rounded-br-xl",
                 action.className
               )}
             >
+              {action.icon && createElement(action.icon, { className: "size-3.5" })}
               {action.label}
             </Button>
           ))}

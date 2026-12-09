@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const TONES = [
-  "from-emerald-500/30 via-zinc-900 to-zinc-950",
-  "from-sky-500/30 via-zinc-900 to-zinc-950",
-  "from-violet-500/30 via-zinc-900 to-zinc-950",
-  "from-amber-500/30 via-zinc-900 to-zinc-950",
+  "from-brand-500/30 via-shade-900 to-shade-950",
+  "from-sky-500/30 via-shade-900 to-shade-950",
+  "from-violet-500/30 via-shade-900 to-shade-950",
+  "from-amber-500/30 via-shade-900 to-shade-950",
 ];
 
 interface ProductGalleryProps {
@@ -50,16 +50,16 @@ export function ProductGallery({
           <>
             <div className="absolute size-56 rounded-full bg-white/5 blur-3xl" />
             <Icon
-              className="relative size-28 text-emerald-300/80 drop-shadow-lg sm:size-32"
+              className="relative size-28 text-brand-300/80 drop-shadow-lg sm:size-32"
               strokeWidth={1.1}
             />
           </>
         )}
 
-        <Badge className="absolute bottom-3 left-3 bg-black/50 text-[11px] font-medium text-zinc-100 backdrop-blur">
+        <Badge className="absolute bottom-3 left-3 bg-black/50 text-[11px] font-medium text-shade-100 backdrop-blur">
           {labels[index]}
         </Badge>
-        <Badge className="absolute right-3 bottom-3 bg-black/50 text-[11px] font-medium text-zinc-100 backdrop-blur">
+        <Badge className="absolute right-3 bottom-3 bg-black/50 text-[11px] font-medium text-shade-100 backdrop-blur">
           {index + 1} / {total}
         </Badge>
 
@@ -98,15 +98,15 @@ export function ProductGallery({
                 "flex size-14 flex-1 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br ring-1 transition-all sm:flex-none sm:basis-16",
                 TONES[i % TONES.length],
                 i === index
-                  ? "ring-2 ring-emerald-400"
-                  : "opacity-70 ring-zinc-800 hover:opacity-100"
+                  ? "ring-2 ring-brand-400"
+                  : "opacity-70 ring-shade-800 hover:opacity-100"
               )}
             >
               {thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={thumb} alt="" className="size-full object-cover" />
               ) : (
-                <Icon className="size-6 text-emerald-300/80" strokeWidth={1.4} />
+                <Icon className="size-6 text-brand-300/80" strokeWidth={1.4} />
               )}
             </button>
           );

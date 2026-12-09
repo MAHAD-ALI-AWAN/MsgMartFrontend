@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Popover } from "@base-ui/react/popover";
 import { Copy, Forward, MoreVertical, Pencil, Reply, Star, Trash2 } from "lucide-react";
 import type { ChatMessageItem } from "@/data/chats";
 import { EDIT_MS } from "@/hooks/use-peer-chat";
@@ -8,7 +9,7 @@ import { useChatActions } from "./ChatActionsContext";
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
-const item = "flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-200 hover:bg-zinc-800";
+const item = "flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-shade-200 hover:bg-shade-800";
 
 /** What can be done with one message between people. */
 export function MessageActions({ message }: { message: ChatMessageItem }) {
@@ -17,9 +18,9 @@ export function MessageActions({ message }: { message: ChatMessageItem }) {
   const mine = message.sender === "buyer";
   // Checked when the menu opens, so rendering stays free of the clock.
   const [editable, setEditable] = useState(false);
-  const toggle = () => {
-    setEditable(mine && !message.deleted && !message.media && !message.error && Date.now() - (message.sentAt ?? 0) < EDIT_MS);
-    setOpen((value) => !value);
+  const toggle = (next: boolean) => {
+    if (next) setEditable(mine && !message.deleted && !message.media && !message.mart && !message.error && Date.now() - (message.sentAt ?? 0) < EDIT_MS);
+    setOpen(next);
   };
   const run = (action: () => void) => () => {
     setOpen(false);
@@ -27,19 +28,19 @@ export function MessageActions({ message }: { message: ChatMessageItem }) {
   };
 
   return (
-    <div className="relative self-center">
-      <button type="button" onClick={toggle} aria-label="Message options" aria-expanded={open} className="rounded p-1 text-zinc-600 hover:text-zinc-300">
+    <Popover.Root open={open} onOpenChange={toggle}>
+      <Popover.Trigger aria-label="Message options" className="self-center rounded p-1 text-shade-600 hover:text-shade-300">
         <MoreVertical className="size-3.5" />
-      </button>
-      {open && (
-        <>
-          <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-20 cursor-default" onClick={() => setOpen(false)} />
-          <div className={`absolute top-6 z-30 w-56 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-xl ${mine ? "right-0" : "left-0"}`}>
+      </Popover.Trigger>
+      <Popover.Portal>
+        {/* Moves and flips the menu so that it always stays on the screen. */}
+        <Popover.Positioner side="bottom" align={mine ? "end" : "start"} collisionPadding={8} className="z-50">
+          <Popover.Popup className="max-h-[var(--available-height)] w-56 overflow-y-auto rounded-xl border border-shade-800 bg-shade-900 shadow-xl outline-none">
             {!message.deleted && (
               <>
                 <div className="flex justify-between px-2 py-1.5">
                   {REACTIONS.map((emoji) => (
-                    <button key={emoji} type="button" onClick={run(() => react(message, emoji))} className="rounded p-1 text-base hover:bg-zinc-800" aria-label={`React ${emoji}`}>
+                    <button key={emoji} type="button" onClick={run(() => react(message, emoji))} className="rounded p-1 text-base hover:bg-shade-800" aria-label={`React ${emoji}`}>
                       {emoji}
                     </button>
                   ))}
@@ -73,9 +74,9 @@ export function MessageActions({ message }: { message: ChatMessageItem }) {
                 <Trash2 className="size-3.5 text-rose-400" /> Delete for everyone
               </button>
             )}
-          </div>
-        </>
-      )}
-    </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

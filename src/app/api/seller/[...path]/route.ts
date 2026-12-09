@@ -1,0 +1,37 @@
+// Passes the seller console's calls to the backend.
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+const ROUTES: Record<string, RegExp> = {
+  GET: /^(shop|stats|score|products|orders|returns|coupons|reviews|demand|payments|settlements|settlements\/\d+\/receipt|messages(\/\d+)?|orders\/\d+\/unboxing)$/,
+  POST: /^(products(\/\d+\/image)?|settlements(\/\d+\/receipt)?|ai\/(product|tips)|returns\/check|reviews\/\d+\/draft|messages\/\d+)$/,
+  DELETE: /^(products\/\d+\/image|coupons\/[A-Z0-9]{3,20})$/,
+  PUT: /^(shop|look|discount|coupons|products\/\d+|orders\/\d+|returns\/\d+|reviews\/\d+\/reply)$/,
+};
+
+type Context = { params: Promise<{ path: string[] }> };
+
+async function forward(request: Request, { params }: Context) {
+  const path = (await params).path.join("/");
+  if (!ROUTES[request.method]?.test(path)) return Response.json({ message: "Not found." }, { status: 404 });
+  const authorization = request.headers.get("authorization");
+  const photo = request.method === "POST" && (path.endsWith("/image") || path.endsWith("/receipt"));
+  try {
+    const response = await fetch(`${BACKEND_URL}/seller/${path}${new URL(request.url).search}`, {
+      method: request.method,
+      headers: { "Content-Type": photo ? (request.headers.get("content-type") ?? "application/octet-stream") : "application/json", ...(authorization ? { Authorization: authorization } : {}) },
+      // A photo goes on as bytes; everything else is JSON.
+      body: request.method === "GET" || request.method === "DELETE" ? undefined : photo ? await request.arrayBuffer() : (await request.text()) || undefined,
+      cache: "no-store",
+    });
+    if (path.endsWith("/unboxing") && response.ok) {
+      return new Response(response.body, { headers: { "Content-Type": response.headers.get("content-type") ?? "video/mp4", "X-Content-Type-Options": "nosniff" } });
+    }
+    if (request.method === "GET" && path.endsWith("/receipt") && response.ok) {
+      return new Response(response.body, { headers: { "Content-Type": response.headers.get("content-type") ?? "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" } });
+    }
+    return Response.json(await response.json().catch(() => ({ message: "Invalid response." })), { status: response.status });
+  } catch {
+    return Response.json({ message: "The store could not be reached." }, { status: 502 });
+  }
+}
+
+export { forward as GET, forward as POST, forward as PUT, forward as DELETE };

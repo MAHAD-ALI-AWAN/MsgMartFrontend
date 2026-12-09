@@ -62,8 +62,7 @@ export interface BackupKey {
   salt: Uint8Array<ArrayBuffer>;
 }
 
-export async function backupKey(password: string): Promise<BackupKey> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
+export async function backupKey(password: string, salt = crypto.getRandomValues(new Uint8Array(16))): Promise<BackupKey> {
   return { salt, key: await passwordKey(password, salt) };
 }
 
@@ -80,12 +79,14 @@ export async function sealWithKey(data: unknown, { key, salt }: BackupKey): Prom
   return out;
 }
 
-export const sealBackup = async (data: unknown, password: string) => sealWithKey(data, await backupKey(password));
-
-export async function openBackup<T>(bytes: ArrayBuffer, password: string): Promise<T> {
+export function saltOf(bytes: ArrayBuffer): Uint8Array<ArrayBuffer> {
   const all = new Uint8Array(bytes);
   if (all.length < 32 || !MAGIC.every((byte, index) => all[index] === byte)) throw new Error("This is not a MsgMart backup.");
-  const key = await passwordKey(password, all.slice(4, 20));
+  return all.slice(4, 20);
+}
+
+export async function openWithKey<T>(bytes: ArrayBuffer, { key }: BackupKey): Promise<T> {
+  const all = new Uint8Array(bytes);
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: all.slice(20, 32) }, key, all.slice(32)).catch(() => {
     throw new Error("Wrong password.");
   });

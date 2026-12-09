@@ -41,9 +41,9 @@ export function PriceAlertControl({ product }: { product: ChatProductCard }) {
   }
 
   return (
-    <div className="border-t border-zinc-800 px-3 py-2 text-xs">
+    <div className="border-t border-shade-800 px-3 py-2 text-xs">
       {alert ? (
-        <div className="flex items-center justify-between gap-2 text-emerald-300">
+        <div className="flex items-center justify-between gap-2 text-brand-300">
           <span className="flex items-center gap-1.5">
             <BellRing className="size-3.5" />
             Alert set for {alert.currency} {alert.targetPrice.toLocaleString()} or less
@@ -52,7 +52,7 @@ export function PriceAlertControl({ product }: { product: ChatProductCard }) {
             type="button"
             aria-label="Remove price alert"
             onClick={() => setAlerts((prev) => prev.filter((item) => item.id !== alert.id))}
-            className="rounded p-1 text-zinc-500 hover:text-rose-400"
+            className="rounded p-1 text-shade-500 hover:text-rose-400"
           >
             <X className="size-3.5" />
           </button>
@@ -65,23 +65,23 @@ export function PriceAlertControl({ product }: { product: ChatProductCard }) {
             save();
           }}
         >
-          <span className="shrink-0 text-zinc-400">Tell me at</span>
+          <span className="shrink-0 text-shade-400">Tell me at</span>
           <Input
             value={target}
             onChange={(event) => setTarget(event.target.value)}
             inputMode="numeric"
             aria-label="Target price"
-            className="h-7 min-w-0 border-zinc-700 bg-zinc-950 text-xs"
+            className="h-7 min-w-0 border-shade-700 bg-shade-950 text-xs"
           />
-          <Button type="submit" size="xs" disabled={amount <= 0} className="bg-emerald-600 text-white hover:bg-emerald-500">
+          <Button type="submit" size="xs" disabled={amount <= 0} className="bg-brand-600 text-white hover:bg-brand-500">
             Set
           </Button>
-          <button type="button" aria-label="Cancel" onClick={() => setEditing(false)} className="text-zinc-500">
+          <button type="button" aria-label="Cancel" onClick={() => setEditing(false)} className="text-shade-500">
             <X className="size-3.5" />
           </button>
         </form>
       ) : (
-        <button type="button" onClick={open} className="flex items-center gap-1.5 text-zinc-400 hover:text-emerald-300">
+        <button type="button" onClick={open} className="flex items-center gap-1.5 text-shade-400 hover:text-brand-300">
           <Bell className="size-3.5" />
           Price drop alert
         </button>

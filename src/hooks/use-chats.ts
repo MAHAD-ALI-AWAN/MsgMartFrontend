@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CHATS_DUMMY_DATA,
+  STORE_THREAD,
   sendChatMessageApi,
   type ChatDealSelection,
   type ChatMessageItem,
@@ -27,9 +28,12 @@ import {
 import { useLockedDeals } from "@/hooks/use-social";
 import { usePriceWatch } from "@/hooks/use-price-watch";
 import { usePeerChat } from "@/hooks/use-peer-chat";
+import { useShopThreads } from "@/hooks/use-shop-threads";
 import { isPeople } from "@/lib/e2ee/apply";
+import { eraseFromBackup } from "@/lib/e2ee/auto-backup";
 import { showNotification } from "@/lib/notify";
 import { nowTime } from "@/lib/time";
+import { toSearchImage } from "@/lib/photo";
 import { getAccessToken } from "@/lib/session";
 
 const AI_THREAD_ID = "ai-shopper";
@@ -135,8 +139,10 @@ export function useChats(initialQuery: string) {
   const autoSyncQueue = useRef<Set<string>>(new Set());
   const [forwarding, setForwarding] = useState<ChatMessageItem | null>(null);
 
+  const shops = useShopThreads();
+  const listed = [...threads, STORE_THREAD, ...shops];
   const activeThread =
-    threads.find((t) => t.id === activeThreadId) ?? threads[0];
+    listed.find((t) => t.id === activeThreadId) ?? threads[0];
   const peer = usePeerChat({
     setThreads,
     activeThread,
@@ -145,7 +151,7 @@ export function useChats(initialQuery: string) {
   });
   const isAiTyping = pendingAi > 0;
 
-  const matching = threads.filter((thread) => {
+  const matching = listed.filter((thread) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       thread.title.toLowerCase().includes(q) ||
@@ -163,7 +169,7 @@ export function useChats(initialQuery: string) {
     return true;
   });
   // Pinned first, then the assistant, then whoever wrote last.
-  const rank = (thread: ChatThreadItem) => (thread.pinned ? 2 : thread.isAi ? 1 : 0);
+  const rank = (thread: ChatThreadItem) => (thread.pinned ? 2 : thread.isAi || thread.isStore ? 1 : 0);
   const filteredThreads = [...matching].sort((a, b) => rank(b) - rank(a) || (b.lastAt ?? 0) - (a.lastAt ?? 0));
 
   /** Latest selection that has not been checked out yet. */
@@ -263,7 +269,8 @@ export function useChats(initialQuery: string) {
   async function askAi(
     thread: ChatThreadItem,
     text: string,
-    extraContext?: Record<string, unknown>
+    extraContext?: Record<string, unknown>,
+    image?: string
   ) {
     const threadId = thread.id;
     const context = {
@@ -279,7 +286,7 @@ export function useChats(initialQuery: string) {
             "Content-Type": "application/json",
             Authorization: `Bearer ${getAccessToken()}`,
           },
-          body: JSON.stringify({ text, context }),
+          body: JSON.stringify({ text, context, image }),
         }),
         sleep(MIN_TYPING_MS),
       ]);
@@ -317,7 +324,8 @@ export function useChats(initialQuery: string) {
             ? TOO_FAST
             : "I couldn't reach the price finder just now. Please check your connection and try again.",
         timestamp: nowTime(),
-        error: { retryText: text },
+        // A photo is not kept, so there is nothing to retry with.
+        error: image ? undefined : { retryText: text },
       };
       updateThread(threadId, (t) => appendMessages(t, [message]));
     } finally {
@@ -362,6 +370,27 @@ export function useChats(initialQuery: string) {
     );
 
     if (thread.isAi) await askAi(thread, trimmed);
+  }
+
+  /** Whatever is typed goes along, such as "under 5000". */
+  async function searchByPhoto(file: File) {
+    const thread = activeThread;
+    if (!thread?.isAi) return;
+    const note = messageText.trim().slice(0, MAX_TEXT);
+    let image: string;
+    try {
+      image = await toSearchImage(file);
+    } catch {
+      updateThread(thread.id, (t) =>
+        appendMessages(t, [{ id: newId("ai-err"), sender: "other", text: "That picture could not be read.", timestamp: nowTime() }])
+      );
+      return;
+    }
+    setMessageText("");
+    updateThread(thread.id, (t) =>
+      appendMessages(t, [{ id: newId("photo"), sender: "buyer", text: note ? `📷 ${note}` : "📷 Find this", timestamp: nowTime(), status: "read" }], { unreadCount: 0 })
+    );
+    await askAi(thread, note || "Find this", undefined, image);
   }
 
   async function retry(messageId: string, text: string) {
@@ -522,8 +551,14 @@ export function useChats(initialQuery: string) {
   }
 
   function resetThread(threadId: string) {
-    // A chat with people is removed from this device only.
+    // Others keep their copy; mine goes from this device and from my backup.
     const target = threads.find((t) => t.id === threadId);
+    if (target) eraseFromBackup(userKey, { threadId, drop: isPeople(target) && !(target.groupId && !target.left) });
+    // A group stays: only its messages go.
+    if (target?.groupId && !target.left) {
+      updateThread(threadId, (t) => ({ ...t, messages: [], lastMessage: "", unreadCount: 0 }));
+      return;
+    }
     if (target && isPeople(target)) {
       setThreads((prev) => prev.filter((t) => t.id !== threadId));
       setActiveThreadId(AI_THREAD_ID);
@@ -549,7 +584,7 @@ export function useChats(initialQuery: string) {
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
         body: JSON.stringify({
           productId: selection.productId,
           sellerId: selection.listing.id,
@@ -665,7 +700,7 @@ export function useChats(initialQuery: string) {
       try {
         const res = await fetch("/api/alerts/check", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
           body: JSON.stringify({ alerts }),
         });
         if (!res.ok) return;
@@ -735,6 +770,8 @@ export function useChats(initialQuery: string) {
     forward: setForwarding,
     star: peer.star,
     react: peer.react,
+    vote: peer.vote,
+    decide: (message) => void peer.decide(message),
     remove: peer.remove,
     lockSeller: (messageId, productName, currency, listing, lowestTotal) => {
       void messageId;
@@ -827,6 +864,7 @@ export function useChats(initialQuery: string) {
     isAiTyping,
     sendTextToActiveThread,
     handleSendMessage,
+    searchByPhoto,
     selectThread,
     resetThread,
     checkoutTarget,

@@ -1,4 +1,4 @@
-import { BadgeCheck, CheckCircle2, Clock, Lock, ShieldCheck, Star } from "lucide-react";
+import { BadgeCheck, CheckCircle2, Clock, ExternalLink, Lock, ShieldCheck, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,11 +19,13 @@ export function DealSelectionCard({
   const { listing, currency, productName, lowestTotal, orderId } = selection;
   const total = totalCost(listing);
   const extra = total - lowestTotal;
+  // A deal found on the web is another shop's, so it is bought there.
+  const outside = selection.productId.startsWith("live-");
 
   return (
     <Card
       size="sm"
-      className="w-full max-w-md min-w-0 gap-0 border border-emerald-500/30 bg-zinc-900/95 py-0 text-zinc-100 shadow-md ring-0"
+      className="w-full max-w-md min-w-0 gap-0 border border-brand-500/30 bg-shade-900/95 py-0 text-shade-100 shadow-md ring-0"
     >
       <CardContent className="space-y-3 px-3 py-3">
         <div className="flex items-center justify-between gap-2">
@@ -33,7 +35,7 @@ export function DealSelectionCard({
               Ordered · {orderId}
             </Badge>
           ) : (
-            <Badge className="h-5 gap-1 bg-emerald-500/15 px-2 text-[10px] font-semibold text-emerald-300">
+            <Badge className="h-5 gap-1 bg-brand-500/15 px-2 text-[10px] font-semibold text-brand-300">
               <Lock className="size-3" />
               Locked
             </Badge>
@@ -43,7 +45,7 @@ export function DealSelectionCard({
               {currency} {extra.toLocaleString()} above lowest
             </span>
           ) : (
-            <span className="text-[11px] text-emerald-300">Lowest price</span>
+            <span className="text-[11px] text-brand-300">Lowest price</span>
           )}
         </div>
 
@@ -52,13 +54,13 @@ export function DealSelectionCard({
             <p className="truncate text-sm font-semibold text-white">
               {productName}
             </p>
-            <p className="flex items-center gap-1 text-xs text-zinc-300">
+            <p className="flex items-center gap-1 text-xs text-shade-300">
               {listing.seller}
               {listing.verified && (
-                <BadgeCheck className="size-3.5 text-emerald-400" />
+                <BadgeCheck className="size-3.5 text-brand-400" />
               )}
             </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-shade-400">
               <span className="inline-flex items-center gap-1">
                 <Star className="size-3 fill-amber-400 text-amber-400" />
                 {listing.rating.toFixed(1)}
@@ -77,29 +79,40 @@ export function DealSelectionCard({
             <p className="text-base font-bold text-white tabular-nums">
               {currency} {total.toLocaleString()}
             </p>
-            <p className="text-[10px] text-zinc-500">delivery included</p>
+            <p className="text-[10px] text-shade-500">delivery included</p>
           </div>
         </div>
       </CardContent>
 
       {!orderId && (
-        <div className="grid grid-cols-[1fr_1.4fr] gap-px border-t border-zinc-800 bg-zinc-800">
+        <div className="grid grid-cols-[1fr_1.4fr] gap-px border-t border-shade-800 bg-shade-800">
           <Button
             type="button"
             variant="ghost"
             onClick={onChangeSeller}
-            className="h-10 rounded-none rounded-bl-xl bg-zinc-900 text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:text-white"
+            className="h-10 rounded-none rounded-bl-xl bg-shade-900 text-xs font-medium text-shade-200 hover:bg-shade-800 hover:text-white"
           >
             Change seller
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onCheckout}
-            className="h-10 rounded-none rounded-br-xl bg-zinc-900 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300"
-          >
-            Proceed to checkout
-          </Button>
+          {outside ? (
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${productName} ${listing.seller}`)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-10 items-center justify-center gap-1.5 rounded-br-xl bg-shade-900 text-xs font-semibold text-brand-400 hover:bg-brand-500/10 hover:text-brand-300"
+            >
+              Find it at the seller <ExternalLink className="size-3.5" />
+            </a>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onCheckout}
+              className="h-10 rounded-none rounded-br-xl bg-shade-900 text-xs font-semibold text-brand-400 hover:bg-brand-500/10 hover:text-brand-300"
+            >
+              Proceed to checkout
+            </Button>
+          )}
         </div>
       )}
     </Card>

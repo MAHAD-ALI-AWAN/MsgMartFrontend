@@ -33,6 +33,11 @@ async function keep(userKey: string, mediaId: string, blob: Blob) {
   await done(files.put(blob, mediaId));
 }
 
+/** For other things kept beside chat files, such as warranty receipts. */
+export const keepFile = keep;
+export const readFile = async (userKey: string, name: string) => done<Blob | undefined>((await store(userKey, "readonly")).get(name));
+export const deleteFile = async (userKey: string, name: string) => done((await store(userKey, "readwrite")).delete(name));
+
 /** Large photos are made smaller before sending, as messengers do. */
 async function shrink(file: File): Promise<Blob> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1024 * 1024) return file;

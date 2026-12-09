@@ -1,19 +1,10 @@
-import type { ChatPricePoint, ChatSellerListing } from "@/data/chats";
-import {
-  simulatedHistory,
-  simulatedListings,
-  type CatalogItem,
-} from "@/data/catalog";
+import type { ChatSellerListing } from "@/data/chats";
+import { simulatedListings, type CatalogItem, type SellerProfile } from "@/data/catalog";
 
 export type PriceSource = "live" | "demo";
 
 export interface MarketListings {
   listings: ChatSellerListing[];
-  source: PriceSource;
-}
-
-export interface MarketHistory {
-  points: ChatPricePoint[];
   source: PriceSource;
 }
 
@@ -37,7 +28,7 @@ function isListing(value: unknown): value is ChatSellerListing {
  * Optional real price feed. Set PRICE_FEED_URL to a service that answers
  * `GET {PRICE_FEED_URL}?productId=<id>&name=<name>` with
  * `{ "listings": ChatSellerListing[] }`. Without it (or if it fails) the
- * built-in simulated market is used and results are flagged as "demo".
+ * simulated market (saved demo sellers) is used and results are flagged as "demo".
  */
 async function fetchLiveListings(
   item: CatalogItem
@@ -65,7 +56,7 @@ async function fetchLiveListings(
   }
 }
 
-export async function getListings(item: CatalogItem): Promise<MarketListings> {
+export async function getListings(item: CatalogItem, sellers: SellerProfile[]): Promise<MarketListings> {
   const live = await fetchLiveListings(item);
   if (live) {
     return {
@@ -75,10 +66,5 @@ export async function getListings(item: CatalogItem): Promise<MarketListings> {
       source: "live",
     };
   }
-  return { listings: simulatedListings(item), source: "demo" };
-}
-
-/** History is simulated until a feed provides it. */
-export async function getHistory(item: CatalogItem): Promise<MarketHistory> {
-  return { points: simulatedHistory(item), source: "demo" };
+  return { listings: simulatedListings(item, sellers), source: "demo" };
 }

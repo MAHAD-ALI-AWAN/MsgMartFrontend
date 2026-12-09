@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { useStoredState } from "@/lib/local-store";
+import { useSyncedList } from "@/hooks/use-synced-list";
 import { storeKey, useSession, userKeyOf } from "@/lib/session";
 
 export interface StatusItem {
@@ -143,15 +144,18 @@ export function useCart() {
   return { items, addItem, setQuantity, clearCart };
 }
 
+const NO_DEALS: LockedDealItem[] = [];
+
 export function useSettings() {
   const key = storeKey(useUserKey(), "settings");
-  const [settings, setSettings] = useStoredState<UserSettings>(key, DEFAULT_SETTINGS);
+  const [stored, setSettings] = useStoredState<UserSettings>(key, DEFAULT_SETTINGS);
+  // The same entry once held only the privacy switches, which must not turn alerts off.
+  const settings = { ...DEFAULT_SETTINGS, ...stored };
   return { settings, setSettings };
 }
 
 export function useNotifications() {
-  const key = storeKey(useUserKey(), "notifications");
-  const [notifications, setNotifications] = useStoredState<AppNotification[]>(key, NO_NOTIFICATIONS);
+  const { items: notifications, setItems: setNotifications } = useSyncedList<AppNotification>("notifications", NO_NOTIFICATIONS);
   const markRead = useCallback((id: string) => {
     setNotifications((prev) => prev.map((item) => item.id === id ? { ...item, read: true } : item));
   }, [setNotifications]);
@@ -168,8 +172,7 @@ export function useNotifications() {
 }
 
 export function useLockedDeals() {
-  const key = storeKey(useUserKey(), "locked-deals");
-  const [deals, setDeals] = useStoredState<LockedDealItem[]>(key, []);
+  const { items: deals, setItems: setDeals } = useSyncedList<LockedDealItem>("locked-deals", NO_DEALS);
   const lockDeal = useCallback((deal: Omit<LockedDealItem, "id" | "lockedAt">) => {
     setDeals((prev) => [
       { ...deal, id: `deal-${Date.now()}`, lockedAt: new Date().toISOString() },
@@ -177,6 +180,6 @@ export function useLockedDeals() {
     ]);
   }, [setDeals]);
   const removeDeal = useCallback((id: string) => setDeals((prev) => prev.filter((deal) => deal.id !== id)), [setDeals]);
-  const clearDeals = useCallback(() => setDeals([]), [setDeals]);
+  const clearDeals = useCallback(() => setDeals(() => []), [setDeals]);
   return { deals, lockDeal, removeDeal, clearDeals };
 }

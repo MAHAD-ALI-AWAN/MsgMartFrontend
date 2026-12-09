@@ -11,20 +11,26 @@ function call(path: string, method: string, token: string, body?: unknown) {
   });
 }
 
-/** Registers this device and sends what to watch. Returns the drops already pushed. */
-export async function syncPush(alerts: PriceAlert[]): Promise<{ url: string; price: number }[]> {
+/** Tells the server where to push for this buyer. False when push is off or not allowed. */
+export async function registerPush(): Promise<boolean> {
   const token = getAccessToken();
-  if (!token || notifyPermission() !== "granted" || !("PushManager" in window)) return [];
+  if (!token || notifyPermission() !== "granted" || !("PushManager" in window)) return false;
   const registration = await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
     const res = await call("key", "GET", token);
-    if (!res.ok) return [];
+    if (!res.ok) return false;
     const { key } = (await res.json()) as { key: string };
     subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   }
   const { endpoint, keys } = subscription.toJSON();
-  await call("subscribe", "POST", token, { endpoint, p256dh: keys?.p256dh, auth: keys?.auth });
+  return (await call("subscribe", "POST", token, { endpoint, p256dh: keys?.p256dh, auth: keys?.auth })).ok;
+}
+
+/** Registers this device and sends what to watch. Returns the drops already pushed. */
+export async function syncPush(alerts: PriceAlert[]): Promise<{ url: string; price: number }[]> {
+  const token = getAccessToken();
+  if (!token || !(await registerPush())) return [];
 
   const res = await call("alerts", "PUT", token, {
     alerts: alerts

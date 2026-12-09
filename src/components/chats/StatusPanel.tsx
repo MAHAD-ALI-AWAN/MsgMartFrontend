@@ -15,7 +15,7 @@ import { StatusViewer } from "./StatusViewer";
 import { ThreadAvatar } from "./ThreadAvatar";
 
 const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-const row = "flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-zinc-900";
+const row = "flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-shade-900";
 
 function Compose({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { contacts, postStatus, secure } = useMessaging();
@@ -46,28 +46,28 @@ function Compose({ open, onClose }: { open: boolean; onClose: () => void }) {
       <DialogContent className={dialogClass}>
         <DialogHeader>
           <DialogTitle className="text-base text-white">New status</DialogTitle>
-          <DialogDescription className="text-xs text-zinc-400">
+          <DialogDescription className="text-xs text-shade-400">
             Shared with your {contacts.length} {contacts.length === 1 ? "contact" : "contacts"} for 24 hours, end-to-end encrypted.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={post} className="space-y-3">
-          <Input value={text} onChange={(event) => setText(event.target.value)} maxLength={700} placeholder="What's new?" aria-label="Status text" className="border-zinc-800 bg-zinc-900 text-white" />
+          <Input value={text} onChange={(event) => setText(event.target.value)} maxLength={700} placeholder="What's new?" aria-label="Status text" className="border-shade-800 bg-shade-900 text-white" />
           <div className="flex items-center gap-3">
-            <label className="flex cursor-pointer items-center gap-1.5 text-sm text-emerald-300">
+            <label className="flex cursor-pointer items-center gap-1.5 text-sm text-brand-300">
               <ImagePlus className="size-4" />
               <span className="max-w-40 truncate">{file ? file.name : "Photo or video"}</span>
               <input type="file" accept="image/*,video/*" className="sr-only" data-testid="status-file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
             </label>
             {file && (
-              <button type="button" onClick={() => setFile(null)} aria-label="Remove file" className="text-zinc-400">
+              <button type="button" onClick={() => setFile(null)} aria-label="Remove file" className="text-shade-400">
                 <X className="size-4" />
               </button>
             )}
-            <Button type="submit" disabled={busy || secure.status !== "ready" || (!text.trim() && !file)} className="ml-auto bg-emerald-600 text-white hover:bg-emerald-500">
+            <Button type="submit" disabled={busy || secure.status !== "ready" || (!text.trim() && !file)} className="ml-auto bg-brand-600 text-white hover:bg-brand-500">
               Share
             </Button>
           </div>
-          {note && <p className="text-xs text-zinc-300" role="status">{note}</p>}
+          {note && <p className="text-xs text-shade-300" role="status">{note}</p>}
         </form>
       </DialogContent>
     </Dialog>
@@ -92,30 +92,30 @@ export function StatusPanel({ onReply }: { onReply: (authorId: number, status: S
 
   const entry = (author: (typeof authors)[number]) => (
     <button key={author.id} type="button" className={row} onClick={() => setViewing(author.id)}>
-      <span className={cn("rounded-full border-2 p-0.5", author.unseen ? "border-emerald-400" : "border-zinc-700")}>
+      <span className={cn("rounded-full border-2 p-0.5", author.unseen ? "border-brand-400" : "border-shade-700")}>
         <ThreadAvatar className="size-10" initials={author.name.slice(0, 2).toUpperCase()} image={author.avatar} />
       </span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium text-white">{author.name}</span>
-        <span className="block text-xs text-zinc-500">{clock(author.items[author.items.length - 1].createdAt)}</span>
+        <span className="block text-xs text-shade-500">{clock(author.items[author.items.length - 1].createdAt)}</span>
       </span>
     </button>
   );
-  const heading = (title: string) => <p className="px-4 pt-3 pb-1 text-xs font-medium text-zinc-500">{title}</p>;
+  const heading = (title: string) => <p className="px-4 pt-3 pb-1 text-xs font-medium text-shade-500">{title}</p>;
 
   return (
     <Panel title="Status">
       <div className="flex items-center">
         <button type="button" className={row} onClick={() => (mine.length ? setViewing(0) : setComposing(true))}>
-          <span className={cn("rounded-full border-2 p-0.5", mine.length ? "border-emerald-400" : "border-transparent")}>
+          <span className={cn("rounded-full border-2 p-0.5", mine.length ? "border-brand-400" : "border-transparent")}>
             <ThreadAvatar className="size-10" initials="Me" />
           </span>
           <span>
             <span className="block text-sm font-medium text-white">My status</span>
-            <span className="block text-xs text-zinc-500">{mine.length ? clock(mine[mine.length - 1].createdAt) : "Tap to add a status update"}</span>
+            <span className="block text-xs text-shade-500">{mine.length ? clock(mine[mine.length - 1].createdAt) : "Tap to add a status update"}</span>
           </span>
         </button>
-        <button type="button" onClick={() => setComposing(true)} aria-label="Add status" className="mr-3 rounded-full bg-emerald-600 p-1.5 text-white">
+        <button type="button" onClick={() => setComposing(true)} aria-label="Add status" className="mr-3 rounded-full bg-brand-600 p-1.5 text-white">
           <Plus className="size-4" />
         </button>
       </div>
@@ -124,7 +124,7 @@ export function StatusPanel({ onReply }: { onReply: (authorId: number, status: S
       {authors.filter((author) => author.unseen).map(entry)}
       {authors.some((author) => !author.unseen) && heading("Viewed updates")}
       {authors.filter((author) => !author.unseen).map(entry)}
-      {authors.length === 0 && <p className="px-4 py-6 text-center text-xs text-zinc-500">No updates from your contacts yet.</p>}
+      {authors.length === 0 && <p className="px-4 py-6 text-center text-xs text-shade-500">No updates from your contacts yet.</p>}
 
       <Compose open={composing} onClose={() => setComposing(false)} />
       {viewing === 0 && mine.length > 0 && <StatusViewer title="My status" items={mine} own onClose={() => setViewing(null)} onReply={() => undefined} />}

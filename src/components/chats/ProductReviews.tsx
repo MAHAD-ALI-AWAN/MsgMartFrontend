@@ -21,7 +21,7 @@ export function Stars({
           key={n}
           className={cn(
             "size-3.5",
-            n <= filled ? "fill-amber-400 text-amber-400" : "text-zinc-700",
+            n <= filled ? "fill-amber-400 text-amber-400" : "text-shade-700",
             className
           )}
         />
@@ -33,7 +33,7 @@ export function Stars({
 export function ProductReviews({ detail }: { detail: ProductDetail }) {
   return (
     <div className="space-y-4">
-      <Card className="gap-0 border border-zinc-800 bg-zinc-900/70 py-0 text-zinc-100 ring-0">
+      <Card className="gap-0 border border-shade-800 bg-shade-900/70 py-0 text-shade-100 ring-0">
         <CardContent className="flex items-center gap-4 px-4 py-4">
           <div className="shrink-0 text-center">
             <p className="text-4xl leading-none font-bold text-white tabular-nums">
@@ -42,7 +42,7 @@ export function ProductReviews({ detail }: { detail: ProductDetail }) {
             <div className="mt-2 flex justify-center">
               <Stars value={detail.rating} />
             </div>
-            <p className="mt-1.5 text-[11px] text-zinc-400">
+            <p className="mt-1.5 text-[11px] text-shade-400">
               {formatCount(detail.reviewCount)} reviews
             </p>
           </div>
@@ -50,16 +50,16 @@ export function ProductReviews({ detail }: { detail: ProductDetail }) {
           <div className="min-w-0 flex-1 space-y-1.5">
             {detail.distribution.map((share, i) => (
               <div key={i} className="flex items-center gap-2 text-[11px]">
-                <span className="w-3 text-right text-zinc-400 tabular-nums">
+                <span className="w-3 text-right text-shade-400 tabular-nums">
                   {5 - i}
                 </span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-shade-800">
                   <div
                     className="h-full rounded-full bg-amber-400"
                     style={{ width: `${share}%` }}
                   />
                 </div>
-                <span className="w-8 text-zinc-500 tabular-nums">{share}%</span>
+                <span className="w-8 text-shade-500 tabular-nums">{share}%</span>
               </div>
             ))}
           </div>
@@ -69,11 +69,11 @@ export function ProductReviews({ detail }: { detail: ProductDetail }) {
       <div className="space-y-0">
         {detail.reviews.map((review, index) => (
           <div key={review.id}>
-            {index > 0 && <Separator className="my-4 bg-zinc-800" />}
+            {index > 0 && <Separator className="my-4 bg-shade-800" />}
             <div className="space-y-2">
               <div className="flex items-center gap-2.5">
                 <Avatar className="size-8">
-                  <AvatarFallback className="bg-zinc-800 text-[11px] font-semibold text-zinc-200">
+                  <AvatarFallback className="bg-shade-800 text-[11px] font-semibold text-shade-200">
                     {review.author
                       .split(" ")
                       .map((part) => part[0])
@@ -84,12 +84,12 @@ export function ProductReviews({ detail }: { detail: ProductDetail }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-white">
                     {review.author}
-                    <span className="font-normal text-zinc-500">
+                    <span className="font-normal text-shade-500">
                       {" "}
                       · {review.city}
                     </span>
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                  <div className="flex items-center gap-2 text-[11px] text-shade-500">
                     <Stars value={review.rating} className="size-3" />
                     <span>{review.date}</span>
                   </div>
@@ -97,7 +97,7 @@ export function ProductReviews({ detail }: { detail: ProductDetail }) {
                 {review.verified && (
                   <Badge
                     variant="outline"
-                    className="h-5 shrink-0 gap-1 border-emerald-500/30 px-1.5 text-[10px] text-emerald-300"
+                    className="h-5 shrink-0 gap-1 border-brand-500/30 px-1.5 text-[10px] text-brand-300"
                   >
                     <BadgeCheck className="size-3" />
                     Verified
@@ -105,10 +105,10 @@ export function ProductReviews({ detail }: { detail: ProductDetail }) {
                 )}
               </div>
               <p className="text-sm font-semibold text-white">{review.title}</p>
-              <p className="text-sm leading-relaxed text-zinc-300">
+              <p className="text-sm leading-relaxed text-shade-300">
                 {review.body}
               </p>
-              <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+              <p className="flex items-center gap-1.5 text-[11px] text-shade-500">
                 <ThumbsUp className="size-3" />
                 {review.helpful} found this helpful
               </p>
@@ -117,7 +117,7 @@ export function ProductReviews({ detail }: { detail: ProductDetail }) {
         ))}
       </div>
 
-      <p className="text-center text-[11px] text-zinc-500">
+      <p className="text-center text-[11px] text-shade-500">
         Showing {detail.reviews.length} of {detail.reviewCount.toLocaleString()}{" "}
         reviews
       </p>

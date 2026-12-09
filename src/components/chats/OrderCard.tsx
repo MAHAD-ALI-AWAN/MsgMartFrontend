@@ -45,16 +45,16 @@ export function OrderCard({ order, onAdvance, showCustomer }: OrderCardProps) {
   return (
     <Card
       size="sm"
-      className="w-full max-w-md min-w-0 gap-0 border border-zinc-800 bg-zinc-900/95 py-0 text-zinc-100 shadow-md ring-0"
+      className="w-full max-w-md min-w-0 gap-0 border border-shade-800 bg-shade-900/95 py-0 text-shade-100 shadow-md ring-0"
     >
       <CardContent className="space-y-3 px-3 py-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
-              <Package className="size-4 text-emerald-400" />
+              <Package className="size-4 text-brand-400" />
               Order {order.id}
             </p>
-            <p className="truncate text-xs text-zinc-400">
+            <p className="truncate text-xs text-shade-400">
               {order.productName} · {order.seller}
             </p>
           </div>
@@ -62,7 +62,7 @@ export function OrderCard({ order, onAdvance, showCustomer }: OrderCardProps) {
             className={cn(
               "h-5 shrink-0 px-2 text-[10px] font-semibold",
               delivered
-                ? "bg-emerald-500 text-zinc-950"
+                ? "bg-brand-500 text-shade-950"
                 : "bg-sky-500/15 text-sky-300"
             )}
           >
@@ -80,8 +80,8 @@ export function OrderCard({ order, onAdvance, showCustomer }: OrderCardProps) {
                     className={cn(
                       "flex size-4 items-center justify-center rounded-full border",
                       done
-                        ? "border-emerald-500 bg-emerald-500 text-zinc-950"
-                        : "border-zinc-700 bg-zinc-900"
+                        ? "border-brand-500 bg-brand-500 text-shade-950"
+                        : "border-shade-700 bg-shade-900"
                     )}
                   >
                     {done && <Check className="size-2.5" strokeWidth={3} />}
@@ -90,16 +90,16 @@ export function OrderCard({ order, onAdvance, showCustomer }: OrderCardProps) {
                     <span
                       className={cn(
                         "h-4 w-px",
-                        i < index ? "bg-emerald-500" : "bg-zinc-700"
+                        i < index ? "bg-brand-500" : "bg-shade-700"
                       )}
                     />
                   )}
                 </div>
                 <div className="flex flex-1 items-start justify-between gap-2 pb-1 text-[11px] leading-4">
-                  <span className={done ? "text-zinc-100" : "text-zinc-500"}>
+                  <span className={done ? "text-shade-100" : "text-shade-500"}>
                     {step.label}
                   </span>
-                  <span className="text-zinc-500">
+                  <span className="text-shade-500">
                     {done ? "" : "Est. "}
                     {formatStepTime(step.time)}
                   </span>
@@ -109,7 +109,7 @@ export function OrderCard({ order, onAdvance, showCustomer }: OrderCardProps) {
           })}
         </ol>
 
-        <div className="flex items-center justify-between gap-2 border-t border-zinc-800 pt-2.5 text-[11px] text-zinc-400">
+        <div className="flex items-center justify-between gap-2 border-t border-shade-800 pt-2.5 text-[11px] text-shade-400">
           <span className="inline-flex items-center gap-1">
             <Truck className="size-3.5" />
             {PAYMENT_LABEL[order.payment]}
@@ -120,7 +120,7 @@ export function OrderCard({ order, onAdvance, showCustomer }: OrderCardProps) {
         </div>
 
         {showCustomer && (
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-shade-500">
             {order.customer.name} · {order.customer.phone} ·{" "}
             {order.customer.address}, {order.customer.city}
           </p>
@@ -132,7 +132,7 @@ export function OrderCard({ order, onAdvance, showCustomer }: OrderCardProps) {
             size="xs"
             variant="outline"
             onClick={() => onAdvance(order.id)}
-            className="border-zinc-700 bg-zinc-800 text-[11px] text-zinc-300 hover:bg-zinc-700 hover:text-white"
+            className="border-shade-700 bg-shade-800 text-[11px] text-shade-300 hover:bg-shade-700 hover:text-white"
           >
             Demo: simulate next step
           </Button>

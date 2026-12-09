@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChatActionsProvider } from "@/components/chats/ChatActionsContext";
 import { ChatConversation } from "@/components/chats/ChatConversation";
@@ -8,15 +8,20 @@ import { ChatSidebar } from "@/components/chats/ChatSidebar";
 import { CheckoutDialog } from "@/components/chats/CheckoutDialog";
 import { CallsPanel } from "@/components/chats/CallsPanel";
 import { NavRail, type MainTab } from "@/components/chats/NavRail";
-import { SettingsPanel } from "@/components/chats/SettingsPanel";
+import { ComposePanel, type ComposeStep } from "@/components/chats/ComposePanel";
+import { SettingsPanel, type Section } from "@/components/chats/SettingsPanel";
 import { StatusPanel } from "@/components/chats/StatusPanel";
+import { ToolsPanel } from "@/components/chats/ToolsPanel";
+import { GroupOrder, GroupPicker } from "@/components/store/GroupOrder";
+import { StoreChat, storeChatKey } from "@/components/store/StoreChat";
 import { useMessaging } from "@/components/messaging/MessagingProvider";
-import { ForwardDialog, GroupInfo, NewGroup } from "@/components/chats/PickDialog";
+import { DeleteGroupDialog, ForwardDialog, GroupInfo } from "@/components/chats/PickDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChats } from "@/hooks/use-chats";
 import { useNow } from "@/hooks/use-now";
 import { isPeople, preview } from "@/lib/e2ee/apply";
 import { liveStatuses, type Status } from "@/lib/e2ee/statuses";
+import { writeStored } from "@/lib/local-store";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -25,18 +30,41 @@ function ChatsHubContent() {
   const initialQuery = searchParams.get("q")?.trim() ?? "";
 
   const chats = useChats(initialQuery);
+  const { selectThread } = chats;
+  // A search result from another shop opens that shop's chat.
+  useEffect(() => {
+    const open = (event: Event) => {
+      const shopId = Number((event as CustomEvent<number>).detail);
+      selectThread(shopId > 0 ? `shop-${shopId}` : "msgmart-store");
+    };
+    window.addEventListener("msgmart:open-shop", open);
+    return () => window.removeEventListener("msgmart:open-shop", open);
+  }, [selectThread]);
   const session = useSession();
   const { peer, activeThread } = chats;
   const person = activeThread.peerId && !activeThread.request ? activeThread : undefined;
   const [infoFor, setInfoFor] = useState("");
+  const [deletingId, setDeletingId] = useState("");
+  /** The group whose shared cart is open, or the choice of one. */
+  const [orderFor, setOrderFor] = useState("");
+  const [pickingGroup, setPickingGroup] = useState(false);
   const ready = peer.secure.status === "ready";
   const messaging = useMessaging();
   const now = useNow();
   const [tab, setTab] = useState<MainTab>("chats");
+  const [compose, setCompose] = useState<ComposeStep | null>(null);
+  /** Settings opened at a section, from elsewhere; the key reopens it there. */
+  const [settingsAt, setSettingsAt] = useState<{ section: Section | null; key: number }>({ section: null, key: 0 });
 
   const openChat = (threadId: string) => {
     setTab("chats");
+    setCompose(null);
     chats.selectThread(threadId);
+  };
+  const changeTab = (next: MainTab) => {
+    setCompose(null);
+    if (next === "settings") setSettingsAt((prev) => ({ section: null, key: prev.key + 1 }));
+    setTab(next);
   };
   /** A reply to a status is an ordinary message that quotes it. */
   function replyToStatus(authorId: number, status: Status, text: string) {
@@ -46,19 +74,32 @@ function ChatsHubContent() {
     void peer.replyWith(thread, text, `Status: ${status.text || (status.media ? preview({ text: "", media: status.media }) : "")}`.slice(0, 200));
   }
 
+  const groups = chats.threads.filter((thread) => thread.groupId && !thread.left);
+  const ordering = groups.find((thread) => thread.id === orderFor);
+
+  /** The seller's shop whose chat is open; 0 for MsgMart Store. */
+  const shopId = chats.activeThread.shopId ?? 0;
+  // A group that was left can only be removed, which is what Delete does.
+  const resetStore = () => writeStored(storeChatKey(messaging.userKey, shopId), []);
+  const resetActiveChat = () =>
+    chats.activeThread.isStore
+      ? resetStore()
+      : chats.activeThread.left ? setDeletingId(chats.activeThread.id) : chats.resetThread(chats.activeThread.id);
+
   const badges = {
     chats: chats.threads.filter((thread) => isPeople(thread) && thread.unreadCount > 0).length,
     status: liveStatuses(messaging.statuses, now).filter((status) => status.authorId !== 0 && !status.seen).length,
-    settings: messaging.devices.filter((device) => !device.approved).length,
+    // This device waiting to be linked shows as one thing to do.
+    settings: peer.secure.status === "pending" || peer.secure.status === "removed" ? 1 : messaging.devices.filter((device) => !device.approved).length,
   };
 
   return (
     <ChatActionsProvider value={chats.actions}>
-      <div className="flex flex-1 flex-col overflow-x-hidden bg-zinc-950 text-zinc-100">
+      <div className="flex flex-1 flex-col overflow-x-hidden text-shade-100">
         <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 px-0 py-0 sm:px-6 sm:py-5">
-          <div className="flex h-[calc(100dvh-0rem)] min-h-[520px] w-full min-w-0 overflow-hidden border-zinc-800/90 bg-zinc-900/60 sm:h-[calc(100dvh-2.5rem)] sm:rounded-2xl sm:border sm:shadow-2xl">
+          <div className="flex h-[calc(100dvh-0rem)] min-h-[520px] w-full min-w-0 overflow-hidden border-shade-800/90 bg-shade-900/60 sm:h-[calc(100dvh-2.5rem)] sm:rounded-2xl sm:border sm:shadow-2xl">
             <div className={cn("min-h-0 w-full min-w-0 flex-col-reverse md:w-auto md:shrink-0 md:flex-row", chats.mobileShowChat ? "hidden md:flex" : "flex")}>
-              <NavRail tab={tab} onChange={setTab} badges={badges} />
+              <NavRail tab={tab} onChange={changeTab} badges={badges} />
               {tab === "status" && <StatusPanel onReply={replyToStatus} />}
               {tab === "calls" && (
                 <CallsPanel
@@ -66,8 +107,33 @@ function ChatsHubContent() {
                   onCall={(thread, video) => peer.startCall(thread, video)}
                 />
               )}
-              {tab === "settings" && <SettingsPanel onOpen={openChat} />}
-            {tab === "chats" && <ChatSidebar
+              {tab === "tools" && <ToolsPanel />}
+              {tab === "settings" && <SettingsPanel key={settingsAt.key} start={settingsAt.section} onOpen={openChat} />}
+            {tab === "chats" && compose && (
+              <ComposePanel
+                step={compose}
+                onStep={setCompose}
+                onClose={() => setCompose(null)}
+                status={peer.secure.status}
+                contacts={peer.contacts}
+                onOpen={openChat}
+                onStartChat={chats.startPeerChat}
+                onCreateGroup={async (name, memberIds, avatar) => {
+                  try {
+                    chats.selectThread(await peer.createGroup(name, memberIds, avatar));
+                    chats.setMobileShowChat(true);
+                  } catch (error) {
+                    return error instanceof Error ? error.message : "The group could not be created.";
+                  }
+                }}
+                onLinkDevice={() => {
+                  setCompose(null);
+                  setSettingsAt((prev) => ({ section: "devices", key: prev.key + 1 }));
+                  setTab("settings");
+                }}
+              />
+            )}
+            {tab === "chats" && !compose && <ChatSidebar
               className="flex min-h-0 flex-1 md:w-[330px] md:flex-none lg:w-[360px]"
               threads={chats.threads}
               filteredThreads={chats.filteredThreads}
@@ -77,30 +143,15 @@ function ChatsHubContent() {
               activeFilter={chats.activeFilter}
               onFilterChange={chats.setActiveFilter}
               onSelectThread={chats.selectThread}
-              onResetActiveChat={() => chats.resetThread(chats.activeThread.id)}
-              secureStatus={peer.secure.status}
-              linkCode={peer.secure.code}
-              onUseOnly={() => void peer.secure.useOnlyThis()}
-              onRelink={peer.secure.relink}
-              onStartChat={chats.startPeerChat}
-              newGroup={
-                ready && (
-                  <NewGroup
-                    contacts={peer.contacts}
-                    onCreate={async (name, memberIds) => {
-                      try {
-                        chats.selectThread(await peer.createGroup(name, memberIds));
-                      } catch (error) {
-                        return error instanceof Error ? error.message : "The group could not be created.";
-                      }
-                    }}
-                  />
-                )
-              }
+              onResetActiveChat={resetActiveChat}
+              onNewChat={() => setCompose("chat")}
+              onNewGroup={() => setCompose(ready && peer.contacts.length ? "members" : "chat")}
             />}
             </div>
 
-            <ChatConversation
+            {activeThread.isStore ? (
+              <StoreChat key={shopId} shopId={shopId} className={cn(chats.mobileShowChat ? "flex" : "hidden md:flex")} onBack={() => chats.setMobileShowChat(false)} onReset={resetStore} onGroupOrder={() => setPickingGroup(true)} />
+            ) : <ChatConversation
               className={cn(chats.mobileShowChat ? "flex" : "hidden md:flex")}
               thread={chats.activeThread}
               isAiTyping={chats.isAiTyping}
@@ -112,8 +163,9 @@ function ChatsHubContent() {
               }}
               onSendMessage={chats.handleSendMessage}
               onQuickReply={chats.sendTextToActiveThread}
+              onPhotoSearch={(file) => void chats.searchByPhoto(file)}
               onBack={() => chats.setMobileShowChat(false)}
-              onReset={() => chats.resetThread(chats.activeThread.id)}
+              onReset={resetActiveChat}
               loadSecurityCode={() => peer.secure.securityCode(activeThread.peerId!)}
               peer={
                 isPeople(activeThread)
@@ -126,6 +178,8 @@ function ChatsHubContent() {
                       onCancelEdit: chats.cancelEdit,
                       onToggle: (key) => chats.toggleThread(activeThread.id, key),
                       onGroupInfo: activeThread.groupId ? () => setInfoFor(activeThread.id) : undefined,
+                      onGroupOrder: activeThread.groupId && !activeThread.left ? () => setOrderFor(activeThread.id) : undefined,
+                      onDeleteGroup: activeThread.groupId ? () => setDeletingId(activeThread.id) : undefined,
                       onTimer: (seconds) => peer.setTimer(activeThread, seconds),
                       onBlock: person ? () => void chats.decideRequest(activeThread, "block") : undefined,
                       onFile: (file) => void peer.sendFile(activeThread, file),
@@ -137,7 +191,7 @@ function ChatsHubContent() {
                   : undefined
               }
               onDecide={(action) => void chats.decideRequest(chats.activeThread, action)}
-            />
+            />}
           </div>
         </main>
 
@@ -153,6 +207,18 @@ function ChatsHubContent() {
           }}
         />
 
+        <GroupPicker
+          open={pickingGroup}
+          groups={groups}
+          onClose={() => setPickingGroup(false)}
+          onPick={(thread) => {
+            setPickingGroup(false);
+            setOrderFor(thread.id);
+          }}
+        />
+
+        {ordering && <GroupOrder key={`order-${ordering.id}`} thread={ordering} canTell={ready} onClose={() => setOrderFor("")} onTell={(text) => void peer.sendText(ordering, text)} />}
+
         {activeThread.groupId && (
           <GroupInfo
             open={infoFor === activeThread.id}
@@ -161,6 +227,25 @@ function ChatsHubContent() {
             myId={peer.secure.myId}
             contacts={peer.contacts}
             onChange={(action, extra) => peer.changeGroup(activeThread.groupId!, action, extra)}
+            onDelete={() => {
+              setInfoFor("");
+              setDeletingId(activeThread.id);
+            }}
+          />
+        )}
+
+        {activeThread.groupId && (
+          <DeleteGroupDialog
+            key={activeThread.id}
+            open={deletingId === activeThread.id}
+            onClose={() => setDeletingId("")}
+            thread={activeThread}
+            myId={peer.secure.myId}
+            onDelete={async (action) => {
+              if (action) await peer.changeGroup(activeThread.groupId!, action);
+              setDeletingId("");
+              chats.resetThread(activeThread.id);
+            }}
           />
         )}
 
@@ -177,10 +262,10 @@ function ChatsHubContent() {
 
 function ChatsSkeleton() {
   return (
-    <div className="flex flex-1 flex-col bg-zinc-950">
+    <div className="flex flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-6xl flex-1 px-0 py-0 sm:px-6 sm:py-5">
-        <div className="flex h-[calc(100dvh-0rem)] min-h-[520px] w-full overflow-hidden border-zinc-800/90 bg-zinc-900/60 sm:h-[calc(100dvh-2.5rem)] sm:rounded-2xl sm:border">
-          <div className="hidden w-80 shrink-0 space-y-3 border-r border-zinc-800 p-4 md:block">
+        <div className="flex h-[calc(100dvh-0rem)] min-h-[520px] w-full overflow-hidden border-shade-800/90 bg-shade-900/60 sm:h-[calc(100dvh-2.5rem)] sm:rounded-2xl sm:border">
+          <div className="hidden w-80 shrink-0 space-y-3 border-r border-shade-800 p-4 md:block">
             <Skeleton className="h-9 w-full" />
             {Array.from({ length: 5 }, (_, i) => (
               <div key={i} className="flex items-center gap-3">

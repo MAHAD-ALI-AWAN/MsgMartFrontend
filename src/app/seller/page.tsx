@@ -1,0 +1,714 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, ImagePlus, Loader2, Package, Percent, Plus, Sparkles, Store, TicketPercent } from "lucide-react";
+import { Card, PageShell } from "@/components/PageShell";
+import { ProductArt } from "@/components/store/ProductArt";
+import { Coupons } from "@/components/seller/Coupons";
+import { Look } from "@/components/seller/Look";
+import { Reviews } from "@/components/seller/Reviews";
+import { AiWriter } from "@/components/seller/AiWriter";
+import { Wishes } from "@/components/seller/Wishes";
+import { Messages } from "@/components/seller/Messages";
+import { Money } from "@/components/seller/Money";
+import { Score } from "@/components/seller/Score";
+import { Settle } from "@/components/seller/Settle";
+import { Tips } from "@/components/seller/Tips";
+import { Message, small } from "@/components/seller/ui";
+import { field, money, primary, SignInGate } from "@/components/ToolFields";
+import { Button } from "@/components/ui/button";
+import { getAccessToken } from "@/lib/session";
+import { COURIERS, sellerApi, uploadProductPhoto, type ProductForm, type Variant, type SellerOrder, type SellerProduct, type SellerReturn, type SellerStats, type Shop, type StoreCategory } from "@/lib/seller";
+import { toProductPhoto } from "@/lib/photo";
+import { cn } from "@/lib/utils";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+
+type Tab = "home" | "messages" | "products" | "orders" | "returns" | "coupons" | "look" | "reviews" | "money" | "shop";
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: "home", label: "Dashboard" },
+  { id: "messages", label: "Messages" },
+  { id: "products", label: "Products" },
+  { id: "orders", label: "Orders" },
+  { id: "returns", label: "Returns" },
+  { id: "coupons", label: "Coupons" },
+  { id: "look", label: "Shop look" },
+  { id: "reviews", label: "Reviews" },
+  { id: "money", label: "Money" },
+  { id: "shop", label: "Shop details" },
+];
+const STATUS_LABEL: Record<string, string> = { placed: "New", packed: "Packed", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
+const NEXT_LABEL: Record<string, string> = { packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel order" };
+
+
+/** Opening the shop, or changing its details. */
+function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) => void }) {
+  const [form, setForm] = useState({
+    name: shop?.name ?? "",
+    about: shop?.about ?? "",
+    emoji: shop?.emoji ?? "🏪",
+    city: shop?.city ?? "",
+    deliveryFee: String(shop?.deliveryFee ?? 200),
+    freeDeliveryFrom: String(shop?.freeDeliveryFrom ?? 0),
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((old) => ({ ...old, [key]: event.target.value }));
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      const { shop: next } = await sellerApi<{ shop: Shop }>("shop", { ...form, deliveryFee: Number(form.deliveryFee) || 0, freeDeliveryFrom: Number(form.freeDeliveryFrom) || 0 }, "PUT");
+      setSaved(true);
+      onSaved(next);
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-3">
+      <div className="grid grid-cols-[5rem_1fr] gap-2">
+        <label className="text-xs text-shade-400">Icon<input className={field} value={form.emoji} onChange={set("emoji")} maxLength={16} required /></label>
+        <label className="text-xs text-shade-400">Shop name<input className={field} value={form.name} onChange={set("name")} minLength={2} maxLength={60} required placeholder="e.g. Ali Electronics" /></label>
+      </div>
+      <label className="block text-xs text-shade-400">
+        About your shop
+        <textarea className={cn(field, "h-20 py-2")} value={form.about} onChange={set("about")} maxLength={300} placeholder="What you sell, in a line or two" />
+      </label>
+      <label className="block text-xs text-shade-400">City you ship from<input className={field} value={form.city} onChange={set("city")} maxLength={60} /></label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs text-shade-400">Delivery fee (PKR)<input className={field} inputMode="numeric" value={form.deliveryFee} onChange={set("deliveryFee")} /></label>
+        <label className="text-xs text-shade-400">Free delivery from (0 = never)<input className={field} inputMode="numeric" value={form.freeDeliveryFrom} onChange={set("freeDeliveryFrom")} /></label>
+      </div>
+      <Message error={error} />
+      {saved && <p className="text-sm text-emerald-300">Saved.</p>}
+      <Button type="submit" className={primary} disabled={busy}>
+        {busy && <Loader2 className="size-4 animate-spin" />}
+        {shop ? "Save details" : "Open my shop"}
+      </Button>
+    </form>
+  );
+}
+
+const EMPTY_PRODUCT: ProductForm = { categoryId: "", brand: "", name: "", price: 0, oldPrice: 0, stock: 1, emoji: "📦", description: "", specs: [], active: true, variants: [] };
+
+function ProductEditor({ product, categories, onDone }: { product: SellerProduct | null; categories: StoreCategory[]; onDone: () => void }) {
+  const [form, setForm] = useState<ProductForm>(
+    product
+      ? { categoryId: product.categoryId, brand: product.brand, name: product.name, price: product.price, oldPrice: product.oldPrice ?? 0, stock: product.stock, emoji: product.emoji, description: product.description, specs: product.specs, active: product.active, variants: product.variants ?? [] }
+      : { ...EMPTY_PRODUCT, categoryId: categories[0]?.id ?? "" },
+  );
+  const [specs, setSpecs] = useState(form.specs.join("\n"));
+  /** A new photo picked here, made small; sent once the product is saved. */
+  const [photo, setPhoto] = useState<{ file: Blob; url: string } | null>(null);
+  /** The saved photo is to be taken off. */
+  const [dropPhoto, setDropPhoto] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const text = (key: "brand" | "name" | "emoji" | "description" | "categoryId") => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((old) => ({ ...old, [key]: event.target.value }));
+  const number = (key: "price" | "oldPrice" | "stock") => (event: React.ChangeEvent<HTMLInputElement>) => setForm((old) => ({ ...old, [key]: Number(event.target.value.replace(/\D/g, "").slice(0, 8)) || 0 }));
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const variants = form.variants.filter((variant) => variant.label.trim());
+      const body = { ...form, variants, stock: variants.length ? variants.reduce((sum, variant) => sum + variant.stock, 0) : form.stock, specs: specs.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 8) };
+      const saved = await sellerApi<{ id: number }>(product ? `products/${product.id}` : "products", body, product ? "PUT" : "POST");
+      if (photo) await uploadProductPhoto(saved.id, photo.file);
+      else if (dropPhoto && product?.image) await sellerApi(`products/${saved.id}/image`, undefined, "DELETE");
+      onDone();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pick(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    try {
+      const small = await toProductPhoto(file);
+      if (photo) URL.revokeObjectURL(photo.url);
+      setPhoto({ file: small, url: URL.createObjectURL(small) });
+      setDropPhoto(false);
+    } catch {
+      setError("That file is not a photo we can use. Try a JPG or PNG.");
+    }
+  }
+
+  const shown = photo?.url ?? (!dropPhoto && product?.image ? `${API_URL}/store/images/${product.image}` : "");
+
+  return (
+    <Card title={product ? `Edit ${product.name}` : "New product"}>
+      <form onSubmit={save} className="space-y-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-shade-700 bg-white">
+            {shown ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a local preview or the API's photo
+              <img src={shown} alt="Product photo" className="size-full object-contain" />
+            ) : (
+              <span className="text-4xl">{form.emoji}</span>
+            )}
+          </span>
+          <div className="space-y-2">
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-brand-600 px-4 text-sm text-white hover:bg-brand-500">
+              <ImagePlus className="size-4" />
+              {shown ? "Change photo" : "Add photo"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => void pick(event)} />
+            </label>
+            {shown && (
+              <button
+                type="button"
+                className="block text-xs text-rose-300 underline"
+                onClick={() => {
+                  if (photo) URL.revokeObjectURL(photo.url);
+                  setPhoto(null);
+                  setDropPhoto(true);
+                }}
+              >
+                Remove photo
+              </button>
+            )}
+            <p className="text-xs text-shade-500">JPG, PNG or WebP. Without a photo, the icon is shown.</p>
+          </div>
+        </div>
+        <AiWriter
+          photo={photo?.file ?? null}
+          onWritten={(written) => {
+            setForm((old) => ({
+              ...old,
+              name: written.name,
+              brand: written.brand,
+              emoji: written.emoji,
+              description: written.description,
+              categoryId: written.categoryId || old.categoryId,
+              price: old.price || written.price,
+            }));
+            if (written.specs.length) setSpecs(written.specs.join("\n"));
+          }}
+        />
+        <div className="grid grid-cols-[5rem_1fr] gap-2">
+          <label className="text-xs text-shade-400">Icon<input className={field} value={form.emoji} onChange={text("emoji")} maxLength={16} required /></label>
+          <label className="text-xs text-shade-400">Name<input className={field} value={form.name} onChange={text("name")} minLength={2} maxLength={120} required /></label>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs text-shade-400">Brand<input className={field} value={form.brand} onChange={text("brand")} maxLength={64} required /></label>
+          <label className="text-xs text-shade-400">
+            Category
+            <select className={field} value={form.categoryId} onChange={text("categoryId")}>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.emoji} {category.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <label className="text-xs text-shade-400">Price<input className={field} inputMode="numeric" value={form.price || ""} onChange={number("price")} required /></label>
+          <label className="text-xs text-shade-400">Old price<input className={field} inputMode="numeric" value={form.oldPrice || ""} onChange={number("oldPrice")} placeholder="none" /></label>
+          <label className="text-xs text-shade-400">
+            In stock
+            <input className={field} inputMode="numeric" value={form.variants.length ? String(form.variants.reduce((sum, variant) => sum + variant.stock, 0)) : String(form.stock)} onChange={number("stock")} disabled={form.variants.length > 0} title={form.variants.length ? "The sum of the sizes below" : undefined} />
+          </label>
+        </div>
+        <Variants value={form.variants} onChange={(variants) => setForm((old) => ({ ...old, variants }))} />
+        {product?.held && (
+          <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            {product.heldReason === "checking" ? "The AI is checking this listing. It goes on sale in a few seconds if all is well." : `Hidden until MsgMart checks it: ${product.heldReason}`}
+          </p>
+        )}
+        <label className="block text-xs text-shade-400">Description<textarea className={cn(field, "h-20 py-2")} value={form.description} onChange={text("description")} maxLength={400} /></label>
+        <label className="block text-xs text-shade-400">Features, one per line<textarea className={cn(field, "h-20 py-2")} value={specs} onChange={(event) => setSpecs(event.target.value)} /></label>
+        <div role="radiogroup" aria-label="Who can see it" className="grid grid-cols-2 gap-2">
+          {[
+            { on: true, title: "On sale", text: "Buyers see it and can order" },
+            { on: false, title: "Hidden", text: "Only you see it" },
+          ].map((choice) => (
+            <button
+              key={choice.title}
+              type="button"
+              role="radio"
+              aria-checked={form.active === choice.on}
+              onClick={() => setForm((old) => ({ ...old, active: choice.on }))}
+              className={cn(
+                "rounded-2xl border p-3 text-left",
+                form.active === choice.on ? (choice.on ? "border-emerald-500/60 bg-emerald-500/10" : "border-amber-500/60 bg-amber-500/10") : "border-shade-700 bg-shade-950/60",
+              )}
+            >
+              <span className="block text-sm font-semibold text-white">{form.active === choice.on ? "● " : "○ "}{choice.title}</span>
+              <span className="block text-xs text-shade-400">{choice.text}</span>
+            </button>
+          ))}
+        </div>
+        <Message error={error} />
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={onDone}>Back</Button>
+          <Button type="submit" className={cn(primary, "flex-1")} disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />}Save</Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** Sizes or colours, each with its own stock. Empty: the product has none. */
+function Variants({ value, onChange }: { value: Variant[]; onChange: (value: Variant[]) => void }) {
+  const set = (index: number, change: Partial<Variant>) => onChange(value.map((variant, at) => (at === index ? { ...variant, ...change } : variant)));
+  return (
+    <div className="rounded-2xl border border-shade-700 bg-shade-950/60 p-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-white">Sizes or colours</p>
+        {value.length < 20 && (
+          <button type="button" className="text-xs text-brand-300 underline" onClick={() => onChange([...value, { label: "", stock: 1 }])}>
+            Add {value.length ? "another" : "a size or colour"}
+          </button>
+        )}
+      </div>
+      {value.length === 0 ? (
+        <p className="mt-1 text-xs text-shade-500">For clothes, shoes and the like: buyers pick one, and each has its own stock.</p>
+      ) : (
+        <div className="mt-2 space-y-2">
+          {value.map((variant, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <input className={cn(field, "mt-0 flex-1")} value={variant.label} onChange={(event) => set(index, { label: event.target.value.slice(0, 30) })} placeholder="e.g. M, Black, 42" aria-label="Size or colour" />
+              <input className={cn(field, "mt-0 w-20")} inputMode="numeric" value={String(variant.stock)} onChange={(event) => set(index, { stock: Number(event.target.value.replace(/\D/g, "").slice(0, 6)) || 0 })} aria-label={`Stock of ${variant.label || "this one"}`} />
+              <button type="button" className="text-xs text-rose-300 underline" onClick={() => onChange(value.filter((_, at) => at !== index))}>Remove</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Products() {
+  const [data, setData] = useState<{ products: SellerProduct[]; categories: StoreCategory[] } | null>(null);
+  const [editing, setEditing] = useState<SellerProduct | "new" | null>(null);
+  const [error, setError] = useState("");
+  /** Products picked for a deal. */
+  const [picked, setPicked] = useState<number[]>([]);
+  const [percent, setPercent] = useState("10");
+  /** Hours a flash deal lasts; empty for a deal with no end. */
+  const [hours, setHours] = useState("");
+  const [dealing, setDealing] = useState(false);
+  const load = useCallback(() => sellerApi<{ products: SellerProduct[]; categories: StoreCategory[] }>("products").then(setData, (problem: Error) => setError(problem.message)), []);
+
+  /** A percentage off the picked products; 0 puts them back to their usual price. */
+  async function deal(off: number) {
+    setDealing(true);
+    setError("");
+    try {
+      await sellerApi("discount", { ids: picked, percent: off, ...(off && Number(hours) ? { hours: Number(hours) } : {}) }, "PUT");
+      setPicked([]);
+      await load();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setDealing(false);
+    }
+  }
+  const toggle = (id: number) => setPicked((old) => (old.includes(id) ? old.filter((item) => item !== id) : [...old, id]));
+  useEffect(() => void load(), [load]);
+  // While the AI checks a listing, the list looks again until it is done.
+  const checking = Boolean(data?.products.some((product) => product.held && product.heldReason === "checking"));
+  useEffect(() => {
+    if (!checking) return;
+    const timer = window.setTimeout(() => void load(), 3000);
+    return () => window.clearTimeout(timer);
+  }, [checking, data, load]);
+
+  async function putOnSale(product: SellerProduct) {
+    setError("");
+    try {
+      const { categoryId, brand, name, price, oldPrice, stock, emoji, description, specs } = product;
+      await sellerApi(`products/${product.id}`, { categoryId, brand, name, price, oldPrice: oldPrice ?? 0, stock, emoji, description, specs, active: true }, "PUT");
+      await load();
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
+
+  if (editing && data) return <ProductEditor product={editing === "new" ? null : editing} categories={data.categories} onDone={() => { setEditing(null); void load(); }} />;
+  return (
+    <Card title="Products" description="What buyers see in your shop. Turn one off to hide it without deleting it.">
+      <Message error={error} />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button className="rounded-full bg-brand-600 text-white hover:bg-brand-500" onClick={() => setEditing("new")} disabled={!data}><Plus className="size-4" />Add product</Button>
+        {data && data.products.length > 0 && (
+          <Button variant="outline" className="rounded-full" onClick={() => setPicked(picked.length === data.products.length ? [] : data.products.map((product) => product.id))}>
+            {picked.length === data.products.length ? "Unpick all" : "Pick all"}
+          </Button>
+        )}
+      </div>
+      {picked.length > 0 && (
+        <div className="sticky top-16 z-10 mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-brand-500/40 bg-shade-900/95 p-3 text-sm text-shade-100 backdrop-blur">
+          <Percent className="size-4 text-brand-300" />
+          <span>{picked.length} picked: make a deal of</span>
+          <input aria-label="Percent off" className={cn(small, "w-16 text-center")} inputMode="numeric" value={percent} onChange={(event) => setPercent(event.target.value.replace(/\D/g, "").slice(0, 2))} />
+          <span>% off for</span>
+          <select aria-label="How long" className={small} value={hours} onChange={(event) => setHours(event.target.value)}>
+            <option value="">until I end it</option>
+            {[2, 6, 12, 24, 48, 72, 168].map((count) => <option key={count} value={count}>{count < 48 ? `${count} hours` : `${count / 24} days`} (flash deal)</option>)}
+          </select>
+          <Button className="rounded-full bg-brand-600 text-white hover:bg-brand-500" disabled={dealing || !(Number(percent) >= 1 && Number(percent) <= 90)} onClick={() => void deal(Number(percent))}>Start deal</Button>
+          <Button variant="outline" className="rounded-full" disabled={dealing} onClick={() => void deal(0)}>End deal</Button>
+          <p className="w-full text-xs text-shade-400">The usual price shows crossed out and these products appear in your shop&apos;s Today&apos;s deals. A flash deal shows buyers a countdown and ends by itself. Your followers get a notification.</p>
+        </div>
+      )}
+      {!data ? <Loader2 className="size-5 animate-spin text-shade-400" /> : !data.products.length ? (
+        <p className="text-sm text-shade-400">No products yet. Add your first one: your shop appears to buyers once it has something on sale.</p>
+      ) : (
+        <ul className="divide-y divide-shade-800">
+          {data.products.map((product) => (
+            <li key={product.id} className="flex items-center gap-3 py-2.5">
+              <input type="checkbox" aria-label={`Pick ${product.name}`} checked={picked.includes(product.id)} onChange={() => toggle(product.id)} className="size-4 shrink-0" />
+              <ProductArt product={product} className="size-12 shrink-0 items-center justify-center rounded-xl text-2xl" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm text-white">{product.name}</p>
+                <p className="text-xs text-shade-400">
+                  {money(product.price)}
+                  {product.oldPrice && product.oldPrice > product.price && (
+                    <>
+                      {" "}<s className="text-shade-500">{money(product.oldPrice)}</s> <span className="text-emerald-300">{Math.round(100 - (product.price / product.oldPrice) * 100)}% off</span>
+                    </>
+                  )}
+                  {" "}· {product.stock ? `${product.stock} in stock` : <span className="text-amber-300">sold out</span>} · {product.sold} sold
+                </p>
+                {product.dealEndsAt && <p className="text-xs text-brand-300">Flash deal ends {new Date(product.dealEndsAt).toLocaleString()}</p>}
+                {product.variants?.length ? <p className="text-xs text-shade-400">{product.variants.map((variant) => `${variant.label}: ${variant.stock}`).join(" · ")}</p> : null}
+                {product.held && <p className="text-xs text-amber-300">{product.heldReason === "checking" ? "AI is checking this listing…" : `Held for MsgMart's check: ${product.heldReason}`}</p>}
+                {!product.active && <p className="text-xs text-amber-300">Hidden: buyers cannot see it</p>}
+              </div>
+              {!product.active && (
+                <Button className="rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => void putOnSale(product)}>
+                  Put on sale
+                </Button>
+              )}
+              <Button variant="outline" className="rounded-full" onClick={() => setEditing(product)}>Edit</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Orders() {
+  const [orders, setOrders] = useState<SellerOrder[] | null>(null);
+  const [filter, setFilter] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(0);
+  /** The order being shipped, with its courier and tracking number. */
+  const [shipping, setShipping] = useState<{ id: number; courier: string; trackingNo: string } | null>(null);
+  const load = useCallback(() => sellerApi<{ orders: SellerOrder[] }>(`orders${filter ? `?status=${filter}` : ""}`).then(({ orders: rows }) => setOrders(rows), (problem: Error) => setError(problem.message)), [filter]);
+  useEffect(() => void load(), [load]);
+
+  async function move(order: SellerOrder, status: string) {
+    if (status === "cancelled" && !window.confirm(`Cancel order #${order.id}? The buyer is told and the stock goes back.`)) return;
+    // Shipping asks who carries it first.
+    if (status === "shipped" && shipping?.id !== order.id) return setShipping({ id: order.id, courier: "TCS", trackingNo: "" });
+    setBusy(order.id);
+    setError("");
+    try {
+      await sellerApi(`orders/${order.id}`, { status, ...(status === "shipped" && shipping ? { courier: shipping.courier, trackingNo: shipping.trackingNo.trim() } : {}) }, "PUT");
+      setShipping(null);
+      await load();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(0);
+    }
+  }
+
+  return (
+    <Card title="Orders" description="Pack, ship and deliver. The buyer gets a notification at each step.">
+      <select aria-label="Show orders" className={cn(small, "mb-3")} value={filter} onChange={(event) => setFilter(event.target.value)}>
+        <option value="">All orders</option>
+        {Object.entries(STATUS_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      <Message error={error} />
+      {!orders ? <Loader2 className="size-5 animate-spin text-shade-400" /> : !orders.length ? <p className="text-sm text-shade-400">No orders here yet.</p> : (
+        <ul className="space-y-3">
+          {orders.map((order) => (
+            <li key={order.id} className="rounded-2xl border border-shade-800 bg-shade-950/50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-white">Order #{order.id}</p>
+                <span className="rounded-full bg-shade-800 px-2 py-0.5 text-xs text-shade-200">{STATUS_LABEL[order.status] ?? order.status}</span>
+              </div>
+              <p className="mt-1 text-xs text-shade-400">{new Date(order.createdAt).toLocaleString()} · {money(order.total)} cash on delivery</p>
+              <ul className="mt-2 text-sm text-shade-200">
+                {order.lines.map((line, index) => <li key={index}>{line.qty} × {line.emoji} {line.name}{line.variant ? <span className="text-brand-300"> ({line.variant})</span> : null}</li>)}
+              </ul>
+              {order.courier && <p className="mt-1 text-xs text-shade-300">Sent with {order.courier}{order.trackingNo ? `, tracking ${order.trackingNo}` : ""}</p>}
+              {shipping?.id === order.id && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-brand-500/40 p-2">
+                  <select aria-label="Courier" className={small} value={shipping.courier} onChange={(event) => setShipping({ ...shipping, courier: event.target.value })}>
+                    {COURIERS.map((courier) => <option key={courier}>{courier}</option>)}
+                  </select>
+                  <input aria-label="Tracking number" className={cn(small, "w-44")} placeholder="Tracking number" value={shipping.trackingNo} onChange={(event) => setShipping({ ...shipping, trackingNo: event.target.value.replace(/[^A-Za-z0-9-]/g, "").slice(0, 40) })} />
+                  <Button className="rounded-full bg-brand-600 text-white hover:bg-brand-500" disabled={busy === order.id} onClick={() => void move(order, "shipped")}>Ship it</Button>
+                  <button type="button" className="text-xs text-shade-400 underline" onClick={() => setShipping(null)}>Not now</button>
+                  <p className="w-full text-xs text-shade-500">The buyer sees the courier and can track the parcel from their order.</p>
+                </div>
+              )}
+              <p className="mt-2 text-xs text-shade-300">Ship to: {order.customerName}, {order.contact}, {order.address}, {order.city}</p>
+              {order.returnState && <p className="mt-1 text-xs text-amber-300">Problem report: {order.returnState}</p>}
+              {order.unboxingAt && <a className="mt-1 inline-block text-xs text-brand-300 underline" href="#" onClick={(event) => { event.preventDefault(); void openVideo(order.id); }}>Watch the buyer&apos;s parcel video</a>}
+              {!!order.next.length && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {order.next.map((status) => (
+                    <Button key={status} variant={status === "cancelled" ? "outline" : "default"} className={cn("rounded-full", status === "cancelled" ? "text-rose-300" : "bg-brand-600 text-white hover:bg-brand-500")} disabled={busy === order.id} onClick={() => void move(order, status)}>
+                      {NEXT_LABEL[status] ?? status}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** The video comes with the seller's sign-in, so it is fetched, not linked. */
+async function openVideo(orderId: number) {
+  const response = await fetch(`/api/seller/orders/${orderId}/unboxing`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  if (!response.ok) return window.alert("The video could not be opened.");
+  window.open(URL.createObjectURL(await response.blob()), "_blank", "noopener");
+}
+
+const AI_CHECKER = "AI video check";
+const AI_LABEL: Record<string, string> = { passed: "looks like a real parcel, waiting for you", rejected: "rejected as junk", failed: "could not check, please watch it" };
+const REASONS: Record<string, string> = { wrong: "Wrong item", broken: "Broken or damaged", missing: "Something missing", other: "Other" };
+
+function Returns() {
+  const [rows, setRows] = useState<SellerReturn[] | null>(null);
+  const [replies, setReplies] = useState<Record<number, string>>({});
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const load = useCallback(() => sellerApi<{ returns: SellerReturn[] }>("returns").then(({ returns }) => setRows(returns), (problem: Error) => setError(problem.message)), []);
+  useEffect(() => void load(), [load]);
+
+  async function decide(row: SellerReturn, state: "approved" | "rejected") {
+    setError("");
+    try {
+      await sellerApi(`returns/${row.id}`, { state, reply: replies[row.id]?.trim() || (state === "approved" ? "Sorry about that. We will send a replacement or refund." : "We checked your video and could not find a problem.") }, "PUT");
+      await load();
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
+
+  async function checkNow() {
+    setChecking(true);
+    setError("");
+    try {
+      await sellerApi("returns/check", {});
+      await load();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <Card title="Problem reports" description="Buyers report a problem with a video of opening the parcel. Every hour the AI watches new videos: junk videos (a blank screen, no parcel) are rejected, the rest wait for you. You can overrule the AI.">
+      <Button variant="outline" className="mb-3 rounded-full" disabled={checking} onClick={() => void checkNow()}>
+        {checking ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+        Check videos with AI now
+      </Button>
+      <Message error={error} />
+      {!rows ? <Loader2 className="size-5 animate-spin text-shade-400" /> : !rows.length ? <p className="text-sm text-shade-400">No reports. Good going.</p> : (
+        <ul className="space-y-3">
+          {rows.map((row) => (
+            <li key={row.id} className="rounded-2xl border border-shade-800 bg-shade-950/50 p-3 text-sm">
+              <p className="font-semibold text-white">Order #{row.orderId} · {REASONS[row.reason] ?? row.reason}</p>
+              {row.note && <p className="mt-1 text-shade-300">“{row.note}”</p>}
+              {row.aiCheck && (
+                <p className={cn("mt-2 rounded-xl px-2 py-1 text-xs", row.aiCheck === "rejected" ? "bg-rose-500/10 text-rose-200" : row.aiCheck === "passed" ? "bg-emerald-500/10 text-emerald-200" : "bg-shade-800 text-shade-300")}>
+                  <Sparkles className="mr-1 inline size-3" />
+                  AI video check: {AI_LABEL[row.aiCheck] ?? row.aiCheck}{row.aiNote && `: ${row.aiNote}`}
+                </p>
+              )}
+              <button type="button" className="mt-1 text-xs text-brand-300 underline" onClick={() => void openVideo(row.orderId)}>Watch the parcel video</button>
+              {row.state === "open" || row.decidedBy === AI_CHECKER ? (
+                <div className="mt-2 space-y-2">
+                  <input className={field} placeholder="Reply to the buyer (optional)" maxLength={300} value={replies[row.id] ?? ""} onChange={(event) => setReplies((old) => ({ ...old, [row.id]: event.target.value }))} />
+                  {row.decidedBy === AI_CHECKER && <p className="text-xs text-rose-200">The AI rejected this video as junk. If the video is real, approve or reject it yourself.</p>}
+                  <div className="flex gap-2">
+                    <Button className="flex-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => void decide(row, "approved")}>{row.decidedBy === AI_CHECKER ? "Approve anyway" : "Approve"}</Button>
+                    <Button variant="outline" className="flex-1 rounded-full text-rose-300" onClick={() => void decide(row, "rejected")}>Reject</Button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-shade-400">{row.state === "approved" ? "Approved" : "Rejected"} by {row.decidedBy}: {row.reply}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function Home({ stats, onTab }: { stats: SellerStats | null; onTab: (tab: Tab) => void }) {
+  if (!stats) return <Loader2 className="size-5 animate-spin text-shade-400" />;
+  const tiles: Array<{ label: string; value: string | number; tab?: Tab; warn?: boolean }> = [
+    { label: "To pack or ship", value: stats.toShip, tab: "orders", warn: stats.toShip > 0 },
+    { label: "Open problem reports", value: stats.openReturns, tab: "returns", warn: stats.openReturns > 0 },
+    { label: "Orders this week", value: stats.ordersThisWeek, tab: "orders" },
+    { label: "All orders", value: stats.orders, tab: "orders" },
+    { label: "Sales", value: money(stats.sales) },
+    { label: "Products", value: stats.products, tab: "products" },
+    { label: "On a deal", value: stats.onDiscount, tab: "products" },
+    { label: "Unread messages", value: stats.unreadMessages ?? 0, tab: "messages", warn: (stats.unreadMessages ?? 0) > 0 },
+    { label: "Followers", value: stats.followers ?? 0 },
+    ...(stats.money ? [{ label: "Owed to MsgMart", value: money(Math.max(0, stats.money.owed)), tab: "money" as Tab, warn: stats.money.owed > 0 }] : []),
+  ];
+  const most = Math.max(1, ...stats.days.map((day) => day.sales));
+  return (
+    <>
+      {!stats.shop.active && (
+        <p role="alert" className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+          MsgMart closed your shop{stats.shop.closedReason ? `: ${stats.shop.closedReason}` : "."} {stats.shop.blockedForDues && <button type="button" onClick={() => onTab("money")} className="ml-1 underline">Pay now</button>} Buyers cannot order from it until it is opened again.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {tiles.map((tile) => (
+          <button key={tile.label} type="button" disabled={!tile.tab} onClick={() => tile.tab && onTab(tile.tab)} className={cn("rounded-3xl border bg-shade-900/70 p-4 text-left", tile.warn ? "border-amber-500/40" : "border-shade-800")}>
+            <p className="text-xs text-shade-400">{tile.label}</p>
+            <p className={cn("mt-1 text-xl font-semibold", tile.warn ? "text-amber-200" : "text-white")}>{tile.value}</p>
+          </button>
+        ))}
+      </div>
+      {stats.products > 0 && !stats.onSale && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+          <span className="min-w-0 flex-1">Buyers cannot see your shop yet: none of your products is on sale. Put one on sale and your shop shows up in their chat lists.</span>
+          <Button className="rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => onTab("products")}>Go to products</Button>
+        </div>
+      )}
+      <Score />
+      <Card title="Last 7 days">
+        <div className="flex h-28 items-end gap-2">
+          {stats.days.map((day) => (
+            <div key={day.day} className="flex flex-1 flex-col items-center gap-1" title={`${day.day}: ${day.orders} orders, ${money(day.sales)}`}>
+              <span className="text-[10px] text-shade-400">{day.orders || ""}</span>
+              <span className="w-full rounded-t bg-brand-500" style={{ height: `${Math.max(2, (day.sales / most) * 80)}px` }} />
+              <span className="text-[10px] text-shade-500">{new Date(`${day.day}T00:00`).toLocaleDateString("en-US", { weekday: "short" })}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-shade-500">Bars are sales; the number on top is orders.</p>
+      </Card>
+      {stats.lowStock.length > 0 && (
+        <Card icon={AlertTriangle} title="Running low" description="Add stock before these sell out.">
+          <ul className="space-y-1 text-sm">
+            {stats.lowStock.map((product) => (
+              <li key={product.id} className="flex justify-between text-shade-200">
+                <span className="truncate">{product.name}</span>
+                <span className={product.stock ? "text-amber-300" : "text-rose-300"}>{product.stock ? `${product.stock} left` : "sold out"}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <Tips />
+      <Wishes />
+      <Card icon={TicketPercent} title="Bring buyers in" description="Coupons and deals show in your shop's offer box, and the assistant tells buyers about them.">
+        <div className="flex flex-wrap gap-2">
+          <Button className="rounded-full bg-brand-600 text-white hover:bg-brand-500" onClick={() => onTab("coupons")}>Make a coupon</Button>
+          <Button variant="outline" className="rounded-full" onClick={() => onTab("products")}>Start a deal</Button>
+          <Button variant="outline" className="rounded-full" onClick={() => onTab("look")}>Change the shop look</Button>
+        </div>
+      </Card>
+      {!stats.products && (
+        <Card icon={Package} title="Add your first product" description="Your shop appears as its own chat in buyers' chat lists as soon as it has something on sale.">
+          <Button className="rounded-full bg-brand-600 text-white hover:bg-brand-500" onClick={() => onTab("products")}>Add a product</Button>
+        </Card>
+      )}
+      <p className="text-xs text-shade-500">
+        Your shop shows as its own chat in every buyer&apos;s chat list, just like MsgMart Store. Payment is cash on delivery; you pack, ship and deliver each order yourself.
+      </p>
+    </>
+  );
+}
+
+function Console() {
+  const [shop, setShop] = useState<Shop | null | undefined>(undefined);
+  const [stats, setStats] = useState<SellerStats | null>(null);
+  const [tab, setTab] = useState<Tab>("home");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    sellerApi<{ shop: Shop | null }>("shop").then(({ shop: mine }) => setShop(mine), (problem: Error) => setError(problem.message));
+  }, []);
+  useEffect(() => {
+    if (shop && tab === "home") sellerApi<SellerStats>("stats").then(setStats, (problem: Error) => setError(problem.message));
+  }, [shop, tab]);
+  /** After reading messages: the tab's unread badge follows. */
+  const refreshStats = useCallback(() => void sellerApi<SellerStats>("stats").then(setStats, () => undefined), []);
+
+  if (error && shop === undefined) return <Message error={error} />;
+  if (shop === undefined) return <Loader2 className="mx-auto size-6 animate-spin text-shade-400" />;
+  if (!shop) {
+    return (
+      <Card icon={Store} title="Open your own shop" description="Sell on MsgMart with your own shop: your products, your orders, your console. Buyers order cash on delivery.">
+        <ShopForm shop={null} onSaved={setShop} />
+      </Card>
+    );
+  }
+  return (
+    <>
+      <div className="flex items-center gap-3">
+        <span className="text-3xl">{shop.emoji}</span>
+        <div className="min-w-0">
+          <p className="truncate text-lg font-semibold text-white">{shop.name}</p>
+          <p className="text-xs text-shade-400">{shop.verified && <span className="text-sky-300">✔ Verified · </span>}{shop.active ? "Open" : "Closed by MsgMart"}{shop.city && ` · ${shop.city}`}</p>
+        </div>
+      </div>
+      <nav aria-label="Seller console" className="flex flex-wrap gap-1">
+        {TABS.map((item) => (
+          <button key={item.id} type="button" aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-sm", tab === item.id ? "bg-brand-600 text-white" : "text-shade-300 hover:bg-shade-800")}>
+            {item.label}
+            {item.id === "messages" && !!stats?.unreadMessages && <span className="ml-1 rounded-full bg-rose-500 px-1.5 text-xs text-white">{stats.unreadMessages}</span>}
+          </button>
+        ))}
+      </nav>
+      {tab === "home" && <Home stats={stats} onTab={setTab} />}
+      {tab === "messages" && <Messages onRead={refreshStats} />}
+      {tab === "products" && <Products />}
+      {tab === "orders" && <Orders />}
+      {tab === "returns" && <Returns />}
+      {tab === "coupons" && <Coupons />}
+      {tab === "look" && <Look shop={shop} onSaved={setShop} />}
+      {tab === "reviews" && <Reviews />}
+      {tab === "money" && <><Settle onPaid={refreshStats} /><Money /></>}
+      {tab === "shop" && (
+        <Card title="Shop details">
+          <ShopForm shop={shop} onSaved={setShop} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+export default function SellerPage() {
+  return (
+    <PageShell title="My shop" subtitle="Your seller console" icon={Store} actions={<Link href="/chats" className="text-xs text-brand-300">Back to MsgMart</Link>}>
+      <SignInGate icon={Store} title="Sign in to open your shop">
+        <Console />
+      </SignInGate>
+    </PageShell>
+  );
+}

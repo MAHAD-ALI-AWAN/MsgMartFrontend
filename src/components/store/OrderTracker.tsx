@@ -1,0 +1,110 @@
+"use client";
+
+import { useState } from "react";
+import { Check, PackageCheck, RotateCcw, Star, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { money, type OrderStatus, type StoreOrder } from "@/lib/store";
+import { cn } from "@/lib/utils";
+import { ReportProblem } from "./ReportProblem";
+import { Unboxing } from "./Unboxing";
+
+const STEPS: OrderStatus[] = ["placed", "packed", "shipped", "delivered"];
+
+export function OrderTracker({ order, onCancel, onAgain, onRate }: {
+  order: StoreOrder;
+  onCancel: (order: StoreOrder) => void;
+  onAgain: (order: StoreOrder) => void;
+  onRate: (productId: number) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  // Shared by the video and the problem report: a report needs the video.
+  const [videoAt, setVideoAt] = useState(order.unboxingAt);
+  const [reported, setReported] = useState(Boolean(order.returnRequest));
+  /** The report form is open; without a video yet, the upload moves into it. */
+  const [reporting, setReporting] = useState(false);
+  const step = STEPS.indexOf(order.status);
+  const cancellable = order.status === "placed" || order.status === "packed";
+
+  return (
+    <section aria-label={`Order ${order.id}`} className="w-full max-w-md space-y-3 rounded-2xl border border-shade-800 bg-shade-900 p-3">
+      <div className="flex items-center gap-2">
+        {order.status === "cancelled" ? <XCircle className="size-4 text-rose-300" /> : <PackageCheck className="size-4 text-brand-300" />}
+        <p className="flex-1 text-sm font-semibold text-white">Order #{order.id}</p>
+        <span className="text-[11px] text-shade-500">{new Date(order.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</span>
+      </div>
+      {order.status === "cancelled" ? (
+        <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs text-rose-200">Cancelled</p>
+      ) : (
+        <ol className="grid grid-cols-4 gap-1" aria-label={`Status: ${order.status}`}>
+          {STEPS.map((name, index) => (
+            <li key={name} className="space-y-1 text-center">
+              <span className={cn("block h-1.5 rounded-full", index <= step ? "bg-emerald-400" : "bg-shade-700")} />
+              <span className={cn("flex items-center justify-center gap-0.5 text-[10px] capitalize", index <= step ? "text-emerald-200" : "text-shade-500")}>
+                {index < step && <Check className="size-3" />}
+                {name}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <ul className="space-y-1 text-xs text-shade-300">
+        {order.lines.map((line, index) => (
+          <li key={`${line.productId}-${index}`} className="flex gap-2">
+            <span aria-hidden>{line.emoji}</span>
+            <span className="min-w-0 flex-1 truncate">{line.qty} × {line.name}{line.variant ? ` (${line.variant})` : ""}</span>
+            <span>{money(line.price * line.qty)}</span>
+            {/* Only what has arrived can be reviewed. */}
+            {order.status === "delivered" && (
+              <button type="button" onClick={() => onRate(line.productId)} aria-label={`Rate ${line.name}`} className="flex shrink-0 items-center gap-0.5 text-brand-300 hover:text-brand-200">
+                <Star className="size-3" /> Rate
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {order.discount > 0 && (
+        <p className="flex justify-between text-xs text-emerald-300">
+          <span>Coupon {order.coupon}</span>
+          <span>- {money(order.discount)}</span>
+        </p>
+      )}
+      <p className="flex justify-between border-t border-shade-800 pt-2 text-sm font-bold text-white">
+        <span>Total{order.deliveryFee ? ` (delivery ${money(order.deliveryFee)})` : ""}</span>
+        <span>{money(order.total)}</span>
+      </p>
+      {order.split && <p className="text-[11px] text-brand-200">Group order · split between {order.split.length} {order.split.length === 1 ? "person" : "people"}</p>}
+      <p className="text-[11px] text-shade-500">Cash on delivery to {order.customerName}, {order.address}, {order.city}</p>
+      {order.courier && order.status !== "cancelled" && (
+        <p className="flex flex-wrap items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2 py-1.5 text-[11px] text-brand-100">
+          <span>Sent with <b>{order.courier}</b>{order.trackingNo ? <> · tracking <b className="font-mono">{order.trackingNo}</b></> : null}</span>
+          {order.trackingNo && (
+            <button type="button" className="underline" onClick={() => void navigator.clipboard?.writeText(order.trackingNo ?? "")}>Copy</button>
+          )}
+          {order.trackingNo && <span className="w-full text-shade-400">Track it on {order.courier}&apos;s website or app with this number.</span>}
+        </p>
+      )}
+      {/* A parcel can be filmed only once it is coming; a saved video always shows. */}
+      {/* A parcel can be filmed only once it is coming; a saved video always shows. While reporting without one, the upload sits inside the report. */}
+      {order.status !== "cancelled" && (videoAt || order.status === "shipped" || order.status === "delivered") && !(reporting && !videoAt) && <Unboxing order={order} savedAt={videoAt} onSaved={setVideoAt} keep={reported} />}
+      {(order.status === "delivered" || order.returnRequest) && (
+        <ReportProblem
+          order={order}
+          hasVideo={Boolean(videoAt)}
+          video={<Unboxing order={order} savedAt={videoAt} onSaved={setVideoAt} keep={reported} />}
+          onReported={() => setReported(true)}
+          onOpenChange={setReporting}
+        />
+      )}
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={() => onAgain(order)} className="h-8 flex-1 rounded-full border-shade-700 text-xs text-shade-200">
+          <RotateCcw className="mr-1.5 size-3.5" /> Order again
+        </Button>
+        {cancellable && (
+          <Button type="button" variant="outline" onClick={() => (asking ? onCancel(order) : setAsking(true))} className="h-8 flex-1 rounded-full border-rose-500/40 bg-transparent text-xs text-rose-300 hover:bg-rose-500/10">
+            {asking ? "Tap again to cancel" : "Cancel order"}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -48,15 +48,15 @@ export function LockScreen({ lock, unlocked, setUnlocked, onForgot, children }: 
         {children}
       </div>
       {locked && (
-        <div role="dialog" aria-label="MsgMart is locked" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-zinc-950 p-6 text-zinc-100">
-          <LockIcon className="size-8 text-emerald-400" />
+        <div role="dialog" aria-label="MsgMart is locked" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-shade-950 p-6 text-shade-100">
+          <LockIcon className="size-8 text-brand-400" />
           <p className="text-lg font-semibold">MsgMart is locked</p>
           <form onSubmit={submit} className="flex gap-2">
-            <Input autoFocus type="password" inputMode="numeric" value={pin} onChange={(event) => setPin(event.target.value)} aria-label="PIN" placeholder="PIN" className="w-40 border-zinc-800 bg-zinc-900 text-white" />
-            <Button type="submit" className="bg-emerald-600 text-white hover:bg-emerald-500">Unlock</Button>
+            <Input autoFocus type="password" inputMode="numeric" value={pin} onChange={(event) => setPin(event.target.value)} aria-label="PIN" placeholder="PIN" className="w-40 border-shade-800 bg-shade-900 text-white" />
+            <Button type="submit" className="bg-brand-600 text-white hover:bg-brand-500">Unlock</Button>
           </form>
           {error && <p className="text-sm text-rose-300" role="alert">{error}</p>}
-          <button type="button" onClick={onForgot} className="text-xs text-zinc-500 underline">
+          <button type="button" onClick={onForgot} className="text-xs text-shade-500 underline">
             Forgot PIN: delete chats on this device and sign out
           </button>
         </div>

@@ -5,6 +5,8 @@ import { newGroupThread } from "./apply";
 export interface GroupInfo {
   groupId: string;
   name: string;
+  /** A small JPEG as a data URL, or empty. */
+  avatar?: string;
   adminId: number;
   members: GroupMember[];
 }
@@ -21,6 +23,7 @@ export function applyGroups(threads: ChatThreadItem[], groups: GroupInfo[]): Cha
     ...thread,
     title: group.name,
     avatarInitials: group.name.slice(0, 2).toUpperCase(),
+    avatar: group.avatar?.startsWith("data:image/jpeg;base64,") ? group.avatar : undefined,
     adminId: group.adminId,
     members: group.members,
     left: false,

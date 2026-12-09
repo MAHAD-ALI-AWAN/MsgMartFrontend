@@ -29,6 +29,10 @@ export interface ChatActions {
   forward: (message: ChatMessageItem) => void;
   star: (message: ChatMessageItem) => void;
   react: (message: ChatMessageItem, emoji: string) => void;
+  /** On the group decision board. */
+  vote: (message: ChatMessageItem, choice: number) => void;
+  /** Ends the vote on an answer this device's owner asked for. */
+  decide: (message: ChatMessageItem) => void;
   remove: (message: ChatMessageItem, everyone: boolean) => void;
   lockSeller: (messageId: string, productName: string, currency: string, listing: import("@/data/chats").ChatSellerListing, lowestTotal: number) => void;
   showLocalComparison: (messageId: string, product: import("@/data/chats").ChatProductCard) => void;

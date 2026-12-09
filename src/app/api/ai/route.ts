@@ -10,7 +10,7 @@ export async function POST(request: Request) {
 
   const input =
     typeof body === "object" && body !== null
-      ? (body as { text?: unknown; context?: unknown })
+      ? (body as { text?: unknown; context?: unknown; image?: unknown })
       : {};
 
   if (typeof input.text !== "string" || input.text.trim().length === 0) {
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         text: input.text.trim().slice(0, 500),
         context: input.context ?? {},
+        ...(typeof input.image === "string" ? { image: input.image } : {}),
       }),
       cache: "no-store",
     });

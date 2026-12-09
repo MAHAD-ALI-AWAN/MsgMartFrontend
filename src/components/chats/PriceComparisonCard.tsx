@@ -78,7 +78,7 @@ export function PriceComparisonCard({
     return (
       <>
         {listing.id === insights.lowest.id && (
-          <Badge className="h-4 gap-1 bg-emerald-500 px-1.5 text-[10px] font-semibold text-zinc-950">
+          <Badge className="h-4 gap-1 bg-brand-500 px-1.5 text-[10px] font-semibold text-shade-950">
             <TrendingDown className="size-2.5" />
             Lowest
           </Badge>
@@ -98,7 +98,7 @@ export function PriceComparisonCard({
   return (
     <Card
       size="sm"
-      className="w-full max-w-md min-w-0 gap-3 border border-zinc-800 bg-zinc-900/95 text-zinc-100 shadow-md ring-0 sm:max-w-xl"
+      className="w-full max-w-md min-w-0 gap-3 border border-shade-800 bg-shade-900/95 text-shade-100 shadow-md ring-0 sm:max-w-xl"
     >
       <CardHeader className="gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -110,14 +110,14 @@ export function PriceComparisonCard({
                 className={cn(
                   "h-4 px-1.5 text-[10px]",
                   source === "live"
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                    ? "border-brand-500/40 bg-brand-500/10 text-brand-300"
                     : "border-amber-500/40 bg-amber-500/10 text-amber-300"
                 )}
               >
                 {source === "live" ? "Live prices" : "Demo data"}
               </Badge>
             </CardTitle>
-            <CardDescription className="truncate text-xs text-zinc-400">
+            <CardDescription className="truncate text-xs text-shade-400">
               {productName} · {listings.length}{" "}
               {listings.length === 1 ? "seller" : "sellers"}
             </CardDescription>
@@ -126,7 +126,7 @@ export function PriceComparisonCard({
             value={sortKey}
             onValueChange={(value) => setSortKey(value as SortKey)}
           >
-            <TabsList className="group-data-horizontal/tabs:h-7 bg-zinc-800/80">
+            <TabsList className="group-data-horizontal/tabs:h-7 bg-shade-800/80">
               {SORT_TABS.map((tab) => (
                 <TabsTrigger
                   key={tab.id}
@@ -155,8 +155,8 @@ export function PriceComparisonCard({
               className={cn(
                 "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
                 on
-                  ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
-                  : "border-zinc-700 bg-zinc-800/70 text-zinc-300 hover:bg-zinc-800"
+                  ? "border-brand-500/50 bg-brand-500/15 text-brand-300"
+                  : "border-shade-700 bg-shade-800/70 text-shade-300 hover:bg-shade-800"
               )}
             >
               {chip.label}
@@ -178,11 +178,11 @@ export function PriceComparisonCard({
           const widthPct = Math.max(8, Math.round((total / maxTotal) * 100));
           return (
             <div key={listing.id}>
-              {index > 0 && <Separator className="bg-zinc-800" />}
+              {index > 0 && <Separator className="bg-shade-800" />}
               <div
                 className={cn(
                   "space-y-2 px-3 py-2.5",
-                  isLowest && "bg-emerald-500/5"
+                  isLowest && "bg-brand-500/5"
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -192,15 +192,15 @@ export function PriceComparisonCard({
                         {listing.seller}
                       </span>
                       {listing.verified && (
-                        <BadgeCheck className="size-3.5 shrink-0 text-emerald-400" />
+                        <BadgeCheck className="size-3.5 shrink-0 text-brand-400" />
                       )}
                       {renderBadges(listing)}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-400">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-shade-400">
                       <span className="inline-flex items-center gap-1">
                         <Star className="size-3 fill-amber-400 text-amber-400" />
                         {listing.rating.toFixed(1)}
-                        <span className="text-zinc-500">
+                        <span className="text-shade-500">
                           ({listing.reviews.toLocaleString()})
                         </span>
                       </span>
@@ -219,12 +219,12 @@ export function PriceComparisonCard({
                     <p
                       className={cn(
                         "text-sm font-semibold",
-                        isLowest ? "text-emerald-400" : "text-white"
+                        isLowest ? "text-brand-400" : "text-white"
                       )}
                     >
                       {currency} {total.toLocaleString()}
                     </p>
-                    <p className="text-[10px] text-zinc-500">
+                    <p className="text-[10px] text-shade-500">
                       {listing.deliveryFee > 0
                         ? `${listing.price.toLocaleString()} + delivery`
                         : "delivery included"}
@@ -233,11 +233,11 @@ export function PriceComparisonCard({
                 </div>
 
                 <div className="flex items-center gap-2.5">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-shade-800">
                     <div
                       className={cn(
                         "h-full rounded-full",
-                        isLowest ? "bg-emerald-500" : "bg-zinc-600"
+                        isLowest ? "bg-brand-500" : "bg-shade-600"
                       )}
                       style={{ width: `${widthPct}%` }}
                     />
@@ -250,8 +250,8 @@ export function PriceComparisonCard({
                     className={cn(
                       "shrink-0 px-3 font-medium",
                       isLowest
-                        ? "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
-                        : "border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 hover:text-white"
+                        ? "bg-brand-500 text-shade-950 hover:bg-brand-400"
+                        : "border-shade-700 bg-shade-800 text-shade-200 hover:bg-shade-700 hover:text-white"
                     )}
                   >
                     Select
@@ -263,8 +263,8 @@ export function PriceComparisonCard({
         })}
       </CardContent>
 
-      <CardFooter className="gap-2 border-zinc-800 bg-transparent px-3 py-2 text-[11px] text-zinc-400">
-        <TrendingDown className="size-3.5 shrink-0 text-emerald-400" />
+      <CardFooter className="gap-2 border-shade-800 bg-transparent px-3 py-2 text-[11px] text-shade-400">
+        <TrendingDown className="size-3.5 shrink-0 text-brand-400" />
         <span>
           {currency} {insights.spread.toLocaleString()} difference between the
           lowest and highest{listings.length < comparison.listings.length ? " shown" : ""}. Totals include delivery fees.

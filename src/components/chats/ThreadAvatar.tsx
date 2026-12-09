@@ -17,7 +17,7 @@ export function ThreadAvatar({
   isAi,
   online,
   className,
-  badgeRing = "ring-zinc-950",
+  badgeRing = "ring-shade-950",
 }: ThreadAvatarProps) {
   return (
     <Avatar className={className}>
@@ -26,13 +26,13 @@ export function ThreadAvatar({
         className={cn(
           "text-xs font-semibold",
           isAi
-            ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-            : "border border-zinc-700/80 bg-zinc-800 text-white"
+            ? "border border-brand-500/40 bg-brand-500/15 text-brand-300"
+            : "border border-shade-700/80 bg-shade-800 text-white"
         )}
       >
         {initials}
       </AvatarFallback>
-      {online && <AvatarBadge className={cn("bg-emerald-400", badgeRing)} />}
+      {online && <AvatarBadge className={cn("bg-brand-400", badgeRing)} />}
     </Avatar>
   );
 }

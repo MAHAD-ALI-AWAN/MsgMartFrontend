@@ -91,10 +91,10 @@ function VerifyOtpContent() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-zinc-950 px-4 py-12 text-zinc-100 sm:px-6">
+    <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-shade-100 sm:px-6">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center space-y-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 shadow-lg">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-500/30 bg-brand-500/15 text-brand-400 shadow-lg">
             <MessageSquare className="h-6 w-6" />
           </div>
           <div className="flex items-center gap-2">
@@ -103,32 +103,32 @@ function VerifyOtpContent() {
             </h1>
             <Badge
               variant="outline"
-              className="border-zinc-800 bg-zinc-900 text-[11px] font-medium text-zinc-400"
+              className="border-shade-800 bg-shade-900 text-[11px] font-medium text-shade-400"
             >
               OTP
             </Badge>
           </div>
-          <p className="max-w-sm text-xs leading-relaxed text-zinc-400 sm:text-sm">
+          <p className="max-w-sm text-xs leading-relaxed text-shade-400 sm:text-sm">
             We sent a {LOGIN_DUMMY_DATA.otpLength}-digit verification code to{" "}
-            <span className="font-medium text-zinc-200">{displayPhone}</span>.
+            <span className="font-medium text-shade-200">{displayPhone}</span>.
           </p>
         </div>
 
-        <Card className="border-zinc-800 bg-zinc-900/60 shadow-2xl">
-          <CardHeader className="space-y-1 border-b border-zinc-800/80 pb-4">
+        <Card className="border-shade-800 bg-shade-900/60 shadow-2xl">
+          <CardHeader className="space-y-1 border-b border-shade-800/80 pb-4">
             <div className="flex items-center justify-between">
               <CardTitle className="text-base font-semibold text-white">
                 Verification code
               </CardTitle>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand-400 hover:text-brand-300"
               >
                 <ArrowLeft className="h-3 w-3" />
                 <span>Change number</span>
               </Link>
             </div>
-            <CardDescription className="text-xs text-zinc-400">
+            <CardDescription className="text-xs text-shade-400">
               Enter the code to access your active threads and orders.
             </CardDescription>
           </CardHeader>
@@ -137,13 +137,13 @@ function VerifyOtpContent() {
             <form onSubmit={handleVerifyCode} className="space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-400">
+                  <span className="text-shade-400">
                     {LOGIN_DUMMY_DATA.otpLength}-Digit OTP
                   </span>
                 </div>
 
                 <div className="relative">
-                  <ShieldCheck className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                  <ShieldCheck className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shade-500" />
                   <Input
                     type="text"
                     inputMode="numeric"
@@ -151,7 +151,7 @@ function VerifyOtpContent() {
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                     placeholder="Enter 6-digit code"
-                    className="h-11 border-zinc-800 bg-zinc-950 pl-9 font-mono text-base tracking-[0.35em] text-white placeholder:tracking-normal placeholder:text-zinc-500 focus-visible:border-emerald-500/60 focus-visible:ring-0"
+                    className="h-11 border-shade-800 bg-shade-950 pl-9 font-mono text-base tracking-[0.35em] text-white placeholder:tracking-normal placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
                   />
                 </div>
               </div>
@@ -160,7 +160,7 @@ function VerifyOtpContent() {
                 <p
                   className={cn(
                     "text-xs",
-                    isError ? "text-rose-400" : "text-emerald-400"
+                    isError ? "text-rose-400" : "text-brand-400"
                   )}
                 >
                   {statusMessage}
@@ -170,7 +170,7 @@ function VerifyOtpContent() {
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="h-10 w-full gap-1.5 rounded-xl bg-emerald-500 text-sm font-medium text-zinc-950 hover:bg-emerald-400"
+                className="h-10 w-full gap-1.5 rounded-xl bg-brand-500 text-sm font-medium text-shade-950 hover:bg-brand-400"
               >
                 <span>
                   {isSubmitting ? "Verifying..." : "Verify & Continue"}
@@ -178,7 +178,7 @@ function VerifyOtpContent() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
 
-              <div className="flex items-center justify-between pt-1 text-xs text-zinc-400">
+              <div className="flex items-center justify-between pt-1 text-xs text-shade-400">
                 <span>Didn&apos;t receive a code?</span>
                 <button
                   type="button"
@@ -187,8 +187,8 @@ function VerifyOtpContent() {
                   className={cn(
                     "inline-flex items-center gap-1 font-medium transition-colors",
                     countdown > 0
-                      ? "cursor-not-allowed text-zinc-500"
-                      : "text-emerald-400 hover:text-emerald-300"
+                      ? "cursor-not-allowed text-shade-500"
+                      : "text-brand-400 hover:text-brand-300"
                   )}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -206,7 +206,7 @@ function VerifyOtpContent() {
             href="/login"
             className={cn(
               buttonVariants({ variant: "ghost", size: "sm" }),
-              "text-xs text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              "text-xs text-shade-400 hover:bg-shade-900 hover:text-white"
             )}
           >
             Back to Login
@@ -221,7 +221,7 @@ export default function VerifyOtpPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex flex-1 items-center justify-center bg-zinc-950 text-xs text-zinc-400">
+        <div className="flex flex-1 items-center justify-center text-xs text-shade-400">
           Loading verification...
         </div>
       }

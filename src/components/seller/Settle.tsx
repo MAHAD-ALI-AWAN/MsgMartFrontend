@@ -1,0 +1,166 @@
+"use client";
+
+// Paying MsgMart's commission: each day's delivered orders are paid for by midnight,
+// with the transfer's receipt. MsgMart checks the receipt; an unpaid day closes the shop.
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, Receipt } from "lucide-react";
+import { Card } from "@/components/PageShell";
+import { money } from "@/components/ToolFields";
+import { receiptUrl, sellerApi, uploadReceipt, type Settlements } from "@/lib/seller";
+import { Message, small } from "./ui";
+
+const STATE = { pending: "Waiting for MsgMart", approved: "Received", rejected: "Not accepted" } as const;
+const STATE_CLASS = { pending: "text-amber-300", approved: "text-emerald-300", rejected: "text-rose-300" } as const;
+
+export function Settle({ onPaid }: { onPaid?: () => void }) {
+  const [data, setData] = useState<Settlements | null>(null);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState("");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState("JazzCash");
+  const [reference, setReference] = useState("");
+  const [account, setAccount] = useState("");
+  const [advance, setAdvance] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showing, setShowing] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    sellerApi<Settlements>("settlements").then((next) => {
+      setData(next);
+      setAmount((old) => old || (next.dues.toPay - next.dues.pending > 0 ? String(next.dues.toPay - next.dues.pending) : ""));
+    }, (problem: Error) => setError(problem.message));
+  }, []);
+  useEffect(load, [load]);
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setSent("");
+    if (!photo) return setError("Add the photo or screenshot of your receipt.");
+    setBusy(true);
+    try {
+      const row = await sellerApi<{ id: number }>("settlements", { amount: Number(amount), method, reference: reference.trim(), account: account.trim(), advance });
+      await uploadReceipt(row.id, photo);
+      setSent("Sent. MsgMart checks your receipt and you get a notification.");
+      setAmount("");
+      setReference("");
+      setAccount("");
+      setAdvance(false);
+      setPhoto(null);
+      load();
+      onPaid?.();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function show(id: number) {
+    try {
+      setShowing(await receiptUrl(id));
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
+
+  const dues = data?.dues;
+  const left = dues ? dues.toPay - dues.pending : 0;
+  return (
+    <Card icon={Receipt} title="Pay MsgMart's commission" description="Pay each day's commission before midnight and send the receipt. If a day stays unpaid, your shop closes until you pay.">
+      <Message error={error} />
+      {sent && <p role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">{sent}</p>}
+      {!data || !dues ? <Loader2 className="size-5 animate-spin text-shade-400" /> : (
+        <>
+          {data.blocked && (
+            <p role="alert" className="mb-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+              {dues.overdue > 0
+                ? `Your shop is closed: ${money(dues.overdue)} from earlier days is unpaid. Pay it below; your shop opens again once MsgMart accepts your receipt.`
+                : "Your shop is closed until MsgMart accepts your receipt. You get a notification when it opens again."}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "To pay now", value: money(Math.max(0, left)), warn: left > 0 },
+              { label: "Overdue", value: money(dues.overdue), warn: dues.overdue > 0 },
+              { label: "Being checked", value: money(dues.pending) },
+              { label: "Days paid late", value: String(data.lateDays), warn: data.lateDays > 0 },
+            ].map((tile) => (
+              <div key={tile.label} className="rounded-2xl border border-shade-800 bg-shade-950/50 p-3">
+                <p className={tile.warn ? "text-lg font-semibold text-amber-300" : "text-lg font-semibold text-white"}>{tile.value}</p>
+                <p className="text-xs text-shade-400">{tile.label}</p>
+              </div>
+            ))}
+          </div>
+          {data.probation.active && (
+            <p className="mt-3 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-100">
+              New shop: until it is {data.probation.daysLeft} more days old or has delivered {data.probation.ordersLeft} more orders (whichever comes first) it can have at most {data.probation.openLimit} orders open at a time, cannot run timed flash deals, and ranks after established shops.
+              An advance of {money(data.advance.min)} or more lifts all of this while it lasts.
+            </p>
+          )}
+          {data.probation.backed && <p className="mt-3 text-xs text-emerald-300">Your advance ({money(data.probation.credit)} left) lifts the new-shop limits. MsgMart&apos;s commission is taken from it as orders are delivered.</p>}
+          {left > 0 && <p className="mt-2 text-xs text-shade-400">Today&apos;s deadline: {new Date(dues.deadline).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Late days lower your shop&apos;s score.</p>}
+
+          {left > 0 || advance ? (
+            <form onSubmit={send} className="mt-3 grid gap-2 sm:grid-cols-2">
+              <label className="text-xs text-shade-400">Amount (PKR)
+                <input className={`${small} mt-1 w-full`} type="number" min={advance ? data.advance.min : 1} max={advance ? data.advance.max : left} required value={amount} onChange={(event) => setAmount(event.target.value)} />
+              </label>
+              <label className="text-xs text-shade-400">Paid by
+                <select className={`${small} mt-1 w-full`} value={method} onChange={(event) => setMethod(event.target.value)}>
+                  {data.methods.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+              <label className="text-xs text-shade-400">Account you paid from
+                <input className={`${small} mt-1 w-full`} required={method !== "Cash to MsgMart"} minLength={6} maxLength={34} value={account} onChange={(event) => setAccount(event.target.value)} placeholder="JazzCash / Easypaisa number or bank account" autoComplete="off" />
+              </label>
+              <label className="text-xs text-shade-400">Transaction id on the receipt
+                <input className={`${small} mt-1 w-full`} required minLength={3} maxLength={60} pattern="[A-Za-z0-9 #/\-]+" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="e.g. 0123456789" />
+              </label>
+              <label className="text-xs text-shade-400">Receipt photo or screenshot
+                <input className="mt-1 block w-full text-sm text-shade-300 file:mr-2 file:rounded-lg file:border-0 file:bg-shade-800 file:px-2 file:py-1 file:text-white" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} />
+              </label>
+              <label className="flex items-center gap-2 text-xs text-shade-300 sm:col-span-2">
+                <input type="checkbox" checked={advance} onChange={(event) => { setAdvance(event.target.checked); setAmount(event.target.checked ? String(data.advance.min) : left > 0 ? String(left) : ""); }} />
+                This is an advance (optional): commission is taken from it as orders are delivered ({money(data.advance.min)} to {money(data.advance.max)})
+              </label>
+              <button type="submit" disabled={busy} className="rounded-xl bg-brand-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 sm:col-span-2">
+                {busy ? "Sending…" : `Send ${amount ? money(Number(amount)) : "payment"}${advance ? " as advance" : ""}`}
+              </button>
+            </form>
+          ) : (
+            <p className="mt-3 text-sm text-emerald-300">{dues.pending ? "Nothing more to pay: MsgMart is checking your receipt." : "You owe MsgMart nothing right now."}
+              <button type="button" onClick={() => { setAdvance(true); setAmount(String(data.advance.min)); }} className="ml-2 text-xs text-brand-300 underline">Pay an advance</button>
+            </p>
+          )}
+
+          <h3 className="mt-4 text-sm font-semibold text-white">Your payments</h3>
+          {!data.settlements.length ? <p className="mt-1 text-sm text-shade-400">None yet.</p> : (
+            <ul className="mt-1 divide-y divide-shade-800 text-sm">
+              {data.settlements.map((row) => (
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className="text-shade-200">
+                    {new Date(row.createdAt).toLocaleDateString()} · {row.advance ? "Advance · " : ""}{row.method} {row.reference}
+                    <span className={`ml-1 ${STATE_CLASS[row.state]}`}>· {STATE[row.state]}</span>
+                    {row.state === "rejected" && row.note && <span className="block text-xs text-rose-300">{row.note}</span>}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {row.hasReceipt && <button type="button" onClick={() => void show(row.id)} className="text-xs text-brand-300 underline">Receipt</button>}
+                    <span className="text-white">{money(row.amount)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {showing && (
+            <div role="dialog" aria-label="Receipt" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" onClick={() => { URL.revokeObjectURL(showing); setShowing(null); }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- a private blob, not a public image */}
+              <img src={showing} alt="Payment receipt" className="max-h-[85vh] max-w-full rounded-xl" />
+            </div>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}

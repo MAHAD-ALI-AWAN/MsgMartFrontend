@@ -114,7 +114,7 @@ export function StatusViewer({ title, items, own, onClose, onReply }: {
           }}
         >
           <Input value={reply} onChange={(event) => setReply(event.target.value)} maxLength={500} placeholder="Reply" aria-label="Reply to status" className="rounded-full border-white/20 bg-white/10 text-white" />
-          <button type="submit" aria-label="Send reply" className="rounded-full bg-emerald-600 p-2.5">
+          <button type="submit" aria-label="Send reply" className="rounded-full bg-brand-600 p-2.5">
             <Send className="size-4" />
           </button>
         </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { originalId } from "@/lib/e2ee/apply";
 import { useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,19 +51,22 @@ export function MessageList({
         <div className="flex justify-center pb-1">
           <Badge
             variant="outline"
-            className="rounded-full border-zinc-800/90 bg-zinc-900/90 px-3 py-1 text-[10px] font-medium tracking-wider text-zinc-400 uppercase shadow-sm"
+            className="rounded-full border-shade-800/90 bg-shade-900/90 px-3 py-1 text-[10px] font-medium tracking-wider text-shade-400 uppercase shadow-sm"
           >
             Today
           </Badge>
         </div>
 
-        {query && shown.length === 0 && <p className="text-center text-xs text-zinc-500">No messages found.</p>}
+        {query && shown.length === 0 && <p className="text-center text-xs text-shade-500">No messages found.</p>}
 
         {shown.map((msg) => (
           <MessageBubble
             key={msg.id}
             senderName={thread.groupId && msg.sender === "other" ? nameOf(msg.from) : undefined}
             message={msg}
+            members={thread.members?.length}
+            // Only the one who asked can announce the result.
+            decision={msg.mart && thread.messages.find((other) => other.mart?.decides === originalId(msg.id) && other.sender === msg.sender && other.from === msg.from)}
             isAiThread={Boolean(thread.isAi)}
             isSyncingProducts={Boolean(syncingMessageIds[msg.id])}
             onSendText={onSendText}
@@ -71,19 +75,19 @@ export function MessageList({
 
         {thread.isAi && isAiTyping && (
           <div className="flex max-w-md flex-col gap-2">
-            <div className="flex items-center gap-1.5 self-start rounded-2xl rounded-bl-md border border-zinc-800 bg-zinc-900 px-3.5 py-2.5">
+            <div className="flex items-center gap-1.5 self-start rounded-2xl rounded-bl-md border border-shade-800 bg-shade-900 px-3.5 py-2.5">
               {[0, 150, 300].map((delay) => (
                 <span
                   key={delay}
-                  className="size-1.5 animate-bounce rounded-full bg-emerald-400"
+                  className="size-1.5 animate-bounce rounded-full bg-brand-400"
                   style={{ animationDelay: `${delay}ms` }}
                 />
               ))}
-              <span className="ml-1 text-xs text-zinc-400">
+              <span className="ml-1 text-xs text-shade-400">
                 Checking sellers...
               </span>
             </div>
-            <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
+            <div className="space-y-2 rounded-xl border border-shade-800 bg-shade-900/70 p-3">
               <Skeleton className="h-3.5 w-2/5" />
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />

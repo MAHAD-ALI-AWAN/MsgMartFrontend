@@ -4,6 +4,37 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * The app's colours. "shade" is every surface and text grey, from 950 (the page)
+ * up to 50; "brand" is the theme colour for buttons, links, badges and highlights.
+ * These are the Midnight theme; the others in src/lib/theme.ts replace them at run time.
+ */
+@theme {
+  --color-shade-50: #f5f7fc;
+  --color-shade-100: #e8ecf6;
+  --color-shade-200: #d3d9eb;
+  --color-shade-300: #b4bdd8;
+  --color-shade-400: #8e98ba;
+  --color-shade-500: #67729a;
+  --color-shade-600: #464f74;
+  --color-shade-700: #313a5c;
+  --color-shade-800: #222b47;
+  --color-shade-900: #161e35;
+  --color-shade-950: #0d1326;
+
+  --color-brand-50: #f3f0ff;
+  --color-brand-100: #e7e1ff;
+  --color-brand-200: #d0c5ff;
+  --color-brand-300: #b5a5ff;
+  --color-brand-400: #9c86ff;
+  --color-brand-500: #8569fb;
+  --color-brand-600: #6e50ea;
+  --color-brand-700: #5b40c8;
+  --color-brand-800: #49349f;
+  --color-brand-900: #3a2c7c;
+  --color-brand-950: #22194b;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -84,37 +115,37 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: var(--color-shade-950);
+  --foreground: var(--color-shade-100);
+  --card: var(--color-shade-900);
+  --card-foreground: var(--color-shade-100);
+  --popover: var(--color-shade-900);
+  --popover-foreground: var(--color-shade-100);
+  --primary: var(--color-brand-500);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-shade-800);
+  --secondary-foreground: var(--color-shade-100);
+  --muted: var(--color-shade-800);
+  --muted-foreground: var(--color-shade-400);
+  --accent: var(--color-shade-800);
+  --accent-foreground: var(--color-shade-100);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: color-mix(in oklab, var(--color-shade-300) 12%, transparent);
+  --input: color-mix(in oklab, var(--color-shade-300) 16%, transparent);
+  --ring: var(--color-brand-500);
+  --chart-1: var(--color-brand-300);
+  --chart-2: var(--color-brand-500);
+  --chart-3: var(--color-brand-700);
+  --chart-4: var(--color-brand-900);
+  --chart-5: var(--color-brand-950);
+  --sidebar: var(--color-shade-900);
+  --sidebar-foreground: var(--color-shade-100);
+  --sidebar-primary: var(--color-brand-500);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--color-shade-800);
+  --sidebar-accent-foreground: var(--color-shade-100);
+  --sidebar-border: color-mix(in oklab, var(--color-shade-300) 12%, transparent);
+  --sidebar-ring: var(--color-brand-500);
 }
 
 @layer base {
@@ -139,5 +170,106 @@
 
 @utility thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgb(63 63 70 / 0.7) transparent;
+  scrollbar-color: color-mix(in oklab, var(--color-shade-700) 80%, transparent) transparent;
+}
+/* A soft glow behind the app, so the page is not a flat sheet. */
+@utility app-backdrop {
+  background-color: var(--color-shade-950);
+  background-image:
+    radial-gradient(60rem 40rem at 0% 0%, color-mix(in oklab, var(--color-brand-500) 16%, transparent), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 100%, color-mix(in oklab, var(--color-brand-300) 8%, transparent), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* The chat area: a faint pattern of dots, like a chat wallpaper. */
+@utility chat-wallpaper {
+  background-color: color-mix(in oklab, var(--color-shade-950) 60%, var(--color-shade-900));
+  background-image: radial-gradient(color-mix(in oklab, var(--color-brand-300) 7%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Savings goals: coins dropping into the savings jar. */
+@keyframes jar-overlay {
+  0%, 100% { background: rgb(0 0 0 / 0); }
+  10%, 85% { background: rgb(0 0 0 / 0.55); }
+}
+@keyframes jar-panel {
+  0% { transform: translateY(24px) scale(0.7); opacity: 0; }
+  10% { transform: translateY(0) scale(1.05); opacity: 1; }
+  15%, 90% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-16px) scale(0.95); opacity: 0; }
+}
+/* In from the side, through the mouth of the jar, onto the pile with a small bounce. */
+@keyframes jar-coin {
+  0% { transform: translate(var(--x), -14px) rotate(0deg); opacity: 0; animation-timing-function: ease-in; }
+  15% { opacity: 1; }
+  50% { transform: translate(80px, 60px) rotate(var(--turn)); animation-timing-function: ease-in; }
+  78% { transform: translate(var(--to), var(--land)) rotate(0deg); animation-timing-function: ease-out; }
+  88% { transform: translate(var(--to), calc(var(--land) - 9px)) rotate(var(--turn)); animation-timing-function: ease-in; }
+  100% { transform: translate(var(--to), var(--land)) rotate(0deg); opacity: 1; }
+}
+@keyframes jar-flip {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(0.2); }
+}
+@keyframes jar-fill {
+  from { transform: translateY(var(--from)); }
+  to { transform: translateY(0); }
+}
+@keyframes jar-wave {
+  from { transform: translateX(0); }
+  to { transform: translateX(-40px); }
+}
+@keyframes jar-wobble {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.05, 0.95) rotate(-1.5deg); }
+  70% { transform: scale(0.98, 1.02) rotate(1.5deg); }
+}
+@keyframes jar-spark {
+  0% { transform: scale(0) rotate(0deg); opacity: 0; }
+  50% { transform: scale(1.2) rotate(45deg); opacity: 1; }
+  100% { transform: scale(0) rotate(90deg); opacity: 0; }
+}
+@keyframes jar-glow {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes jar-confetti {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(330px) rotate(620deg); opacity: 0.2; }
+}
+.jar-overlay { animation: jar-overlay 3.2s ease both; }
+.jar-panel { animation: jar-panel 3.2s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.jar-coin { opacity: 0; animation: jar-coin 0.9s both; }
+.jar-flip { animation: jar-flip 0.3s linear 3; }
+.jar-fill { animation: jar-fill 1.3s cubic-bezier(0.3, 0.7, 0.3, 1) 0.6s both; }
+.jar-wave { animation: jar-wave 0.9s linear infinite; }
+.jar-body { transform-origin: 80px 168px; animation: jar-wobble 0.32s ease-in-out 0.8s 4; }
+.jar-spark { transform: scale(0); animation: jar-spark 0.7s ease-out both; }
+.jar-glow { opacity: 0.25; animation: jar-glow 0.8s ease-in-out 0.8s 3; }
+.jar-confetti { opacity: 0; animation: jar-confetti 1.9s ease-in forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jar-panel, .jar-overlay, .jar-body, .jar-fill, .jar-wave, .jar-glow { animation: none; }
+  .jar-coin, .jar-spark, .jar-confetti { display: none; }
+}
+
+/* Opening screen */
+@keyframes splash-tile { from { opacity: 0; transform: scale(.6) rotate(-8deg); } 70% { opacity: 1; transform: scale(1.06) rotate(1deg); } to { opacity: 1; transform: none; } }
+@keyframes splash-handle { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes splash-bag { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes splash-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-26px); } }
+@keyframes splash-glow { 0%, 100% { opacity: .35; transform: scale(.9); } 50% { opacity: .8; transform: scale(1.1); } }
+@keyframes splash-ring { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.55); } }
+@keyframes splash-name { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.splash-tile { animation: splash-tile .6s cubic-bezier(.2, .8, .3, 1) both; }
+.splash-handle { stroke-dasharray: 1; animation: splash-handle .5s .35s ease-out both; }
+.splash-bag { animation: splash-bag .45s .15s ease-out both; }
+.splash-dot { animation: splash-dot 1.2s ease-in-out infinite; }
+.splash-glow { animation: splash-glow 2.4s ease-in-out infinite; }
+.splash-ring { animation: splash-ring 1.8s .5s ease-out infinite both; }
+.splash-name { animation: splash-name .5s .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .splash-tile, .splash-handle, .splash-bag, .splash-dot, .splash-glow, .splash-ring, .splash-name { animation: none; }
+  .splash-ring { display: none; }
 }

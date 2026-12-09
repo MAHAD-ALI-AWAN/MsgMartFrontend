@@ -14,6 +14,8 @@ export interface ChatProductCard {
   specSummary: string;
   /** Why this is a good choice, from the AI quality check. */
   qualityReason?: string;
+  /** In a group: whether it meets what each person asked for. */
+  checks?: Array<{ who: string; need: string; ok: boolean }>;
   description?: string;
   specs?: string[];
   imageUrls?: string[];
@@ -184,6 +186,13 @@ export interface PriceAlert {
 }
 
 export interface ChatMessageItem {
+  /** Set on the AI's answer to "@mart" in a group. */
+  /** `decides` marks the result of a vote: the id of the answer that was voted on. */
+  mart?: { summary: string; read: number; decides?: string; drop?: string };
+  /** What a voice note says, once the AI has read it. */
+  transcript?: string;
+  /** In a group: which product each member chose; "me" is this device's owner. */
+  votes?: Record<string, number>;
   id: string;
   sender: "buyer" | "other";
   text: string;
@@ -235,6 +244,10 @@ export interface ChatThreadItem {
   title: string;
   avatarInitials: string;
   isAi?: boolean;
+  /** The app's own shop, which has its own screen. */
+  isStore?: boolean;
+  /** A seller's shop: a store chat like MsgMart Store, with that shop's products. */
+  shopId?: number;
   online: boolean;
   lastSeen: string;
   subtitle: string;
@@ -293,6 +306,24 @@ export const CHATS_DUMMY_DATA: ChatThreadItem[] = [
     messages: [],
   },
 ];
+
+/** Always in the list; its conversation lives in components/store, not here. */
+export const STORE_THREAD: ChatThreadItem = {
+  id: "msgmart-store",
+  title: "MsgMart Store",
+  avatarInitials: "🛍️",
+  isStore: true,
+  online: true,
+  lastSeen: "online",
+  subtitle: "Our own shop",
+  category: "ai",
+  tag: "Store",
+  unreadCount: 0,
+  lastMessage: "Shop by category and order",
+  updatedAt: "",
+  quickReplies: [],
+  messages: [],
+};
 
 // Baad mein yahan real backend APIs connect kar lena
 export async function getChatThreads(): Promise<ChatThreadItem[]> {

@@ -1,7 +1,7 @@
 // Passes messaging calls to the backend. Bodies hold only public keys and ciphertext.
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const PATHS =
-  /^(me|lookup|keys-upload|keys-query|keys-claim|send|inbox|wait|ack|blocked|devices\/[A-Za-z0-9]{8,64}|backup|backup-info|contacts\/\d+|presence\/\d+|media\/(\d+|[a-f0-9]{32})|media-group\/[a-f0-9]{32}|media-status|profile|profiles|groups(\/[a-f0-9]{32})?)$/;
+  /^(me|lookup|keys-upload|keys-query|keys-claim|send|inbox|wait|ack|blocked|devices\/[A-Za-z0-9]{8,64}|backup|backup-info|contacts\/\d+|presence\/\d+|media\/(\d+|[a-f0-9]{32})|media-group\/[a-f0-9]{32}|media-status|profile|profiles|privacy|groups(\/[a-f0-9]{32})?)$/;
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.join("/");

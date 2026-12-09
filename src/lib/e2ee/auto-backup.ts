@@ -1,15 +1,18 @@
-// Chat backup, by hand or once a day. Only ciphertext is uploaded.
+// Chat backup, on a schedule or with one tap. Only ciphertext is uploaded.
 import type { ChatThreadItem } from "@/data/chats";
-import { getAccessToken } from "@/lib/session";
-import { isPeople } from "./apply";
-import { backupKey, sealWithKey, type BackupKey } from "./crypto-files";
+import { readStored, writeStored } from "@/lib/local-store";
+import { getAccessToken, storeKey } from "@/lib/session";
+import { backupKey, openWithKey, saltOf, sealWithKey, type BackupKey } from "./crypto-files";
+import { applyErasures, isKept, type Erasure } from "./merge";
 
 export interface Backup {
   version: 1;
   threads: ChatThreadItem[];
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+export const EVERY_MS = { hourly: HOUR_MS, daily: 24 * HOUR_MS, weekly: 7 * 24 * HOUR_MS, off: Infinity };
+export type Every = keyof typeof EVERY_MS;
 
 export async function backupCall(path: string, method: string, body?: BodyInit) {
   const response = await fetch(`/api/messages/${path}`, {
@@ -24,52 +27,140 @@ export async function backupCall(path: string, method: string, body?: BodyInit) 
   return response;
 }
 
-// The key is stored so that it can encrypt but can never be read back out.
-interface Saved extends BackupKey {
+export const backupSavedAt = async () => ((await (await backupCall("backup-info", "GET")).json()) as { savedAt: string | null }).savedAt;
+const download = async () => (await backupCall("backup", "GET")).arrayBuffer();
+
+// The key is stored so that it can be used but can never be read back out.
+export interface AutoBackup extends BackupKey {
   lastAt: number;
+  every: Every;
 }
 
-function store(userKey: string, mode: IDBTransactionMode): Promise<IDBObjectStore> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(`msgmart-backup-${userKey}`, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("auto");
-    request.onsuccess = () => resolve(request.result.transaction("auto", mode).objectStore("auto"));
-    request.onerror = () => reject(request.error);
+async function store<T>(userKey: string, mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>) {
+  return new Promise<T>((resolve, reject) => {
+    const open = indexedDB.open(`msgmart-backup-${userKey}`, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("auto");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = act(open.result.transaction("auto", mode).objectStore("auto"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      // Closes once the work is done, so that signing out can delete the database.
+      open.result.close();
+    };
   });
 }
 
-const done = <T>(request: IDBRequest<T>) =>
-  new Promise<T>((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-
-const read = async (userKey: string) => done<Saved | undefined>((await store(userKey, "readonly")).get("key"));
-const write = async (userKey: string, value: Saved) => done((await store(userKey, "readwrite")).put(value, "key"));
-
-export const autoBackupOn = async (userKey: string) => Boolean(await read(userKey));
-
-export async function turnOffAutoBackup(userKey: string) {
-  await done((await store(userKey, "readwrite")).delete("key"));
+export async function readAutoBackup(userKey: string): Promise<AutoBackup | undefined> {
+  const saved = await store<AutoBackup | undefined>(userKey, "readonly", (db) => db.get("key"));
+  return saved && { ...saved, every: saved.every ?? "daily" };
 }
 
-export async function backUp(threads: ChatThreadItem[], key: BackupKey) {
-  const people = threads.filter(isPeople);
-  await backupCall("backup", "PUT", await sealWithKey({ version: 1, threads: people } satisfies Backup, key));
-  return people.length;
+const write = (userKey: string, value: AutoBackup) => store(userKey, "readwrite", (db) => db.put(value, "key"));
+
+export const forgetBackupKey = (userKey: string) => store(userKey, "readwrite", (db) => db.delete("key"));
+
+export async function setBackupEvery(userKey: string, every: Every) {
+  const saved = await readAutoBackup(userKey);
+  if (saved) await write(userKey, { ...saved, every });
 }
 
-export async function turnOnAutoBackup(userKey: string, password: string, threads: ChatThreadItem[]) {
+async function upload(threads: ChatThreadItem[], key: BackupKey) {
+  const kept = threads.filter(isKept);
+  await backupCall("backup", "PUT", await sealWithKey({ version: 1, threads: kept } satisfies Backup, key));
+  return kept.length;
+}
+
+// Removals the backup has not heard of yet: no connection, or no password here.
+const NONE: Erasure[] = [];
+const eraseKey = (userKey: string) => storeKey(userKey, "backup-erase");
+const pending = (userKey: string) => readStored<Erasure[]>(eraseKey(userKey), NONE);
+const done = (userKey: string, count: number) => writeStored(eraseKey(userKey), pending(userKey).slice(count));
+
+// One at a time, so two changes to the backup cannot overwrite each other.
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  const next = queue.then(task, task);
+  queue = next.catch(() => undefined);
+  return next;
+}
+
+async function eraseNow(userKey: string) {
+  const erasures = pending(userKey);
+  const saved = await readAutoBackup(userKey);
+  if (!erasures.length || !saved) return;
+  if (await backupSavedAt()) {
+    const data = await openWithKey<Backup>(await checkedDownload(userKey, saved), saved);
+    await upload(applyErasures(data.threads, erasures), saved);
+  }
+  done(userKey, erasures.length);
+}
+
+/** Takes what was just removed here out of the backup in the account too. */
+export function eraseFromBackup(userKey: string, erasure: Erasure) {
+  writeStored(eraseKey(userKey), [...pending(userKey), erasure]);
+  // A failure is tried again by backUpIfDue.
+  void inTurn(() => eraseNow(userKey)).catch(() => undefined);
+}
+
+/** A new password: replaces the backup and keeps the key for next time. */
+export async function setUpBackup(userKey: string, password: string, threads: ChatThreadItem[]) {
   const key = await backupKey(password);
-  const count = await backUp(threads, key);
-  await write(userKey, { ...key, lastAt: Date.now() });
+  const count = await upload(threads, key);
+  await write(userKey, { ...key, lastAt: Date.now(), every: "daily" });
   return count;
+}
+
+/** Opens the backup of another device with its password, then carries on backing up here. */
+export async function adoptBackup(userKey: string, password: string): Promise<Backup> {
+  const bytes = await download();
+  const key = await backupKey(password, saltOf(bytes));
+  const data = await openWithKey<Backup>(bytes, key);
+  // lastAt 0: the restored and local chats are saved together at the next run.
+  await write(userKey, { ...key, lastAt: 0, every: "daily" });
+  // Removed here before the password was known: do not bring it back.
+  const threads = applyErasures(data.threads, pending(userKey));
+  void inTurn(() => eraseNow(userKey)).catch(() => undefined);
+  return { ...data, threads };
+}
+
+// A different salt means the password was changed on another device.
+const sameKey = (bytes: ArrayBuffer, key: BackupKey) => saltOf(bytes).every((byte, index) => byte === key.salt[index]);
+
+async function checkedDownload(userKey: string, key: BackupKey) {
+  const bytes = await download();
+  if (sameKey(bytes, key)) return bytes;
+  await forgetBackupKey(userKey);
+  throw new Error("The backup password was changed on another device. Enter the new one.");
+}
+
+export function backUpNow(userKey: string, threads: ChatThreadItem[]) {
+  return inTurn(async () => {
+    const saved = await readAutoBackup(userKey);
+    if (!saved) throw new Error("Choose a backup password first.");
+    if (await backupSavedAt()) await checkedDownload(userKey, saved);
+    // This copy is made from the chats here, which no longer hold what was removed.
+    const erased = pending(userKey).length;
+    const count = await upload(threads, saved);
+    done(userKey, erased);
+    await write(userKey, { ...saved, lastAt: Date.now() });
+    return count;
+  });
+}
+
+export async function restoreWithSavedKey(userKey: string): Promise<Backup> {
+  const saved = await readAutoBackup(userKey);
+  if (!saved) throw new Error("Enter your backup password.");
+  const data = await openWithKey<Backup>(await checkedDownload(userKey, saved), saved);
+  return { ...data, threads: applyErasures(data.threads, pending(userKey)) };
 }
 
 /** Runs while the app is open. */
 export async function backUpIfDue(userKey: string, threads: ChatThreadItem[]) {
-  const saved = await read(userKey);
-  if (!saved || Date.now() - saved.lastAt < DAY_MS || !threads.some(isPeople)) return;
-  await backUp(threads, saved);
-  await write(userKey, { ...saved, lastAt: Date.now() });
+  await inTurn(() => eraseNow(userKey));
+  const saved = await readAutoBackup(userKey);
+  if (!saved || Date.now() - saved.lastAt < EVERY_MS[saved.every] || !threads.some(isKept)) return;
+  // Deleted on another device: do not bring it back.
+  if (!(await backupSavedAt())) return void (await forgetBackupKey(userKey));
+  await backUpNow(userKey, threads);
 }

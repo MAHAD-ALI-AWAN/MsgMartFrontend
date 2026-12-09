@@ -42,7 +42,7 @@ export function PriceHistory({ url }: { url: string }) {
   const points = result?.url === url ? result.points : [];
   if (points.length === 0) return null;
   if (points.length === 1) {
-    return <p className="text-[11px] text-zinc-500">Price history started on {date(points[0].day)}.</p>;
+    return <p className="text-[11px] text-shade-500">Price history started on {date(points[0].day)}.</p>;
   }
 
   const prices = points.map((point) => point.price);
@@ -68,9 +68,9 @@ export function PriceHistory({ url }: { url: string }) {
 
   return (
     <figure className="space-y-1">
-      <figcaption className="flex items-baseline justify-between gap-2 text-[11px] text-zinc-500">
+      <figcaption className="flex items-baseline justify-between gap-2 text-[11px] text-shade-500">
         <span>Price history</span>
-        <span className="text-zinc-200 tabular-nums">
+        <span className="text-shade-200 tabular-nums">
           {date(shown.day)}: {money(shown.price)}
         </span>
       </figcaption>
@@ -89,11 +89,11 @@ export function PriceHistory({ url }: { url: string }) {
           strokeWidth={2}
           strokeLinejoin="round"
           strokeLinecap="round"
-          className="stroke-emerald-500"
+          className="stroke-brand-500"
         />
-        <circle cx={x(shown)} cy={y(shown.price)} r={4} strokeWidth={2} className="fill-emerald-400 stroke-zinc-900" />
+        <circle cx={x(shown)} cy={y(shown.price)} r={4} strokeWidth={2} className="fill-brand-400 stroke-shade-900" />
       </svg>
-      <p className="flex justify-between text-[11px] text-zinc-500 tabular-nums">
+      <p className="flex justify-between text-[11px] text-shade-500 tabular-nums">
         <span>Lowest {money(low)}</span>
         <span>Highest {money(high)}</span>
       </p>

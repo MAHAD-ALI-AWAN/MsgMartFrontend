@@ -32,7 +32,7 @@ export function CallScreen({ calls }: { calls: Calls }) {
   if (!call) {
     if (!error) return null;
     return (
-      <div role="alert" className="fixed inset-x-4 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-rose-500/40 bg-zinc-900 p-3 text-sm text-rose-200 shadow-xl">
+      <div role="alert" className="fixed inset-x-4 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-rose-500/40 bg-shade-900 p-3 text-sm text-rose-200 shadow-xl">
         <p className="flex-1">{error}</p>
         <button type="button" onClick={clearError} aria-label="Close">
           <X className="size-4" />
@@ -49,22 +49,22 @@ export function CallScreen({ calls }: { calls: Calls }) {
   }[call.phase];
 
   return (
-    <div role="dialog" aria-label="Call" className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-zinc-950 p-6">
+    <div role="dialog" aria-label="Call" className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-shade-950 p-6">
       {/* Also plays the other side's voice on voice calls. */}
       <Stream
         stream={call.remote}
         className={cn("absolute inset-0 size-full object-cover", (!call.video || call.phase !== "connected") && "sr-only")}
       />
       {call.video && call.local && (
-        <Stream stream={call.local} muted className="absolute right-4 bottom-28 z-10 w-28 rounded-xl border border-zinc-700 sm:w-44" />
+        <Stream stream={call.local} muted className="absolute right-4 bottom-28 z-10 w-28 rounded-xl border border-shade-700 sm:w-44" />
       )}
 
       <div className="relative z-10 mt-10 flex flex-col items-center gap-2 rounded-2xl bg-black/50 px-5 py-3 text-center">
         <p className="text-2xl font-semibold text-white drop-shadow">{call.name}</p>
-        <p className="text-sm text-zinc-300 drop-shadow" role="status">
+        <p className="text-sm text-shade-300 drop-shadow" role="status">
           {call.phase === "connected" && call.since ? <Timer since={call.since} /> : status}
         </p>
-        <p className="flex items-center gap-1 text-[11px] text-zinc-300">
+        <p className="flex items-center gap-1 text-[11px] text-shade-300">
           <Lock className="size-3" />
           Encrypted between your devices
         </p>
@@ -76,17 +76,17 @@ export function CallScreen({ calls }: { calls: Calls }) {
             <button type="button" onClick={hangUp} aria-label="Decline" className={cn(round, "bg-rose-600 hover:bg-rose-500")}>
               <PhoneOff className="size-6" />
             </button>
-            <button type="button" onClick={accept} aria-label="Answer" className={cn(round, "bg-emerald-600 hover:bg-emerald-500")}>
+            <button type="button" onClick={accept} aria-label="Answer" className={cn(round, "bg-brand-600 hover:bg-brand-500")}>
               {call.video ? <Video className="size-6" /> : <Phone className="size-6" />}
             </button>
           </>
         ) : (
           <>
-            <button type="button" onClick={() => toggle("audio")} aria-label={call.muted ? "Unmute" : "Mute"} className={cn(round, "bg-zinc-800 hover:bg-zinc-700")}>
+            <button type="button" onClick={() => toggle("audio")} aria-label={call.muted ? "Unmute" : "Mute"} className={cn(round, "bg-shade-800 hover:bg-shade-700")}>
               {call.muted ? <MicOff className="size-6" /> : <Mic className="size-6" />}
             </button>
             {call.video && (
-              <button type="button" onClick={() => toggle("video")} aria-label={call.cameraOff ? "Camera on" : "Camera off"} className={cn(round, "bg-zinc-800 hover:bg-zinc-700")}>
+              <button type="button" onClick={() => toggle("video")} aria-label={call.cameraOff ? "Camera on" : "Camera off"} className={cn(round, "bg-shade-800 hover:bg-shade-700")}>
                 {call.cameraOff ? <VideoOff className="size-6" /> : <Video className="size-6" />}
               </button>
             )}

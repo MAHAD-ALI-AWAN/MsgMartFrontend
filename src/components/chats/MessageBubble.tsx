@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Check, CheckCheck, RotateCcw, Sparkles, Star, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ChatMessageItem } from "@/data/chats";
@@ -5,11 +6,13 @@ import { cn } from "@/lib/utils";
 import { totalCost } from "@/lib/price-compare";
 import { useChatActions } from "./ChatActionsContext";
 import { DealSelectionCard } from "./DealSelectionCard";
+import { votesOf } from "@/lib/verdict";
 import { HistoryCard } from "./HistoryCard";
 import { OrderCard } from "./OrderCard";
 import { PriceComparisonCard } from "./PriceComparisonCard";
 import { ProductCard } from "./ProductCard";
 import { VersusCard } from "./VersusCard";
+import { parseVerdict, VerdictCard } from "./VerdictCard";
 import { LocalComparisonCard } from "./LocalComparisonCard";
 import { MediaMessage } from "./MediaMessage";
 import { MessageActions } from "./MessageActions";
@@ -22,6 +25,10 @@ interface MessageBubbleProps {
   onSendText: (text: string) => void;
   /** Who wrote it, shown in groups. */
   senderName?: string;
+  /** How many people are in the group. */
+  members?: number;
+  /** The announced result of the vote on this answer. */
+  decision?: ChatMessageItem;
 }
 
 export function MessageBubble({
@@ -30,10 +37,25 @@ export function MessageBubble({
   isSyncingProducts,
   onSendText,
   senderName,
+  members = 0,
+  decision,
 }: MessageBubbleProps) {
-  const isBuyer = message.sender === "buyer";
-  const products = isAiThread ? (message.products ?? []) : [];
-  const { startCheckout, lockSeller, showLocalComparison, advanceOrder, retry, orders } = useChatActions();
+  // The AI's answer is nobody's own message, even on the device that asked.
+  const isBuyer = message.sender === "buyer" && !message.mart;
+  const products = isAiThread || message.mart ? (message.products ?? []) : [];
+  const { startCheckout, lockSeller, showLocalComparison, advanceOrder, retry, orders, vote, decide } = useChatActions();
+  // A group answer still open to votes, before the result is announced.
+  const voting = Boolean(message.mart && !message.mart.decides && !message.mart.drop);
+  const votesFor = (index: number) => Object.values(message.votes ?? {}).filter((choice) => choice === index).length;
+  const voted = voting ? votesOf(message).length : 0;
+  // Everyone has voted: the device that asked announces the result.
+  const complete = voting && !decision && members > 0 && voted >= members;
+  useEffect(() => {
+    if (complete && message.sender === "buyer") decide(message);
+    // Runs once when the last vote arrives; `decide` is new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [complete]);
+  const result = message.mart?.decides && !message.deleted ? parseVerdict(message.text) : null;
 
   return (
     <div className="min-w-0 space-y-2">
@@ -48,20 +70,32 @@ export function MessageBubble({
         {!isAiThread && isBuyer && <MessageActions message={message} />}
         <div
           className={cn(
+            result && "w-full sm:max-w-md",
             "relative max-w-[86%] rounded-2xl px-3.5 py-2 text-[15px] break-words shadow-sm sm:max-w-[72%] sm:text-sm",
             isBuyer
-              ? "rounded-br-md bg-gradient-to-br from-emerald-600 to-emerald-700 text-white"
-              : "rounded-bl-md border border-zinc-800 bg-zinc-900 text-zinc-100"
+              ? "rounded-br-md bg-gradient-to-br from-brand-600 to-brand-700 text-white"
+              : "rounded-bl-md border border-shade-800 bg-shade-900 text-shade-100"
           )}
         >
-          {senderName && <p className="mb-0.5 text-xs font-semibold text-emerald-300">{senderName}</p>}
+          {message.mart && (
+            <p className="mb-0.5 flex items-center gap-1 text-xs font-semibold text-brand-300">
+              <Sparkles className="size-3" /> MsgMart
+              <span className="font-normal text-shade-500">
+                · {message.mart.drop ? "price drop" : message.mart.decides ? "vote result" : `read ${message.mart.read} ${message.mart.read === 1 ? "message" : "messages"}`}
+              </span>
+            </p>
+          )}
+          {senderName && !message.mart && <p className="mb-0.5 text-xs font-semibold text-brand-300">{senderName}</p>}
           {message.forwarded && <p className="mb-0.5 text-[11px] italic opacity-60">↪ Forwarded</p>}
           {message.replyTo && (
-            <p className="mb-1 line-clamp-2 rounded-md border-l-2 border-emerald-300 bg-black/20 px-2 py-1 text-xs opacity-80">{message.replyTo}</p>
+            <p className="mb-1 line-clamp-2 rounded-md border-l-2 border-brand-300 bg-black/20 px-2 py-1 text-xs opacity-80">{message.replyTo}</p>
           )}
           {message.media && <MediaMessage media={message.media} />}
+          {message.transcript && <p className="mb-1 text-xs italic opacity-70">“{message.transcript}”</p>}
           {message.deleted ? (
             <p className="text-sm italic opacity-60">This message was deleted</p>
+          ) : result ? (
+            <VerdictCard verdict={result} winner={message.products?.[0]} />
           ) : (
             message.text && <p className="leading-relaxed whitespace-pre-line">{message.text}</p>
           )}
@@ -78,14 +112,14 @@ export function MessageBubble({
             </Button>
           )}
           {Object.values(message.reactions ?? {}).some(Boolean) && (
-            <p className="mt-1 w-fit rounded-full bg-zinc-950/60 px-2 py-0.5 text-sm">
+            <p className="mt-1 w-fit rounded-full bg-shade-950/60 px-2 py-0.5 text-sm">
               {Object.values(message.reactions ?? {}).filter(Boolean).join("")}
             </p>
           )}
           <div
             className={cn(
               "mt-0.5 flex items-center justify-end gap-1 text-[10px]",
-              isBuyer ? "text-emerald-100/80" : "text-zinc-500"
+              isBuyer ? "text-brand-100/80" : "text-shade-500"
             )}
           >
             {message.starred && <Star className="size-3 fill-current" aria-label="Starred" />}
@@ -97,9 +131,9 @@ export function MessageBubble({
               (message.status === "read" ? (
                 <CheckCheck className="size-3.5 text-sky-300" aria-label="Read" />
               ) : message.status === "delivered" ? (
-                <CheckCheck className="size-3.5 text-emerald-100/70" aria-label="Delivered" />
+                <CheckCheck className="size-3.5 text-brand-100/70" aria-label="Delivered" />
               ) : (
-                <Check className="size-3.5 text-emerald-100/70" aria-label="Sent" />
+                <Check className="size-3.5 text-brand-100/70" aria-label="Sent" />
               ))}
           </div>
         </div>
@@ -108,33 +142,41 @@ export function MessageBubble({
 
       {products.length > 0 && isSyncingProducts && (
         <div className="w-full max-w-md min-w-0 space-y-2">
-          <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-            <Sparkles className="size-3 animate-pulse text-emerald-400" />
+          <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-shade-500 uppercase">
+            <Sparkles className="size-3 animate-pulse text-brand-400" />
             Syncing full product details...
           </p>
-          <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
-            <div className="h-3.5 w-2/5 rounded bg-zinc-800" />
-            <div className="h-12 w-full rounded bg-zinc-800" />
-            <div className="h-12 w-full rounded bg-zinc-800" />
+          <div className="space-y-2 rounded-xl border border-shade-800 bg-shade-900/70 p-3">
+            <div className="h-3.5 w-2/5 rounded bg-shade-800" />
+            <div className="h-12 w-full rounded bg-shade-800" />
+            <div className="h-12 w-full rounded bg-shade-800" />
           </div>
         </div>
       )}
 
+
       {products.length > 0 && !isSyncingProducts && (
         <div className="w-full max-w-md min-w-0 space-y-2">
-          <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
-            <Sparkles className="size-3 text-emerald-400" />
+          <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-shade-500 uppercase">
+            <Sparkles className="size-3 text-brand-400" />
             {products.length} {products.length === 1 ? "result" : "results"} ·{" "}
             {products.some((product) => product.qualityReason) ? "best first" : "lowest to highest"}
+            {voting && members > 0 && <span className="ml-auto normal-case">{decision ? "vote closed" : `${voted} of ${members} voted`}</span>}
           </p>
-          {products.map((product) => (
+          {products.map((product, index) => (
             <ProductCard
+              vote={voting ? { mine: message.votes?.me === index, count: votesFor(index), closed: Boolean(decision), onVote: () => vote(message, message.votes?.me === index ? -1 : index) } : undefined}
               key={product.id}
               messageId={message.id}
               product={product}
-              onCompare={() => showLocalComparison(message.id, product)}
+              onCompare={message.mart ? undefined : () => showLocalComparison(message.id, product)}
             />
           ))}
+          {voting && !decision && !complete && message.sender === "buyer" && voted > 0 && (
+            <button type="button" onClick={() => decide(message)} className="h-8 w-full rounded-full border border-brand-500/40 text-xs text-brand-200 hover:bg-brand-500/10">
+              Finalize now
+            </button>
+          )}
         </div>
       )}
 

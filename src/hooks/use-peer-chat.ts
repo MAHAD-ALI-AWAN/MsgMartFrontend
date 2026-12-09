@@ -3,8 +3,14 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMessaging } from "@/components/messaging/MessagingProvider";
 import type { ChatMessageItem, ChatThreadItem } from "@/data/chats";
 import { isPeople, MAX_KEPT, newPeerThread, originalId, peerThreadId, preview } from "@/lib/e2ee/apply";
+import { eraseFromBackup } from "@/lib/e2ee/auto-backup";
 import type { MediaInfo, SecureText } from "@/lib/e2ee/engine";
 import { loadMedia, uploadMedia, type MediaTarget } from "@/lib/e2ee/media";
+import { askMart, mentionsMart } from "@/lib/mart";
+import { toSearchImage } from "@/lib/photo";
+import { verdict } from "@/lib/verdict";
+import { aiTool } from "@/lib/ai-tool";
+import { toWav } from "@/lib/wav";
 import { nowTime } from "@/lib/time";
 
 const PRESENCE_MS = 15 * 1000;
@@ -19,7 +25,7 @@ const newMessageId = () => `msg-${crypto.randomUUID()}`;
 const mediaTarget = (thread: ChatThreadItem): MediaTarget =>
   thread.groupId ? `media-group/${thread.groupId}` : `media/${thread.peerId!}`;
 
-type Outgoing = { text: string; media?: MediaInfo; replyTo?: string; forwarded?: boolean };
+type Outgoing = Pick<ChatMessageItem, "mart" | "products"> & { text: string; media?: MediaInfo; replyTo?: string; forwarded?: boolean };
 
 export function usePeerChat(options: {
   setThreads: (update: (prev: ChatThreadItem[]) => ChatThreadItem[]) => void;
@@ -143,17 +149,17 @@ export function usePeerChat(options: {
   const [uploadNote, setUploadNote] = useState("");
 
   /** Encrypts on this device; the server only ever sees ciphertext. */
-  async function deliver(thread: ChatThreadItem, message: Outgoing) {
-    const id = newMessageId();
+  async function deliver(thread: ChatThreadItem, message: Outgoing, id = newMessageId()) {
     const sentAt = Date.now();
     const expiresIn = thread.timer;
     const expiresAt = expiresIn ? sentAt + expiresIn * 1000 : undefined;
     append(thread.id, { id, sender: "buyer", timestamp: nowTime(), sentAt, expiresAt, ...message });
+    const { mart, products, ...plain } = message;
     const mark = (patch: Partial<ChatMessageItem>) =>
       // A receipt may already have moved the ticks further.
       patchMessage(thread.id, id, (m) => (patch.status && m.status ? m : { ...m, ...patch }));
     try {
-      await sendTo(thread, { id, expiresIn, ...message });
+      await sendTo(thread, { id, expiresIn, ...plain, mart: mart && { ...mart, products: products ?? [] } });
       mark({ status: "sent" });
     } catch (error) {
       console.warn("Message not sent:", error);
@@ -169,7 +175,26 @@ export function usePeerChat(options: {
       return Promise.resolve();
     }
     setReplying(null);
-    return deliver(thread, { text, replyTo: replyText });
+    const sent = deliver(thread, { text, replyTo: replyText });
+    if (thread.groupId && !thread.left && mentionsMart(text)) void answerAsMart(thread, text);
+    return sent;
+  }
+
+  const [martNote, setMartNote] = useState<{ threadId: string; text: string } | null>(null);
+
+  /** Only the device that asked calls the AI, so the group gets one answer. */
+  async function answerAsMart(thread: ChatThreadItem, text: string) {
+    setMartNote({ threadId: thread.id, text: "MsgMart is reading the chat..." });
+    try {
+      // A photo shared since the last answer is what they want found.
+      const since = thread.messages.slice(thread.messages.findLastIndex((m) => m.mart) + 1);
+      const photo = since.findLast((m) => m.media?.mime.startsWith("image/") && !m.deleted)?.media;
+      const image = photo ? await toSearchImage(await loadMedia(secure.userKey, photo)).catch(() => undefined) : undefined;
+      await deliver(thread, await askMart(await withVoice(thread), secure.myId, text, image));
+      setMartNote(null);
+    } catch (error) {
+      setMartNote({ threadId: thread.id, text: error instanceof Error ? error.message : "MsgMart could not answer." });
+    }
   }
 
   async function upload(thread: ChatThreadItem, file: File, message: Omit<Outgoing, "media">) {
@@ -195,7 +220,7 @@ export function usePeerChat(options: {
     const failed = thread.messages.find((m) => m.id === messageId);
     if (!failed) return;
     update(thread.id, (t) => ({ ...t, messages: t.messages.filter((m) => m.id !== messageId) }));
-    await deliver(thread, { text: failed.text, media: failed.media, replyTo: failed.replyTo, forwarded: failed.forwarded });
+    await deliver(thread, { text: failed.text, media: failed.media, replyTo: failed.replyTo, forwarded: failed.forwarded, mart: failed.mart, products: failed.products });
   }
 
   function react(message: ChatMessageItem, emoji: string) {
@@ -207,8 +232,58 @@ export function usePeerChat(options: {
     signal(activeThread, { kind: "react", targetId: originalId(message.id), author, emoji: next ?? "" });
   }
 
+  function vote(message: ChatMessageItem, choice: number) {
+    if (!activeThread?.groupId || activeThread.left) return;
+    patchMessage(activeThread.id, message.id, (m) => ({ ...m, votes: { ...m.votes, me: choice } }));
+    const author = message.sender === "buyer" ? secure.myId : message.from!;
+    signal(activeThread, { kind: "vote", targetId: originalId(message.id), author, choice });
+  }
+
+  /** Reads the voice notes since the last answer, once each. */
+  async function withVoice(thread: ChatThreadItem): Promise<ChatThreadItem> {
+    const since = thread.messages.slice(thread.messages.findLastIndex((m) => m.mart && !m.mart.drop && !m.mart.decides) + 1);
+    const notes = since.filter((m) => m.media?.mime.startsWith("audio/") && !m.deleted && !m.transcript).slice(-4);
+    const heard = new Map<string, string>();
+    for (const note of notes) {
+      try {
+        const audio = await toWav(await loadMedia(secure.userKey, note.media!));
+        const { text } = await aiTool<{ text: string }>("transcribe", { audio });
+        if (!text) continue;
+        heard.set(note.id, text);
+        patchMessage(thread.id, note.id, (m) => ({ ...m, transcript: text }));
+      } catch (error) {
+        // The rest of the chat is still worth answering.
+        console.warn("Voice note not read:", error);
+      }
+    }
+    return { ...thread, messages: thread.messages.map((m) => (heard.has(m.id) ? { ...m, transcript: heard.get(m.id) } : m)) };
+  }
+
+  const deciding = useRef(new Set<string>());
+
+  /** Posted by the member who called the AI, so the group gets one result. */
+  async function decide(message: ChatMessageItem) {
+    const thread = activeThread;
+    if (!thread?.groupId || thread.left || message.sender !== "buyer" || !message.mart) return;
+    // The same id every time, so a second copy is dropped by everyone.
+    const id = `msg-decide-${message.id}`;
+    if (deciding.current.has(id) || thread.messages.some((m) => m.id === id)) return;
+    deciding.current.add(id);
+    try {
+      const people = thread.members ?? [];
+      const nameOf = (key: string) => people.find((member) => member.userId === (key === "me" ? secure.myId : Number(key)))?.name || "Member";
+      const result = await verdict(message, people.length, nameOf);
+      if (!result) return;
+      const mart = { summary: message.mart.summary, read: 0, decides: message.id };
+      await deliver(thread, { text: result.text, mart, products: [result.winner] }, id);
+    } finally {
+      deciding.current.delete(id);
+    }
+  }
+
   function remove(message: ChatMessageItem, everyone: boolean) {
     if (!activeThread || !isPeople(activeThread)) return;
+    eraseFromBackup(secure.userKey, { threadId: activeThread.id, messageId: message.id });
     if (everyone) {
       signal(activeThread, { kind: "delete", targetId: message.id, author: secure.myId });
       patchMessage(activeThread.id, message.id, (m) => ({
@@ -247,7 +322,12 @@ export function usePeerChat(options: {
   async function startChat(phone: string) {
     const peer = await secure.lookup(phone);
     const id = peerThreadId(peer.userId);
-    setThreads((prev) => (prev.some((t) => t.id === id) ? prev : [...prev, { ...newPeerThread(peer.userId, peer.phone), lastAt: Date.now() }]));
+    const timer = settings.defaultTimer ?? 0;
+    const fresh = !messaging.threads.some((t) => t.id === id);
+    const thread = { ...newPeerThread(peer.userId, peer.phone), lastAt: Date.now(), timer: timer || undefined };
+    setThreads((prev) => (prev.some((t) => t.id === id) ? prev : [...prev, thread]));
+    // A new chat starts with my default timer, and the other side is told, as in WhatsApp.
+    if (fresh && timer) signal(thread, { kind: "timer", expiresIn: timer });
     return id;
   }
 
@@ -275,6 +355,8 @@ export function usePeerChat(options: {
     forward,
     resend,
     react,
+    vote,
+    decide,
     remove,
     replyText,
     startReply: (message: ChatMessageItem) => {
@@ -290,7 +372,7 @@ export function usePeerChat(options: {
       setEditing({ threadId: activeThread.id, id: message.id });
     },
     cancelEdit: () => setEditing(null),
-    uploadNote,
+    uploadNote: uploadNote || (martNote && martNote.threadId === activeThread?.id ? martNote.text : ""),
     statusLine: groupLine ?? (typing ? "typing..." : (presence?.peerId === peerId && presence?.text) || "End-to-end encrypted"),
     typing,
   };

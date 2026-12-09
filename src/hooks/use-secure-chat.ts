@@ -23,6 +23,8 @@ export interface LinkedDevice {
   deviceId: string;
   approved: boolean;
   label: string;
+  /** Left by a waiting device that scanned one of my one-time codes. */
+  linkProof?: string;
   deviceKeys: { keys?: Record<string, string> };
 }
 
@@ -36,6 +38,38 @@ export async function linkCode(identityKey: string) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identityKey)));
   return String(hash.slice(0, 4).reduce((total, byte) => total * 256 + byte, 0) % 1_000_000).padStart(6, "0");
 }
+
+const LINK_PREFIX = "MSGMART-LINK:";
+
+/** What a waiting device shows as a QR code: its id and its identity key. */
+export function linkQr(deviceId: string, identityKey: string) {
+  return `${LINK_PREFIX}${deviceId}:${identityKey}`;
+}
+
+export function parseLinkQr(text: string): { deviceId: string; identityKey: string } | null {
+  const match = new RegExp(`^${LINK_PREFIX}([A-Za-z0-9]{8,64}):([A-Za-z0-9+/=]{20,100})$`).exec(text.trim());
+  return match ? { deviceId: match[1], identityKey: match[2] } : null;
+}
+
+const INVITE_PREFIX = "MSGMART-INVITE:";
+const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/** A linked device shows this one-time secret; a new device scans it. */
+export function newInvite() {
+  return `${INVITE_PREFIX}${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
+}
+
+export const isInviteQr = (text: string) => /^MSGMART-INVITE:[A-Za-z0-9_-]{43}$/.test(text.trim());
+
+/** Proves a device saw the code, tied to that device's own keys. Only the code's owner can check it. */
+export async function linkProof(invite: string, deviceId: string, identityKey: string) {
+  const secret = new TextEncoder().encode(invite.trim().slice(INVITE_PREFIX.length));
+  const key = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`msgmart-link-proof:${deviceId}:${identityKey}`));
+  return base64url(new Uint8Array(mac));
+}
+
+const identityOf = (device: LinkedDevice) => device.deviceKeys.keys?.[`curve25519:${device.deviceId}`] ?? "";
 
 function deviceLabel() {
   const agent = navigator.userAgent;
@@ -69,6 +103,10 @@ export function useSecureChat(
   const [attempt, setAttempt] = useState(0);
   const messenger = useRef<SecureMessenger | null>(null);
   const [code, setCode] = useState("");
+  /** While waiting to be linked: what the QR code holds. */
+  const [qr, setQr] = useState("");
+  /** While waiting to be linked: this device, for answering a scanned code. */
+  const waitingAs = useRef<{ deviceId: string; identityKey: string } | null>(null);
   const latest = useRef({ setThreads, openThreadId, onEffects });
   useEffect(() => {
     latest.current = { setThreads, openThreadId, onEffects };
@@ -128,6 +166,8 @@ export function useSecureChat(
           return;
         }
         setCode(await linkCode(client.identityKey));
+        setQr(linkQr(deviceId, client.identityKey));
+        waitingAs.current = { deviceId, identityKey: client.identityKey };
         setStatus("pending");
         await sleep(RETRY_MS);
       }
@@ -224,21 +264,61 @@ export function useSecureChat(
     return messenger.current;
   };
 
+  const approveDevice = async (device: LinkedDevice) => {
+    const signature = await client().approval(device.deviceId, device.deviceKeys.keys?.[`curve25519:${device.deviceId}`] ?? "");
+    await messagesApi(`devices/${device.deviceId}`, { action: "approve", by: client().deviceId, signature });
+  };
+
+  /** Links the device whose QR code was scanned, if it is one of mine waiting with that very key. */
+  const approveScanned = async (text: string) => {
+    if (isInviteQr(text)) throw new Error("That code is from a linked device. Scan it with the new device instead.");
+    const scanned = parseLinkQr(text);
+    if (!scanned) throw new Error("This is not a MsgMart link code.");
+    const device = (await messagesApi<Me>("me")).devices.find((item) => item.deviceId === scanned.deviceId);
+    if (!device || device.deviceKeys.keys?.[`curve25519:${device.deviceId}`] !== scanned.identityKey) {
+      throw new Error("No device signed in with your number is showing this code. Sign in there with your number first.");
+    }
+    if (device.approved) return device;
+    await approveDevice(device);
+    return device;
+  };
+
+  /** While showing my one-time code: links a waiting device that proved it scanned it. */
+  const approveByInvite = async (invite: string) => {
+    for (const device of (await messagesApi<Me>("me")).devices) {
+      if (device.approved || !device.linkProof) continue;
+      if (device.linkProof !== (await linkProof(invite, device.deviceId, identityOf(device)))) continue;
+      await approveDevice(device);
+      return device;
+    }
+    return null;
+  };
+
+  /** On a waiting device: answers a linked device's one-time code. */
+  const answerInvite = async (text: string) => {
+    if (parseLinkQr(text)) throw new Error("That code is from a device waiting to be linked. Scan it with a linked device instead.");
+    if (!isInviteQr(text)) throw new Error("This is not a MsgMart link code.");
+    const me = waitingAs.current;
+    if (!me) throw new Error("This device is not waiting to be linked.");
+    await messagesApi(`devices/${me.deviceId}`, { action: "proof", proof: await linkProof(text, me.deviceId, me.identityKey) });
+  };
+
   return {
     status: signedIn ? status : ("signed-out" as const),
     userKey,
     myId,
     typing,
     code,
+    qr,
     relink,
     useOnlyThis,
     deviceId: () => messenger.current?.deviceId,
     /** My own devices, linked or waiting. */
     devices: async () => (await messagesApi<Me>("me")).devices,
-    approveDevice: async (device: LinkedDevice) => {
-      const signature = await client().approval(device.deviceId, device.deviceKeys.keys?.[`curve25519:${device.deviceId}`] ?? "");
-      await messagesApi(`devices/${device.deviceId}`, { action: "approve", by: client().deviceId, signature });
-    },
+    approveDevice,
+    approveScanned,
+    approveByInvite,
+    answerInvite,
     removeDevice: (deviceId: string) => messagesApi(`devices/${deviceId}`, { action: "remove" }),
     send: async (peerId: number, event: Omit<SecureText, "id" | "sentAt"> & { id?: string }, options?: SendOptions) =>
       client().send(peerId, { ...newEvent(), ...event }, options),

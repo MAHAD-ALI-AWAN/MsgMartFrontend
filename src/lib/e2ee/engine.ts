@@ -2,6 +2,7 @@
 // Only public keys and ciphertext ever leave this file. The encryption library and
 // the server calls are passed in, so the same code can be tested outside a browser.
 import type * as Sdk from "@matrix-org/matrix-sdk-crypto-wasm";
+import type { MartAnswer } from "@/lib/mart";
 
 /** Calls a messaging route; GET when there is no body. */
 export type Api = <T>(path: string, body?: unknown) => Promise<T>;
@@ -31,7 +32,7 @@ export interface SecureText {
   id: string;
   sentAt: string;
   /** A plain message when absent. */
-  kind?: "receipt" | "typing" | "call" | "delete" | "react" | "edit" | "status" | "status-delete" | "status-view" | "timer";
+  kind?: "receipt" | "typing" | "call" | "delete" | "react" | "edit" | "status" | "status-delete" | "status-view" | "timer" | "vote";
   text?: string;
   media?: MediaInfo;
   replyTo?: string;
@@ -47,7 +48,11 @@ export interface SecureText {
   /** Set on the copy to my own devices: which chat it belongs to. */
   mirror?: { peerId?: number; groupId?: string; phone?: string };
   emoji?: string;
+  /** For a vote: the product chosen, or -1 to take it back. */
+  choice?: number;
   call?: CallSignal;
+  /** The AI's answer, posted by the member who asked. */
+  mart?: MartAnswer;
 }
 
 export interface Received {

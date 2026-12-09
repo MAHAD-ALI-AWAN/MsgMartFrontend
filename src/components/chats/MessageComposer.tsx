@@ -1,47 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Send } from "lucide-react";
+import { Mic, MicOff, Send, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Attachments } from "./Attachments";
 import { EmojiPicker } from "./EmojiPicker";
 import { Input } from "@/components/ui/input";
 import { useIsClient } from "@/lib/local-store";
+import { getRecognitionCtor, transcriptOf, VOICE_LANGS, type SpeechRecognitionLike } from "@/lib/speech";
 import { cn } from "@/lib/utils";
-
-// Minimal Web Speech API typings (not part of the default DOM lib).
-interface SpeechResultLike {
-  0: { transcript: string };
-  isFinal: boolean;
-}
-interface SpeechEventLike {
-  resultIndex: number;
-  results: ArrayLike<SpeechResultLike>;
-}
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((event: SpeechEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-function getRecognitionCtor(): SpeechRecognitionCtor | null {
-  const w = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
-const VOICE_LANGS = [
-  { code: "en-US", label: "EN" },
-  { code: "ur-PK", label: "UR" },
-] as const;
 
 interface MessageComposerProps {
   value: string;
@@ -52,6 +19,8 @@ interface MessageComposerProps {
   voice?: boolean;
   /** Set for chats with people, which can carry files. */
   onFile?: (file: File) => void;
+  /** Set in the AI thread: find the product in a photo. */
+  onPhoto?: (file: File) => void;
 }
 
 export function MessageComposer({
@@ -61,6 +30,7 @@ export function MessageComposer({
   placeholder,
   voice = false,
   onFile,
+  onPhoto,
 }: MessageComposerProps) {
   const hasText = value.trim().length > 0;
   const isClient = useIsClient();
@@ -89,11 +59,7 @@ export function MessageComposer({
     recognition.interimResults = false;
     recognition.continuous = false;
     recognition.onresult = (event) => {
-      let transcript = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-      const text = transcript.trim();
+      const text = transcriptOf(event);
       if (text) onChange(value.trim() ? `${value.trim()} ${text}` : text);
     };
     recognition.onerror = () => {
@@ -110,7 +76,7 @@ export function MessageComposer({
   return (
     <form
       onSubmit={onSubmit}
-      className="shrink-0 border-t border-zinc-800/90 bg-zinc-900/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:py-2.5"
+      className="shrink-0 border-t border-shade-800/90 bg-shade-900/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:py-2.5"
     >
       {voiceError && (
         <p role="alert" className="pb-1.5 text-[11px] text-rose-400">
@@ -120,13 +86,29 @@ export function MessageComposer({
       <div className="flex items-center gap-2">
         {onFile && <EmojiPicker onPick={(emoji) => onChange(value + emoji)} />}
         {onFile && <Attachments onFile={onFile} />}
+        {onPhoto && (
+          <label title="Search by photo" className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-shade-400 focus-within:ring-1 focus-within:ring-brand-500 hover:bg-shade-800 hover:text-white">
+            <ImagePlus className="size-5" />
+            <input
+              type="file"
+              accept="image/*"
+              aria-label="Search by photo"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) onPhoto(file);
+              }}
+            />
+          </label>
+        )}
         <Input
           type="text"
           value={value}
           maxLength={onFile ? 2000 : 500}
           onChange={(e) => onChange(e.target.value)}
           placeholder={listening ? "Listening..." : placeholder}
-          className="h-10 min-w-0 flex-1 rounded-full border-zinc-800 bg-zinc-950 px-4 text-base text-white placeholder:text-zinc-500 focus-visible:border-emerald-500/50 focus-visible:ring-0 sm:text-sm"
+          className="h-10 min-w-0 flex-1 rounded-full border-shade-800 bg-shade-950 px-4 text-base text-white placeholder:text-shade-500 focus-visible:border-brand-500/50 focus-visible:ring-0 sm:text-sm"
         />
 
         {voiceSupported && (
@@ -140,7 +122,7 @@ export function MessageComposer({
                 )
               }
               aria-label={`Voice language: ${voiceLang.label}. Tap to switch`}
-              className="h-8 shrink-0 rounded-full border border-zinc-700 bg-zinc-800 px-2 text-[11px] font-semibold text-zinc-300 hover:bg-zinc-700 disabled:opacity-50"
+              className="h-8 shrink-0 rounded-full border border-shade-700 bg-shade-800 px-2 text-[11px] font-semibold text-shade-300 hover:bg-shade-700 disabled:opacity-50"
             >
               {voiceLang.label}
             </button>
@@ -152,10 +134,10 @@ export function MessageComposer({
               aria-label={listening ? "Stop voice input" : "Start voice input"}
               aria-pressed={listening}
               className={cn(
-                "size-10 shrink-0 rounded-full border-zinc-700 p-0",
+                "size-10 shrink-0 rounded-full border-shade-700 p-0",
                 listening
                   ? "animate-pulse border-rose-500/60 bg-rose-500/15 text-rose-300"
-                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                  : "bg-shade-800 text-shade-300 hover:bg-shade-700"
               )}
             >
               {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
@@ -168,7 +150,7 @@ export function MessageComposer({
           size="icon"
           aria-label="Send message"
           disabled={!hasText}
-          className="size-10 shrink-0 rounded-full bg-emerald-500 p-0 text-zinc-950 hover:bg-emerald-400 disabled:bg-zinc-800 disabled:text-zinc-500"
+          className="size-10 shrink-0 rounded-full bg-brand-500 p-0 text-shade-950 hover:bg-brand-400 disabled:bg-shade-800 disabled:text-shade-500"
         >
           <Send className="size-4" />
         </Button>

@@ -57,23 +57,23 @@ export function HistoryCard({ history }: { history: ChatPriceHistory }) {
   return (
     <Card
       size="sm"
-      className="w-full max-w-md min-w-0 gap-0 border border-zinc-800 bg-zinc-900/95 py-0 text-zinc-100 shadow-md ring-0 sm:max-w-xl"
+      className="w-full max-w-md min-w-0 gap-0 border border-shade-800 bg-shade-900/95 py-0 text-shade-100 shadow-md ring-0 sm:max-w-xl"
     >
       <CardContent className="space-y-3 px-3 py-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
-              <TrendingDown className="size-4 text-emerald-400" />
+              <TrendingDown className="size-4 text-brand-400" />
               Price history · 30 days
             </p>
-            <p className="truncate text-xs text-zinc-400">{productName}</p>
+            <p className="truncate text-xs text-shade-400">{productName}</p>
           </div>
           <Badge
             variant="outline"
             className={cn(
               "h-4 px-1.5 text-[10px]",
               source === "live"
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                ? "border-brand-500/40 bg-brand-500/10 text-brand-300"
                 : "border-amber-500/40 bg-amber-500/10 text-amber-300"
             )}
           >
@@ -88,7 +88,7 @@ export function HistoryCard({ history }: { history: ChatPriceHistory }) {
           className="h-28 w-full"
           preserveAspectRatio="none"
         >
-          <path d={chart.area} className="fill-emerald-500/10" />
+          <path d={chart.area} className="fill-brand-500/10" />
           <path
             d={chart.line}
             fill="none"
@@ -96,13 +96,13 @@ export function HistoryCard({ history }: { history: ChatPriceHistory }) {
             strokeLinejoin="round"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
-            className="stroke-emerald-400"
+            className="stroke-brand-400"
           />
           <circle
             cx={chart.minPoint.x}
             cy={chart.minPoint.y}
             r={3}
-            className="fill-emerald-300"
+            className="fill-brand-300"
           />
           <circle
             cx={chart.lastPoint.x}
@@ -112,7 +112,7 @@ export function HistoryCard({ history }: { history: ChatPriceHistory }) {
           />
         </svg>
 
-        <div className="flex justify-between text-[10px] text-zinc-500">
+        <div className="flex justify-between text-[10px] text-shade-500">
           <span>{formatDay(first.date)}</span>
           <span>{formatDay(last.date)}</span>
         </div>
@@ -123,7 +123,7 @@ export function HistoryCard({ history }: { history: ChatPriceHistory }) {
           <Stat label="30-day high" value={`${currency} ${chart.max.toLocaleString()}`} tone="warn" />
         </div>
 
-        <p className="text-[11px] text-zinc-500">
+        <p className="text-[11px] text-shade-500">
           {change === 0
             ? "Same as 30 days ago."
             : `${change < 0 ? "Down" : "Up"} ${currency} ${Math.abs(change).toLocaleString()} since ${formatDay(first.date)}.`}{" "}
@@ -144,12 +144,12 @@ function Stat({
   tone?: "good" | "warn";
 }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 py-1.5">
-      <p className="text-[10px] text-zinc-500">{label}</p>
+    <div className="rounded-lg border border-shade-800 bg-shade-950/60 px-2 py-1.5">
+      <p className="text-[10px] text-shade-500">{label}</p>
       <p
         className={cn(
           "text-xs font-semibold tabular-nums",
-          tone === "good" && "text-emerald-300",
+          tone === "good" && "text-brand-300",
           tone === "warn" && "text-amber-300",
           !tone && "text-white"
         )}

@@ -18,18 +18,18 @@ export function SecurityCode({ load, name }: { load: () => Promise<string>; name
 
   return (
     <>
-      <Button type="button" variant="ghost" size="icon" onClick={show} aria-label="Security code" className="size-8 text-emerald-400 hover:text-emerald-300">
+      <Button type="button" variant="ghost" size="icon" onClick={show} aria-label="Security code" className="size-8 text-brand-400 hover:text-brand-300">
         <Lock className="size-4" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm border-zinc-800 bg-zinc-950 text-zinc-100">
+        <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">
           <DialogHeader>
             <DialogTitle className="text-base text-white">Security code</DialogTitle>
-            <DialogDescription className="text-sm text-zinc-400">
+            <DialogDescription className="text-sm text-shade-400">
               {`Compare these numbers with ${name}, in person or on a call. If they match, only you two can read this chat. They change when either of you moves to a new device.`}
             </DialogDescription>
           </DialogHeader>
-          <p className="rounded-xl bg-zinc-900 p-4 text-center font-mono text-lg tracking-wider text-white">{code || "..."}</p>
+          <p className="rounded-xl bg-shade-900 p-4 text-center font-mono text-lg tracking-wider text-white">{code || "..."}</p>
         </DialogContent>
       </Dialog>
     </>
