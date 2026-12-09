@@ -553,7 +553,8 @@ export function useChats(initialQuery: string) {
   // Opening a shop from a reel: the shop's chat is selected once the list has it.
   useEffect(() => {
     const wanted = sessionStorage.getItem("msgmart:open-thread");
-    if (!wanted || !threads.some((item) => item.id === wanted)) return;
+    // Shops arrive a moment after the chats, so wait until this one is in the list.
+    if (!wanted || !listed.some((item) => item.id === wanted)) return;
     sessionStorage.removeItem("msgmart:open-thread");
     // eslint-disable-next-line react-hooks/set-state-in-effect
     selectThread(wanted);

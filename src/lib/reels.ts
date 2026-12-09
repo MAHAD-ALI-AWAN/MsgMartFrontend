@@ -13,6 +13,9 @@ export interface Reel {
   caption: string;
   seconds: number;
   views: number;
+  likes: number;
+  comments: number;
+  liked: boolean;
   createdAt: string;
   shop: { id: number; name: string; emoji: string };
   product: { id: number; name: string; price: number; image: string } | null;
@@ -45,6 +48,35 @@ async function answer<T>(response: Response, fallback: string): Promise<T> {
 export async function loadFeed(before?: number) {
   const response = await fetch(`/api/store/reels${before ? `?before=${before}` : ""}`, { headers: auth() });
   return answer<{ reels: Reel[]; next: number | null }>(response, "Reels could not be loaded.");
+}
+
+export interface ReelComment {
+  id: number;
+  author: string;
+  text: string;
+  createdAt: string;
+  mine: boolean;
+  canDelete: boolean;
+  fromShop: boolean;
+}
+
+export async function likeReel(id: number, on: boolean) {
+  const response = await fetch(`/api/store/reels/${id}/like`, { method: on ? "POST" : "DELETE", headers: auth() });
+  return answer<{ liked: boolean; likes: number }>(response, "The like was not saved.");
+}
+
+export async function loadComments(id: number, before?: number) {
+  const response = await fetch(`/api/store/reels/${id}/comments${before ? `?before=${before}` : ""}`, { headers: auth() });
+  return answer<{ comments: ReelComment[]; next: number | null }>(response, "Comments could not be loaded.");
+}
+
+export async function addComment(id: number, text: string) {
+  const response = await fetch(`/api/store/reels/${id}/comments`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  return answer<{ id: number; comments: number }>(response, "The comment was not sent.");
+}
+
+export async function removeComment(commentId: number) {
+  await answer(await fetch(`/api/store/reels/comments/${commentId}`, { method: "DELETE", headers: auth() }), "The comment was not deleted.");
 }
 
 export const countView = (id: number) => void fetch(`/api/store/reels/${id}/view`, { method: "POST", headers: auth() }).catch(() => undefined);
