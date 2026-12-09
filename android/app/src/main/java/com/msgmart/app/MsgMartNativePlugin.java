@@ -81,6 +81,17 @@ public class MsgMartNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Loudspeaker or earpiece for a call. Turning it off also puts the phone's audio back to normal. */
+    @PluginMethod
+    public void setSpeaker(PluginCall call) {
+        android.media.AudioManager audio = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+        boolean on = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        boolean active = Boolean.TRUE.equals(call.getBoolean("inCall", true));
+        audio.setMode(active ? android.media.AudioManager.MODE_IN_COMMUNICATION : android.media.AudioManager.MODE_NORMAL);
+        audio.setSpeakerphoneOn(active && on);
+        call.resolve();
+    }
+
     /** Android 14 and later may need the person to allow the full-screen call page. */
     @PluginMethod
     public void fullScreenAllowed(PluginCall call) {

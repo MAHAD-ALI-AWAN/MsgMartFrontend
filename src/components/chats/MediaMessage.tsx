@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, FileText, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, FileText, Loader2, Pause, Play } from "lucide-react";
 import { mediaKind } from "@/lib/e2ee/crypto-files";
 import type { MediaInfo } from "@/lib/e2ee/engine";
 import { loadMedia } from "@/lib/e2ee/media";
@@ -9,6 +9,85 @@ import { useSession, userKeyOf } from "@/lib/session";
 
 const size = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+const SPEEDS = [1, 1.5, 2];
+const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+/** A voice note: play or pause, a bar to drag, the time, and 1x / 1.5x / 2x. */
+function VoiceNote({ url }: { url: string }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState(0);
+  const [length, setLength] = useState(0);
+  const [speed, setSpeed] = useState(1);
+
+  // A recording made in the browser often reports no length until it has played once.
+  const known = Number.isFinite(length) && length > 0;
+  return (
+    <div className="mb-1 flex w-64 max-w-full items-center gap-2">
+      <audio
+        ref={audio}
+        src={url}
+        preload="metadata"
+        onLoadedMetadata={(event) => setLength(event.currentTarget.duration)}
+        onDurationChange={(event) => setLength(event.currentTarget.duration)}
+        onTimeUpdate={(event) => {
+          setAt(event.currentTarget.currentTime);
+          if (!Number.isFinite(event.currentTarget.duration)) return;
+          setLength(event.currentTarget.duration);
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setAt(0);
+        }}
+      />
+      <button
+        type="button"
+        aria-label={playing ? "Pause voice note" : "Play voice note"}
+        onClick={() => {
+          const element = audio.current;
+          if (!element) return;
+          if (element.paused) void element.play();
+          else element.pause();
+        }}
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-black/25"
+      >
+        {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <input
+          type="range"
+          min={0}
+          max={known ? length : 1}
+          step="any"
+          value={known ? Math.min(at, length) : 0}
+          disabled={!known}
+          aria-label="Position in the voice note"
+          onChange={(event) => {
+            if (audio.current) audio.current.currentTime = Number(event.target.value);
+            setAt(Number(event.target.value));
+          }}
+          className="h-1 w-full accent-current"
+        />
+        <span className="mt-0.5 block text-[10px] tabular-nums opacity-70">{known ? `${time(at)} / ${time(length)}` : time(at)}</span>
+      </div>
+      <button
+        type="button"
+        aria-label={`Speed ${speed}x. Tap to change`}
+        onClick={() => {
+          const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+          setSpeed(next);
+          if (audio.current) audio.current.playbackRate = next;
+        }}
+        className="shrink-0 rounded-full bg-black/25 px-2 py-1 text-[10px] font-semibold"
+      >
+        {speed}x
+      </button>
+    </div>
+  );
+}
 
 /** A received or sent file, decrypted on this device. */
 export function MediaMessage({ media }: { media: MediaInfo }) {
@@ -56,7 +135,7 @@ export function MediaMessage({ media }: { media: MediaInfo }) {
     );
   }
   if (kind === "video") return <video src={url} controls playsInline className="mb-1 max-h-72 w-full rounded-lg" />;
-  if (kind === "audio") return <audio src={url} controls className="mb-1 h-10 w-60 max-w-full" />;
+  if (kind === "audio") return <VoiceNote url={url} />;
   return (
     <a href={url} download={media.name} className="mb-1 flex items-center gap-2 rounded-lg bg-black/20 p-2">
       <FileText className="size-5 shrink-0" />

@@ -51,6 +51,7 @@ interface Active {
   connection?: RTCPeerConnection;
   stream?: MediaStream;
   offer?: string;
+  facing?: "user" | "environment";
   connectedAt?: number;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -219,6 +220,29 @@ export function useCall(options: {
     setCall(null);
   }
 
+  /** Front camera or back camera, without dropping the call. */
+  async function flip() {
+    const current = active.current;
+    const stream = current?.stream;
+    const sender = current?.connection?.getSenders().find((item) => item.track?.kind === "video");
+    if (!current || !stream || !sender) return;
+    const facing = current.facing === "environment" ? "user" : "environment";
+    // Some phones will not open a second camera while the first is on.
+    stream.getVideoTracks().forEach((track) => {
+      track.stop();
+      stream.removeTrack(track);
+    });
+    try {
+      const next = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing } })).getVideoTracks()[0];
+      await sender.replaceTrack(next);
+      stream.addTrack(next);
+      current.facing = facing;
+      setCall((view) => view && { ...view, cameraOff: false, local: new MediaStream(stream.getTracks()) });
+    } catch {
+      setError("The camera could not be switched.");
+    }
+  }
+
   function toggle(kind: "audio" | "video") {
     const tracks = active.current?.stream?.getTracks().filter((track) => track.kind === kind) ?? [];
     tracks.forEach((track) => (track.enabled = !track.enabled));
@@ -233,7 +257,7 @@ export function useCall(options: {
     hangUp(current?.offer ? "declined" : undefined);
   }
 
-  return { call, error, clearError: () => setError(""), start, accept, receive, hangUp: decline, takenElsewhere, toggle };
+  return { call, error, clearError: () => setError(""), start, accept, receive, hangUp: decline, takenElsewhere, toggle, flip };
 }
 
 export type Calls = ReturnType<typeof useCall>;

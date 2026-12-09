@@ -14,6 +14,7 @@ interface LaunchAction {
 export interface MsgMartNative {
   notifyKey(): Promise<{ publicKey: string }>;
   setPreview(options: { enabled: boolean }): Promise<void>;
+  setSpeaker(options: { enabled: boolean; inCall: boolean }): Promise<void>;
   takeLaunchAction(): Promise<LaunchAction>;
   fullScreenAllowed(): Promise<{ allowed: boolean }>;
   openFullScreenSettings(): Promise<void>;

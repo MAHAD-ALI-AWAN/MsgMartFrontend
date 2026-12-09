@@ -1,42 +1,67 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Mic, Paperclip, Square } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Mic, Pause, Paperclip, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const plain = "size-9 shrink-0 rounded-full text-shade-400 hover:bg-shade-800 hover:text-brand-300";
 
-/** Attach a file or record a voice note. */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+/** Attach a file or record a voice note, with a recording bar like a messenger's. */
 export function Attachments({ onFile }: { onFile: (file: File) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
+  const send = useRef(true);
   const [recording, setRecording] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
 
-  async function record() {
-    if (recorder.current) {
-      recorder.current.stop();
-      return;
-    }
+  // Counts only while it is really recording.
+  useEffect(() => {
+    if (!recording || paused) return;
+    const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, [recording, paused]);
+
+  async function start() {
     setError("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const next = new MediaRecorder(stream);
       const parts: Blob[] = [];
+      send.current = true;
       next.ondataavailable = (event) => parts.push(event.data);
       next.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
         recorder.current = null;
         setRecording(false);
+        setPaused(false);
         const type = (next.mimeType || "audio/webm").split(";")[0];
-        if (parts.length) onFile(new File(parts, `Voice note.${type.split("/")[1]}`, { type }));
+        if (send.current && parts.length) onFile(new File(parts, `Voice note.${type.split("/")[1]}`, { type }));
       };
       recorder.current = next;
       next.start();
+      setSeconds(0);
+      setPaused(false);
       setRecording(true);
     } catch {
       setError("Allow the microphone to record.");
     }
+  }
+
+  function finish(keep: boolean) {
+    send.current = keep;
+    recorder.current?.stop();
+  }
+
+  function togglePause() {
+    const current = recorder.current;
+    if (!current) return;
+    if (current.state === "recording") current.pause();
+    else current.resume();
+    setPaused(current.state === "paused");
   }
 
   return (
@@ -55,17 +80,28 @@ export function Attachments({ onFile }: { onFile: (file: File) => void }) {
       <Button type="button" variant="ghost" size="icon" onClick={() => picker.current?.click()} aria-label="Attach a file" className={plain}>
         <Paperclip className="size-4" />
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={record}
-        aria-label={recording ? "Stop and send voice note" : "Record a voice note"}
-        title={error || undefined}
-        className={recording ? "size-9 shrink-0 animate-pulse rounded-full bg-rose-600 text-white" : plain}
-      >
-        {recording ? <Square className="size-4" /> : <Mic className="size-4" />}
+      <Button type="button" variant="ghost" size="icon" onClick={start} aria-label="Record a voice note" title={error || undefined} className={plain}>
+        <Mic className="size-4" />
       </Button>
+
+      {recording && (
+        <div role="group" aria-label="Recording a voice note" className="absolute inset-0 z-20 flex items-center gap-3 bg-shade-900 px-3">
+          <Button type="button" variant="ghost" size="icon" onClick={() => finish(false)} aria-label="Delete recording" className="size-10 shrink-0 rounded-full text-rose-400 hover:bg-shade-800">
+            <Trash2 className="size-5" />
+          </Button>
+          <span className={paused ? "size-2.5 rounded-full bg-shade-500" : "size-2.5 animate-pulse rounded-full bg-rose-500"} />
+          <span className="min-w-12 text-sm tabular-nums text-white" role="timer">
+            {clock(seconds)}
+          </span>
+          <span className="flex-1 truncate text-xs text-shade-400">{paused ? "Paused" : "Recording..."}</span>
+          <Button type="button" variant="ghost" size="icon" onClick={togglePause} aria-label={paused ? "Resume recording" : "Pause recording"} className="size-10 shrink-0 rounded-full text-shade-300 hover:bg-shade-800">
+            {paused ? <Mic className="size-5" /> : <Pause className="size-5" />}
+          </Button>
+          <Button type="button" size="icon" onClick={() => finish(true)} aria-label="Send voice note" className="size-10 shrink-0 rounded-full bg-brand-500 text-shade-950 hover:bg-brand-400">
+            <Send className="size-4" />
+          </Button>
+        </div>
+      )}
     </>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Lock, Mic, MicOff, Phone, PhoneOff, Video, VideoOff, X } from "lucide-react";
+import { Lock, Mic, MicOff, Phone, PhoneOff, RefreshCw, Video, VideoOff, Volume2, X } from "lucide-react";
+import { isNativeApp } from "@/lib/native-push";
+import { MsgMartNativePlugin } from "@/lib/notify-key";
 import type { Calls } from "@/hooks/use-call";
 import { ThreadAvatar } from "@/components/chats/ThreadAvatar";
 import { startTone } from "@/lib/call-tones";
@@ -25,12 +27,34 @@ function Timer({ since }: { since: number }) {
   return <>{`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}</>;
 }
 
+function Option({ label, onClick, active, danger, children }: { label: string; onClick: () => void; active?: boolean; danger?: boolean; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} aria-pressed={active} className="flex flex-col items-center gap-1 text-[11px] text-shade-200">
+      <span className={cn(round, danger ? "bg-rose-600 hover:bg-rose-500" : active ? "bg-white text-shade-950" : "bg-shade-800 hover:bg-shade-700")}>{children}</span>
+      {label}
+    </button>
+  );
+}
+
 const round = "flex size-14 items-center justify-center rounded-full text-white";
 
 /** Full-screen ringing and in-call view. */
 export function CallScreen({ calls, person }: { calls: Calls; person?: { initials: string; image?: string } }) {
-  const { call, error, clearError, accept, hangUp, toggle } = calls;
+  const { call, error, clearError, accept, hangUp, toggle, flip } = calls;
   const phase = call?.phase;
+  const inCall = Boolean(call);
+  const video = Boolean(call?.video);
+  const [speaker, setSpeaker] = useState(false);
+
+  // A video call starts on the loudspeaker, a voice call at the ear; the phone's audio goes back to normal after.
+  useEffect(() => {
+    if (!inCall || !isNativeApp()) return;
+    // Resets the button for each new call.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSpeaker(video);
+    void MsgMartNativePlugin.setSpeaker({ enabled: video, inCall: true }).catch(() => undefined);
+    return () => void MsgMartNativePlugin.setSpeaker({ enabled: false, inCall: false }).catch(() => undefined);
+  }, [inCall, video]);
 
   // "Beep beep" while their phone rings; a ringtone while mine does.
   useEffect(() => {
@@ -102,19 +126,36 @@ export function CallScreen({ calls, person }: { calls: Calls; person?: { initial
             </button>
           </>
         ) : (
-          <>
-            <button type="button" onClick={() => toggle("audio")} aria-label={call.muted ? "Unmute" : "Mute"} className={cn(round, "bg-shade-800 hover:bg-shade-700")}>
+          <div className="flex flex-wrap items-end justify-center gap-4">
+            <Option label={call.muted ? "Unmute" : "Mute"} onClick={() => toggle("audio")} active={call.muted}>
               {call.muted ? <MicOff className="size-6" /> : <Mic className="size-6" />}
-            </button>
-            {call.video && (
-              <button type="button" onClick={() => toggle("video")} aria-label={call.cameraOff ? "Camera on" : "Camera off"} className={cn(round, "bg-shade-800 hover:bg-shade-700")}>
-                {call.cameraOff ? <VideoOff className="size-6" /> : <Video className="size-6" />}
-              </button>
+            </Option>
+            {isNativeApp() && (
+              <Option
+                label="Speaker"
+                active={speaker}
+                onClick={() => {
+                  setSpeaker(!speaker);
+                  void MsgMartNativePlugin.setSpeaker({ enabled: !speaker, inCall: true }).catch(() => undefined);
+                }}
+              >
+                <Volume2 className="size-6" />
+              </Option>
             )}
-            <button type="button" onClick={hangUp} aria-label="End call" className={cn(round, "bg-rose-600 hover:bg-rose-500")}>
+            {call.video && (
+              <>
+                <Option label={call.cameraOff ? "Camera on" : "Camera off"} onClick={() => toggle("video")} active={call.cameraOff}>
+                  {call.cameraOff ? <VideoOff className="size-6" /> : <Video className="size-6" />}
+                </Option>
+                <Option label="Flip" onClick={() => void flip()}>
+                  <RefreshCw className="size-6" />
+                </Option>
+              </>
+            )}
+            <Option label="End" onClick={hangUp} danger>
               <PhoneOff className="size-6" />
-            </button>
-          </>
+            </Option>
+          </div>
         )}
       </div>
     </div>

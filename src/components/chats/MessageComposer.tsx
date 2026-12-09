@@ -83,7 +83,7 @@ export function MessageComposer({
           {voiceError}
         </p>
       )}
-      <div className="flex items-center gap-2">
+      <div className="relative flex items-center gap-2">
         {onFile && <EmojiPicker onPick={(emoji) => onChange(value + emoji)} />}
         {onFile && <Attachments onFile={onFile} />}
         {onPhoto && (
