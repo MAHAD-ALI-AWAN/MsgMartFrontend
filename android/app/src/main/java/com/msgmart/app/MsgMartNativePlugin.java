@@ -38,7 +38,13 @@ public class MsgMartNativePlugin extends Plugin {
         intent.removeExtra(EXTRA_URL);
         intent.removeExtra(EXTRA_ANSWER);
         // A page already running is told at once; a page starting up asks with takeLaunchAction.
-        if (instance != null && instance.hasListeners("launchAction")) instance.notifyListeners("launchAction", action(), true);
+        if (instance != null && instance.hasListeners("launchAction")) {
+            instance.notifyListeners("launchAction", action(), true);
+            // Told once: the page that reloads next must not be told again.
+            pendingUrl = null;
+            pendingAnswer = false;
+            pendingDecline = false;
+        }
     }
 
     private static JSObject action() {

@@ -34,7 +34,9 @@ export function startNativePush() {
     const open = ({ url, decline }: { url?: string; decline?: boolean }) => {
       // The call page says no for the person as soon as the call shows up.
       if (decline) sessionStorage.setItem("msgmart:decline-call", String(Date.now()));
-      if (url?.startsWith("/")) window.location.assign(url.replace(/\/?$/, "/"));
+      const target = url?.replace(/\/?$/, "/");
+      // Already there: no reload, which would also drop the call that is ringing.
+      if (target?.startsWith("/") && window.location.pathname !== target) window.location.assign(target);
     };
     const { MsgMartNativePlugin } = await import("@/lib/notify-key");
     await MsgMartNativePlugin.addListener("launchAction", open);
