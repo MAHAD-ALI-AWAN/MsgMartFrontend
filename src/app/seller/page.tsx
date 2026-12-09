@@ -7,6 +7,7 @@ import { Card, PageShell } from "@/components/PageShell";
 import { ProductArt } from "@/components/store/ProductArt";
 import { Coupons } from "@/components/seller/Coupons";
 import { Look } from "@/components/seller/Look";
+import { Reels } from "@/components/seller/Reels";
 import { Reviews } from "@/components/seller/Reviews";
 import { AiWriter } from "@/components/seller/AiWriter";
 import { Wishes } from "@/components/seller/Wishes";
@@ -25,11 +26,12 @@ import { cn } from "@/lib/utils";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
-type Tab = "home" | "messages" | "products" | "orders" | "returns" | "coupons" | "look" | "reviews" | "money" | "shop";
+type Tab = "home" | "messages" | "products" | "reels" | "orders" | "returns" | "coupons" | "look" | "reviews" | "money" | "shop";
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "home", label: "Dashboard" },
   { id: "messages", label: "Messages" },
   { id: "products", label: "Products" },
+  { id: "reels", label: "Reels" },
   { id: "orders", label: "Orders" },
   { id: "returns", label: "Returns" },
   { id: "coupons", label: "Coupons" },
@@ -688,6 +690,7 @@ function Console() {
       {tab === "home" && <Home stats={stats} onTab={setTab} />}
       {tab === "messages" && <Messages onRead={refreshStats} />}
       {tab === "products" && <Products />}
+      {tab === "reels" && <Reels />}
       {tab === "orders" && <Orders />}
       {tab === "returns" && <Returns />}
       {tab === "coupons" && <Coupons />}

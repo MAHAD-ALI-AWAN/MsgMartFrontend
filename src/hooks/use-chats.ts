@@ -550,6 +550,15 @@ export function useChats(initialQuery: string) {
     updateThread(threadId, (t) => ({ ...t, unreadCount: 0 }));
   }
 
+  // Opening a shop from a reel: the shop's chat is selected once the list has it.
+  useEffect(() => {
+    const wanted = sessionStorage.getItem("msgmart:open-thread");
+    if (!wanted || !threads.some((item) => item.id === wanted)) return;
+    sessionStorage.removeItem("msgmart:open-thread");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    selectThread(wanted);
+  });
+
   // An answer typed into the phone's notification: opens that chat and sends it once messaging is ready.
   useEffect(() => {
     const raw = sessionStorage.getItem("msgmart:reply");
