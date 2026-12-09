@@ -12,12 +12,22 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle state) {
         registerPlugin(MsgMartNativePlugin.class);
         super.onCreate(state);
+        stopRinging(getIntent());
         MsgMartNativePlugin.remember(getIntent());
+    }
+
+    /** Answer or Decline was pressed on the call notification: it must stop ringing now. */
+    private void stopRinging(Intent intent) {
+        if (intent != null && (intent.getBooleanExtra(MsgMartNativePlugin.EXTRA_ANSWER, false) || intent.getBooleanExtra(MsgMartNativePlugin.EXTRA_DECLINE, false))) {
+            NativeNotifications.dismissCall(this);
+            IncomingCallActivity.close();
+        }
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        stopRinging(intent);
         MsgMartNativePlugin.remember(intent);
     }
 

@@ -69,6 +69,11 @@ export function CallScreen({ calls, person }: { calls: Calls; person?: { initial
     void MsgMartNativePlugin.setAudioRoute({ route: next, inCall: true, video }).catch(() => undefined);
   }
 
+  // Once the call is no longer ringing here, the phone's own ringing notification goes too.
+  useEffect(() => {
+    if (phase !== "incoming" && isNativeApp()) void MsgMartNativePlugin.dismissCall().catch(() => undefined);
+  }, [phase]);
+
   // "Beep beep" while their phone rings; a ringtone while mine does.
   useEffect(() => {
     if (phase !== "ringing" && phase !== "incoming") return;

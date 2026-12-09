@@ -103,6 +103,14 @@ public class MsgMartNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** The call was dealt with in the app (answered, declined, ended, or taken on another device). */
+    @PluginMethod
+    public void dismissCall(PluginCall call) {
+        NativeNotifications.dismissCall(getContext());
+        IncomingCallActivity.close();
+        call.resolve();
+    }
+
     @PluginMethod
     public void getPreview(PluginCall call) {
         JSObject result = new JSObject();

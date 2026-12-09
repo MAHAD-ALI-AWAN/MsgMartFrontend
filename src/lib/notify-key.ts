@@ -17,6 +17,7 @@ export interface LaunchAction {
 export interface MsgMartNative {
   notifyKey(): Promise<{ publicKey: string }>;
   setPreview(options: { enabled: boolean }): Promise<void>;
+  dismissCall(): Promise<void>;
   getPreview(): Promise<{ enabled: boolean }>;
   audioRoutes(): Promise<{ bluetooth: boolean }>;
   setAudioRoute(options: { route: "earpiece" | "speaker" | "bluetooth"; inCall: boolean; video?: boolean }): Promise<void>;
