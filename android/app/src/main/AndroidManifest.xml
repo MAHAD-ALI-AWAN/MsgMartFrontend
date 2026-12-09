@@ -34,7 +34,6 @@
             android:turnScreenOn="true"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
-        <receiver android:name=".CallActionReceiver" android:exported="false" />
 
         <!-- Takes the place of the push plugin's own service, which it still feeds. -->
         <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />

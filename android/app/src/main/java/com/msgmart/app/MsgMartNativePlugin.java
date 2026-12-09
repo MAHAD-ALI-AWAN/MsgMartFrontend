@@ -16,10 +16,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class MsgMartNativePlugin extends Plugin {
     static final String EXTRA_URL = "msgmart_url";
     static final String EXTRA_ANSWER = "msgmart_answer";
+    static final String EXTRA_DECLINE = "msgmart_decline";
 
     private static MsgMartNativePlugin instance;
     private static String pendingUrl;
     private static boolean pendingAnswer;
+    private static boolean pendingDecline;
 
     @Override
     public void load() {
@@ -31,6 +33,8 @@ public class MsgMartNativePlugin extends Plugin {
         if (intent == null || !intent.hasExtra(EXTRA_URL)) return;
         pendingUrl = intent.getStringExtra(EXTRA_URL);
         pendingAnswer = intent.getBooleanExtra(EXTRA_ANSWER, false);
+        pendingDecline = intent.getBooleanExtra(EXTRA_DECLINE, false);
+        intent.removeExtra(EXTRA_DECLINE);
         intent.removeExtra(EXTRA_URL);
         intent.removeExtra(EXTRA_ANSWER);
         // A page already running is told at once; a page starting up asks with takeLaunchAction.
@@ -41,6 +45,7 @@ public class MsgMartNativePlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("url", pendingUrl);
         result.put("answer", pendingAnswer);
+        result.put("decline", pendingDecline);
         return result;
     }
 
@@ -49,6 +54,7 @@ public class MsgMartNativePlugin extends Plugin {
         JSObject result = pendingUrl == null ? new JSObject() : action();
         pendingUrl = null;
         pendingAnswer = false;
+        pendingDecline = false;
         call.resolve(result);
     }
 

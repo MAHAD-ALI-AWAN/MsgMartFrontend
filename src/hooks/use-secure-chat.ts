@@ -5,6 +5,7 @@ import { applyIncoming, type Effects } from "@/lib/e2ee/apply";
 import type { SecureMessenger, SecureText, SendOptions } from "@/lib/e2ee/engine";
 import { readStored, writeStored } from "@/lib/local-store";
 import { showNotification } from "@/lib/notify";
+import { publishNotifyKey } from "@/lib/notify-key";
 import { storeKey, useSession, userKeyOf } from "@/lib/session";
 
 export type SecureStatus =
@@ -179,6 +180,8 @@ export function useSecureChat(
       messenger.current = client;
       setMyId(me.userId);
       setStatus("ready");
+      // Every start, so a phone that updated the app also gets its notification key onto the server.
+      void publishNotifyKey(deviceId);
 
       const round = async () => {
         const { replaced, messages } = await client.receive();

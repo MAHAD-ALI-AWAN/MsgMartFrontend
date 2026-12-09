@@ -142,6 +142,15 @@ function useMessagingValue() {
   });
 
   const sync = useRef(syncGroups);
+  // The Decline button of the phone's call screen: say no as soon as that call has shown up.
+  useEffect(() => {
+    if (calls.call?.phase !== "incoming") return;
+    const at = Number(sessionStorage.getItem("msgmart:decline-call") ?? 0);
+    if (!at) return;
+    sessionStorage.removeItem("msgmart:decline-call");
+    if (Date.now() - at < 60_000) calls.hangUp();
+  }, [calls]);
+
   useEffect(() => {
     secureRef.current = secure;
     latestThreads.current = threads;

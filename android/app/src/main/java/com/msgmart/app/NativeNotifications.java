@@ -50,10 +50,15 @@ final class NativeNotifications {
 
     /** Opens the app (and, for a call, answers it) when the notification is tapped. */
     private static PendingIntent openApp(Context context, int code, String url, boolean answer) {
+        return openApp(context, code, url, answer, false);
+    }
+
+    private static PendingIntent openApp(Context context, int code, String url, boolean answer, boolean decline) {
         Intent intent = new Intent(context, MainActivity.class)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(MsgMartNativePlugin.EXTRA_URL, url)
-            .putExtra(MsgMartNativePlugin.EXTRA_ANSWER, answer);
+            .putExtra(MsgMartNativePlugin.EXTRA_ANSWER, answer)
+            .putExtra(MsgMartNativePlugin.EXTRA_DECLINE, decline);
         return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -78,7 +83,8 @@ final class NativeNotifications {
         PendingIntent screen = PendingIntent.getActivity(
             context, CALL_ID, new Intent(context, IncomingCallActivity.class).putExtra("name", name).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent decline = PendingIntent.getBroadcast(context, CALL_ID, new Intent(context, CallActionReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // Declining must tell the caller, which only the app can do, so it opens briefly to say no.
+        PendingIntent decline = openApp(context, CALL_ID + 2, "/chats/", false, true);
         Notification notification = new NotificationCompat.Builder(context, CHANNEL_CALLS)
             .setSmallIcon(R.drawable.ic_stat_msgmart)
             .setContentTitle(name)

@@ -8,6 +8,7 @@ import { getAccessToken } from "@/lib/session";
 interface LaunchAction {
   url?: string;
   answer?: boolean;
+  decline?: boolean;
 }
 
 export interface MsgMartNative {
@@ -54,7 +55,8 @@ async function keysOf(userId: number) {
   } catch {
     // No previews this time.
   }
-  cache.set(userId, { at: Date.now(), keys });
+  // A phone that has no key yet may get one soon, so an empty answer is not kept long.
+  cache.set(userId, { at: Object.keys(keys).length ? Date.now() : Date.now() - FRESH_MS + 15_000, keys });
   return keys;
 }
 

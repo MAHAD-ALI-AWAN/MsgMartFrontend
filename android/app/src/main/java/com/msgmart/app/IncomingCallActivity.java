@@ -61,7 +61,7 @@ public class IncomingCallActivity extends Activity {
         root.addView(buttons, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         setContentView(root);
 
-        decline.setOnClickListener(view -> end());
+        decline.setOnClickListener(view -> decline());
         answer.setOnClickListener(view -> answer());
         // The call stops ringing after 45 seconds, so the page goes too.
         handler.postDelayed(this::end, 45_000);
@@ -76,6 +76,17 @@ public class IncomingCallActivity extends Activity {
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra(MsgMartNativePlugin.EXTRA_URL, "/chats/")
                 .putExtra(MsgMartNativePlugin.EXTRA_ANSWER, true)
+        );
+        finish();
+    }
+
+    private void decline() {
+        NativeNotifications.dismissCall(this);
+        startActivity(
+            new Intent(this, MainActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(MsgMartNativePlugin.EXTRA_URL, "/chats/")
+                .putExtra(MsgMartNativePlugin.EXTRA_DECLINE, true)
         );
         finish();
     }

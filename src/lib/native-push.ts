@@ -31,7 +31,9 @@ export function startNativePush() {
     });
     await PushNotifications.addListener("registrationError", () => undefined);
     // A chat or call notification built by the app itself opens the right page when tapped.
-    const open = ({ url }: { url?: string }) => {
+    const open = ({ url, decline }: { url?: string; decline?: boolean }) => {
+      // The call page says no for the person as soon as the call shows up.
+      if (decline) sessionStorage.setItem("msgmart:decline-call", String(Date.now()));
       if (url?.startsWith("/")) window.location.assign(url.replace(/\/?$/, "/"));
     };
     const { MsgMartNativePlugin } = await import("@/lib/notify-key");
