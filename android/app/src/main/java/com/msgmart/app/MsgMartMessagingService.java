@@ -19,7 +19,7 @@ public class MsgMartMessagingService extends FirebaseMessagingService {
         if ("message".equals(type) || "call".equals(type) || "call-end".equals(type)) {
             // With the app open, it shows the message or the call itself.
             if ("call-end".equals(type)) {
-                NativeNotifications.callEnded(this, data.get("name"), data.get("from"));
+                NativeNotifications.callEnded(this, data.get("name"), data.get("peer"));
                 return;
             }
             if (MainActivity.visible) return;
@@ -32,7 +32,7 @@ public class MsgMartMessagingService extends FirebaseMessagingService {
                     String preview = NotificationKeys.decrypt(data.get("preview"));
                     if (preview != null && !preview.isEmpty()) body = preview;
                 }
-                NativeNotifications.showMessage(this, data.get("title"), body, data.get("url"), data.get("from"), data.get("group"));
+                NativeNotifications.showMessage(this, data.get("title"), body, data.get("url"), data.get("peer"), data.get("group"));
             }
             return;
         }
