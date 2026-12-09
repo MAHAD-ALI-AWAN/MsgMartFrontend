@@ -1,6 +1,7 @@
 // Keeps the server's copy of the alerts, so drops are pushed while the app is closed.
 import type { PriceAlert } from "@/data/chats";
 import { notifyPermission } from "@/lib/notify";
+import { isNativeApp, registerNativePush, stopNativePush } from "@/lib/native-push";
 import { getAccessToken } from "@/lib/session";
 
 function call(path: string, method: string, token: string, body?: unknown) {
@@ -14,6 +15,7 @@ function call(path: string, method: string, token: string, body?: unknown) {
 /** Tells the server where to push for this buyer. False when push is off or not allowed. */
 export async function registerPush(): Promise<boolean> {
   const token = getAccessToken();
+  if (token && isNativeApp()) return registerNativePush();
   if (!token || notifyPermission() !== "granted" || !("PushManager" in window)) return false;
   const registration = await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
@@ -48,6 +50,7 @@ export async function syncPush(alerts: PriceAlert[]): Promise<{ url: string; pri
 
 /** Called on logout, so this device stops getting that buyer's alerts. */
 export async function stopPush() {
+  if (isNativeApp()) return stopNativePush();
   const token = getAccessToken();
   const registration = await navigator.serviceWorker?.getRegistration();
   const subscription = await registration?.pushManager?.getSubscription();

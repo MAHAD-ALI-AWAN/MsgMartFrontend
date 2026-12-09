@@ -1,0 +1,59 @@
+// Notifications inside the Android app go through Firebase (the browser's web push does not work in it).
+import { Capacitor } from "@capacitor/core";
+import { getAccessToken } from "@/lib/session";
+
+const TOKEN_KEY = "msgmart:fcm-token";
+const PERMISSION_KEY = "msgmart:native-push";
+
+export const isNativeApp = () => typeof window !== "undefined" && Capacitor.isNativePlatform();
+
+/** What the phone said last time, so the settings screens can read it without waiting. */
+export const nativePermission = () => (localStorage.getItem(PERMISSION_KEY) as "granted" | "denied" | null) ?? "default";
+
+function send(method: "POST" | "DELETE", token: string) {
+  return fetch("/api/push/device", {
+    method,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
+    body: JSON.stringify({ token }),
+  });
+}
+
+let started: Promise<void> | undefined;
+
+/** Listens for Firebase's token and for taps on a notification. Safe to call again. */
+export function startNativePush() {
+  if (!isNativeApp()) return Promise.resolve();
+  started ??= (async () => {
+    const { PushNotifications } = await import("@capacitor/push-notifications");
+    await PushNotifications.addListener("registration", ({ value }) => {
+      localStorage.setItem(TOKEN_KEY, value);
+      if (getAccessToken()) void send("POST", value).catch(() => undefined);
+    });
+    await PushNotifications.addListener("registrationError", () => undefined);
+    await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
+      const url = (notification.data as { url?: string } | undefined)?.url;
+      // The app's pages are folders, so the address ends with a slash.
+      if (url?.startsWith("/")) window.location.assign(url.replace(/\/?$/, "/"));
+    });
+  })();
+  return started;
+}
+
+/** Asks the phone's permission once, then gives this phone's token to the server. False when not allowed. */
+export async function registerNativePush(): Promise<boolean> {
+  await startNativePush();
+  const { PushNotifications } = await import("@capacitor/push-notifications");
+  let { receive } = await PushNotifications.checkPermissions();
+  if (receive === "prompt" || receive === "prompt-with-rationale") receive = (await PushNotifications.requestPermissions()).receive;
+  localStorage.setItem(PERMISSION_KEY, receive === "granted" ? "granted" : "denied");
+  if (receive !== "granted") return false;
+  // The token arrives through the listener above.
+  await PushNotifications.register();
+  return true;
+}
+
+/** Called on logout: this phone stops getting that buyer's notifications. */
+export async function stopNativePush() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token && getAccessToken()) await send("DELETE", token).catch(() => undefined);
+}

@@ -5,6 +5,7 @@ import { useSettings } from "@/hooks/use-social";
 import { useAlerts } from "@/hooks/use-user-data";
 import { useIsClient } from "@/lib/local-store";
 import { NOTIFY_CHANGED } from "@/lib/notify";
+import { startNativePush } from "@/lib/native-push";
 import { syncPush } from "@/lib/push";
 import { useSession } from "@/lib/session";
 
@@ -20,6 +21,7 @@ export function ServiceWorker() {
   const signature = JSON.stringify(watching.map((alert) => [alert.sourceUrl, alert.targetPrice]));
 
   useEffect(() => {
+    void startNativePush();
     navigator.serviceWorker?.register("/sw.js").catch(() => undefined);
     window.addEventListener(NOTIFY_CHANGED, onPermission);
     return () => window.removeEventListener(NOTIFY_CHANGED, onPermission);
