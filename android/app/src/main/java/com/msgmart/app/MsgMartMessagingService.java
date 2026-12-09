@@ -16,8 +16,12 @@ public class MsgMartMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(@NonNull RemoteMessage message) {
         Map<String, String> data = message.getData();
         String type = data.get("type");
-        if ("message".equals(type) || "call".equals(type)) {
+        if ("message".equals(type) || "call".equals(type) || "call-end".equals(type)) {
             // With the app open, it shows the message or the call itself.
+            if ("call-end".equals(type)) {
+                NativeNotifications.callEnded(this, data.get("name"), data.get("from"));
+                return;
+            }
             if (MainActivity.visible) return;
             if ("call".equals(type)) {
                 String name = data.get("name");
@@ -28,7 +32,7 @@ public class MsgMartMessagingService extends FirebaseMessagingService {
                     String preview = NotificationKeys.decrypt(data.get("preview"));
                     if (preview != null && !preview.isEmpty()) body = preview;
                 }
-                NativeNotifications.showMessage(this, data.get("title"), body, data.get("url"));
+                NativeNotifications.showMessage(this, data.get("title"), body, data.get("url"), data.get("from"), data.get("group"));
             }
             return;
         }

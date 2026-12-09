@@ -18,11 +18,20 @@ import android.widget.TextView;
 
 /** The full-screen "Answer / Decline" page, shown over the lock screen. The ringing is the notification's. */
 public class IncomingCallActivity extends Activity {
+    private static IncomingCallActivity current;
+
+    /** Closes the page when the caller hangs up. */
+    static void close() {
+        IncomingCallActivity page = current;
+        if (page != null) page.runOnUiThread(page::finish);
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        current = this;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
@@ -98,6 +107,7 @@ public class IncomingCallActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (current == this) current = null;
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }

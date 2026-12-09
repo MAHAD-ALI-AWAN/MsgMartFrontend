@@ -17,6 +17,9 @@ export function Attachments({ onFile }: { onFile: (file: File) => void }) {
   const [paused, setPaused] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
+  const analyser = useRef<AnalyserNode | null>(null);
+  const context = useRef<AudioContext | null>(null);
+  const [levels, setLevels] = useState<number[]>([]);
 
   // Counts only while it is really recording.
   useEffect(() => {
@@ -25,16 +28,41 @@ export function Attachments({ onFile }: { onFile: (file: File) => void }) {
     return () => clearInterval(timer);
   }, [recording, paused]);
 
+  // The loudness of the voice, many times a second, drawn as bars.
+  useEffect(() => {
+    if (!recording || paused) return;
+    const samples = new Uint8Array(512);
+    const timer = setInterval(() => {
+      const node = analyser.current;
+      if (!node) return;
+      node.getByteTimeDomainData(samples);
+      let peak = 0;
+      for (const value of samples) peak = Math.max(peak, Math.abs(value - 128));
+      setLevels((prev) => [...prev.slice(-59), Math.min(1, peak / 80)]);
+    }, 80);
+    return () => clearInterval(timer);
+  }, [recording, paused]);
+
   async function start() {
     setError("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const next = new MediaRecorder(stream);
+      const audio = new AudioContext();
+      const source = audio.createMediaStreamSource(stream);
+      const node = audio.createAnalyser();
+      node.fftSize = 1024;
+      source.connect(node);
+      analyser.current = node;
+      context.current = audio;
       const parts: Blob[] = [];
       send.current = true;
       next.ondataavailable = (event) => parts.push(event.data);
       next.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
+        void context.current?.close().catch(() => undefined);
+        context.current = null;
+        analyser.current = null;
         recorder.current = null;
         setRecording(false);
         setPaused(false);
@@ -44,6 +72,7 @@ export function Attachments({ onFile }: { onFile: (file: File) => void }) {
       recorder.current = next;
       next.start();
       setSeconds(0);
+      setLevels([]);
       setPaused(false);
       setRecording(true);
     } catch {
@@ -93,7 +122,15 @@ export function Attachments({ onFile }: { onFile: (file: File) => void }) {
           <span className="min-w-12 text-sm tabular-nums text-white" role="timer">
             {clock(seconds)}
           </span>
-          <span className="flex-1 truncate text-xs text-shade-400">{paused ? "Paused" : "Recording..."}</span>
+          <div className="flex h-8 min-w-0 flex-1 items-center justify-end gap-[2px] overflow-hidden" aria-hidden="true">
+            {levels.map((level, index) => (
+              <span
+                key={index}
+                className={paused ? "w-[3px] shrink-0 rounded-full bg-shade-600" : "w-[3px] shrink-0 rounded-full bg-brand-400"}
+                style={{ height: `${Math.max(12, Math.round(level * 100))}%` }}
+              />
+            ))}
+          </div>
           <Button type="button" variant="ghost" size="icon" onClick={togglePause} aria-label={paused ? "Resume recording" : "Pause recording"} className="size-10 shrink-0 rounded-full text-shade-300 hover:bg-shade-800">
             {paused ? <Mic className="size-5" /> : <Pause className="size-5" />}
           </Button>

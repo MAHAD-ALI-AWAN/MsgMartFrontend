@@ -35,6 +35,8 @@
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
 
+        <receiver android:name=".DismissReceiver" android:exported="false" />
+
         <!-- Takes the place of the push plugin's own service, which it still feeds. -->
         <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />
         <service android:name=".MsgMartMessagingService" android:exported="false">
@@ -62,6 +64,8 @@
     <!-- A call rings over the lock screen -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- QR scan and photos -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Voice notes, voice search and calls -->

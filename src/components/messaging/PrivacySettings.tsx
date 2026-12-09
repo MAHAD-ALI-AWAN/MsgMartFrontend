@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { messagesApi } from "@/lib/e2ee/api";
+import { isNativeApp } from "@/lib/native-push";
+import { MsgMartNativePlugin } from "@/lib/notify-key";
 import { makeLock, opens } from "@/lib/e2ee/app-lock";
 import { TIMER_CHOICES, type Privacy, type Visibility } from "@/lib/e2ee/settings";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,31 @@ function Row({ icon: Icon, title, detail, onClick, end }: {
     <button type="button" onClick={onClick} className={cn(className, "hover:bg-shade-900")}>{body}</button>
   ) : (
     <div className={className}>{body}</div>
+  );
+}
+
+/** Android only: whether a notification shows the words of a message or just "New message". */
+function PreviewSwitch() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    void MsgMartNativePlugin.getPreview().then((result) => setOn(result.enabled)).catch(() => undefined);
+  }, []);
+  return (
+    <Row
+      icon={Eye}
+      title="Show message text in notifications"
+      detail="When off, a notification only says that a message came, not what it says."
+      end={
+        <Switch
+          label="Show message text in notifications"
+          checked={on}
+          onChange={(enabled) => {
+            setOn(enabled);
+            void MsgMartNativePlugin.setPreview({ enabled }).catch(() => undefined);
+          }}
+        />
+      }
+    />
   );
 }
 
@@ -212,6 +239,7 @@ export function PrivacySettings({ onBlocked }: { onBlocked: () => void }) {
         detail="When off, nobody sees blue ticks or status views from you."
         end={<Switch label="Read receipts" checked={settings.readReceipts} onChange={(readReceipts) => setSettings((prev) => ({ ...prev, readReceipts }))} />}
       />
+      {isNativeApp() && <PreviewSwitch />}
       <Row icon={Timer} title="Default message timer" detail={`New chats you start: ${timerLabel}`} onClick={() => setPicking("timer")} />
 
       <Heading>Security</Heading>

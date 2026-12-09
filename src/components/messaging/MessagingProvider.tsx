@@ -104,7 +104,7 @@ function useMessagingValue() {
   const taken = (call: CallSignal) => mirror(undefined, { kind: "call", call });
 
   const calls = useCall({
-    send: async (to, call, silent) => secureRef.current?.send(to, { kind: "call", call }, { silent, ring: !silent }),
+    send: async (to, call, silent, callEnd) => secureRef.current?.send(to, { kind: "call", call }, { silent, ring: !silent, callEnd }),
     log: (to, text, info) => record(peerThreadId(to), text, info),
     taken,
   });
@@ -149,6 +149,15 @@ function useMessagingValue() {
     if (!at) return;
     sessionStorage.removeItem("msgmart:decline-call");
     if (Date.now() - at < 60_000) calls.hangUp();
+  }, [calls]);
+
+  // The Answer button of the phone's call screen: pick up as soon as that call has shown up.
+  useEffect(() => {
+    if (calls.call?.phase !== "incoming") return;
+    const at = Number(sessionStorage.getItem("msgmart:answer-call") ?? 0);
+    if (!at) return;
+    sessionStorage.removeItem("msgmart:answer-call");
+    if (Date.now() - at < 60_000) void calls.accept();
   }, [calls]);
 
   useEffect(() => {

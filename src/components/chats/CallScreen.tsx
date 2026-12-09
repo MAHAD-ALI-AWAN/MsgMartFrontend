@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Lock, Mic, MicOff, Phone, PhoneOff, RefreshCw, Video, VideoOff, Volume2, X } from "lucide-react";
+import { Bluetooth, Lock, Mic, MicOff, Phone, PhoneOff, RefreshCw, Video, VideoOff, Volume2, X } from "lucide-react";
 import { isNativeApp } from "@/lib/native-push";
 import { MsgMartNativePlugin } from "@/lib/notify-key";
 import type { Calls } from "@/hooks/use-call";
@@ -36,25 +36,38 @@ function Option({ label, onClick, active, danger, children }: { label: string; o
   );
 }
 
+type Route = "earpiece" | "speaker" | "bluetooth";
+const ROUTE_LABEL: Record<Route, string> = { earpiece: "Phone", speaker: "Speaker", bluetooth: "Bluetooth" };
+
 const round = "flex size-14 items-center justify-center rounded-full text-white";
 
 /** Full-screen ringing and in-call view. */
 export function CallScreen({ calls, person }: { calls: Calls; person?: { initials: string; image?: string } }) {
-  const { call, error, clearError, accept, hangUp, toggle, flip } = calls;
+  const { call, error, clearError, accept, hangUp, toggle, flip, requestVideo, acceptUpgrade, declineUpgrade } = calls;
   const phase = call?.phase;
   const inCall = Boolean(call);
   const video = Boolean(call?.video);
-  const [speaker, setSpeaker] = useState(false);
+  const [route, setRoute] = useState<Route>("earpiece");
+  const [bluetooth, setBluetooth] = useState(false);
 
   // A video call starts on the loudspeaker, a voice call at the ear; the phone's audio goes back to normal after.
   useEffect(() => {
     if (!inCall || !isNativeApp()) return;
+    const first: Route = video ? "speaker" : "earpiece";
     // Resets the button for each new call.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSpeaker(video);
-    void MsgMartNativePlugin.setSpeaker({ enabled: video, inCall: true }).catch(() => undefined);
-    return () => void MsgMartNativePlugin.setSpeaker({ enabled: false, inCall: false }).catch(() => undefined);
+    setRoute(first);
+    void MsgMartNativePlugin.audioRoutes().then((found) => setBluetooth(found.bluetooth)).catch(() => undefined);
+    void MsgMartNativePlugin.setAudioRoute({ route: first, inCall: true, video }).catch(() => undefined);
+    return () => void MsgMartNativePlugin.setAudioRoute({ route: "earpiece", inCall: false }).catch(() => undefined);
   }, [inCall, video]);
+
+  function nextRoute() {
+    const order: Route[] = bluetooth ? ["earpiece", "speaker", "bluetooth"] : ["earpiece", "speaker"];
+    const next = order[(order.indexOf(route) + 1) % order.length];
+    setRoute(next);
+    void MsgMartNativePlugin.setAudioRoute({ route: next, inCall: true, video }).catch(() => undefined);
+  }
 
   // "Beep beep" while their phone rings; a ringtone while mine does.
   useEffect(() => {
@@ -115,6 +128,18 @@ export function CallScreen({ calls, person }: { calls: Calls; person?: { initial
         </p>
       </div>
 
+      {call.upgrade === "offered" && (
+        <div role="alertdialog" aria-label="Switch to video" className="relative z-10 mb-3 flex items-center gap-3 rounded-2xl bg-shade-900/95 px-4 py-3 text-sm text-white shadow-xl">
+          <p className="flex-1">{call.name} wants to switch to a video call.</p>
+          <button type="button" onClick={declineUpgrade} className="rounded-full bg-shade-700 px-3 py-1.5 text-xs font-medium">
+            Not now
+          </button>
+          <button type="button" onClick={() => void acceptUpgrade()} className="rounded-full bg-brand-500 px-3 py-1.5 text-xs font-medium text-shade-950">
+            Switch
+          </button>
+        </div>
+      )}
+
       <div className="relative z-10 mb-4 flex items-center gap-5">
         {call.phase === "incoming" ? (
           <>
@@ -131,15 +156,13 @@ export function CallScreen({ calls, person }: { calls: Calls; person?: { initial
               {call.muted ? <MicOff className="size-6" /> : <Mic className="size-6" />}
             </Option>
             {isNativeApp() && (
-              <Option
-                label="Speaker"
-                active={speaker}
-                onClick={() => {
-                  setSpeaker(!speaker);
-                  void MsgMartNativePlugin.setSpeaker({ enabled: !speaker, inCall: true }).catch(() => undefined);
-                }}
-              >
-                <Volume2 className="size-6" />
+              <Option label={ROUTE_LABEL[route]} active={route !== "earpiece"} onClick={nextRoute}>
+                {route === "bluetooth" ? <Bluetooth className="size-6" /> : route === "speaker" ? <Volume2 className="size-6" /> : <Phone className="size-6" />}
+              </Option>
+            )}
+            {!call.video && call.phase === "connected" && (
+              <Option label={call.upgrade === "asking" ? "Asking..." : "Video"} onClick={() => void requestVideo()} active={call.upgrade === "asking"}>
+                <Video className="size-6" />
               </Option>
             )}
             {call.video && (

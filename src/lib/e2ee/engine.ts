@@ -20,7 +20,7 @@ export interface MediaInfo {
 }
 
 export interface CallSignal {
-  action: "offer" | "ringing" | "answer" | "end" | "busy" | "taken" | "invite" | "join" | "leave";
+  action: "offer" | "ringing" | "upgrade" | "upgrade-answer" | "upgrade-decline" | "answer" | "end" | "busy" | "taken" | "invite" | "join" | "leave";
   callId: string;
   video?: boolean;
   sdp?: string;
@@ -80,7 +80,17 @@ export interface SendOptions {
   silent?: boolean;
   /** A call is starting. */
   ring?: boolean;
+  /** The caller gave up before it was answered. */
+  callEnd?: boolean;
   groupId?: string;
+}
+
+/** What a notification says for a file, as a messenger would. */
+function mediaLabel(media: MediaInfo) {
+  if (media.mime.startsWith("image/")) return "📷 Photo";
+  if (media.mime.startsWith("video/")) return "🎥 Video";
+  if (media.mime.startsWith("audio/")) return "🎤 Voice message";
+  return `📎 ${media.name}`;
 }
 
 const EVENT_TYPE = "com.msgmart.message";
@@ -272,8 +282,11 @@ export class SecureMessenger {
 
   /** The notification preview for one phone: only plain text, never to myself or for upkeep. */
   private async previewOf(peerId: number, deviceId: string, message: SecureText, options: SendOptions) {
-    if (options.silent || peerId === this.userId || message.kind || !message.text) return {};
-    const preview = await previewFor(peerId, deviceId, message.text);
+    if (options.silent || peerId === this.userId || message.kind) return {};
+    const label = message.media ? mediaLabel(message.media) : "";
+    const words = [label, message.text].filter(Boolean).join(" ");
+    if (!words) return {};
+    const preview = await previewFor(peerId, deviceId, words);
     return preview ? { preview } : {};
   }
 

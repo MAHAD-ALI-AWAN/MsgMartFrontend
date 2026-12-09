@@ -29,7 +29,7 @@ import { useLockedDeals } from "@/hooks/use-social";
 import { usePriceWatch } from "@/hooks/use-price-watch";
 import { usePeerChat } from "@/hooks/use-peer-chat";
 import { useShopThreads } from "@/hooks/use-shop-threads";
-import { isPeople } from "@/lib/e2ee/apply";
+import { groupThreadId, isPeople, peerThreadId } from "@/lib/e2ee/apply";
 import { eraseFromBackup } from "@/lib/e2ee/auto-backup";
 import { showNotification } from "@/lib/notify";
 import { nowTime } from "@/lib/time";
@@ -549,6 +549,20 @@ export function useChats(initialQuery: string) {
     setMobileShowChat(true);
     updateThread(threadId, (t) => ({ ...t, unreadCount: 0 }));
   }
+
+  // An answer typed into the phone's notification: opens that chat and sends it once messaging is ready.
+  useEffect(() => {
+    const raw = sessionStorage.getItem("msgmart:reply");
+    if (!raw || peer.secure.status !== "ready") return;
+    const reply = JSON.parse(raw) as { from?: number; group?: string; text?: string };
+    const thread = threads.find((item) => item.id === (reply.group ? groupThreadId(reply.group) : peerThreadId(reply.from ?? 0)));
+    if (!thread || !isPeople(thread)) return;
+    sessionStorage.removeItem("msgmart:reply");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    selectThread(thread.id);
+    const text = (reply.text ?? "").trim().slice(0, MAX_PEER_TEXT);
+    if (text) void peer.sendText(thread, text);
+  });
 
   function resetThread(threadId: string) {
     // Others keep their copy; mine goes from this device and from my backup.

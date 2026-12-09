@@ -1,5 +1,6 @@
 // Notifications inside the Android app go through Firebase (the browser's web push does not work in it).
 import { Capacitor } from "@capacitor/core";
+import type { LaunchAction } from "@/lib/notify-key";
 import { getAccessToken } from "@/lib/session";
 
 const TOKEN_KEY = "msgmart:fcm-token";
@@ -31,9 +32,12 @@ export function startNativePush() {
     });
     await PushNotifications.addListener("registrationError", () => undefined);
     // A chat or call notification built by the app itself opens the right page when tapped.
-    const open = ({ url, decline }: { url?: string; decline?: boolean }) => {
-      // The call page says no for the person as soon as the call shows up.
+    const open = ({ url, decline, answer, from, group, reply }: LaunchAction) => {
+      // The call page says no (or yes) for the person as soon as the call shows up.
       if (decline) sessionStorage.setItem("msgmart:decline-call", String(Date.now()));
+      if (answer) sessionStorage.setItem("msgmart:answer-call", String(Date.now()));
+      // An answer typed into a notification is sent once messaging is ready.
+      if (reply) sessionStorage.setItem("msgmart:reply", JSON.stringify({ from: Number(from) || undefined, group, text: reply }));
       const target = url?.replace(/\/?$/, "/");
       // Already there: no reload, which would also drop the call that is ringing.
       if (target?.startsWith("/") && window.location.pathname !== target) window.location.assign(target);

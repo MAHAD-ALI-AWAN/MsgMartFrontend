@@ -5,16 +5,21 @@ import { registerPlugin } from "@capacitor/core";
 import { isNativeApp } from "@/lib/native-push";
 import { getAccessToken } from "@/lib/session";
 
-interface LaunchAction {
+export interface LaunchAction {
   url?: string;
   answer?: boolean;
   decline?: boolean;
+  from?: string;
+  group?: string;
+  reply?: string;
 }
 
 export interface MsgMartNative {
   notifyKey(): Promise<{ publicKey: string }>;
   setPreview(options: { enabled: boolean }): Promise<void>;
-  setSpeaker(options: { enabled: boolean; inCall: boolean }): Promise<void>;
+  getPreview(): Promise<{ enabled: boolean }>;
+  audioRoutes(): Promise<{ bluetooth: boolean }>;
+  setAudioRoute(options: { route: "earpiece" | "speaker" | "bluetooth"; inCall: boolean; video?: boolean }): Promise<void>;
   takeLaunchAction(): Promise<LaunchAction>;
   fullScreenAllowed(): Promise<{ allowed: boolean }>;
   openFullScreenSettings(): Promise<void>;
