@@ -354,7 +354,13 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
         {(!value.lock || value.unlocked === value.lock.hash) && <RestorePrompt userKey={value.userKey} setThreads={value.setThreads} />}
       </LockScreen>
       {/* Calls can still be answered while locked. */}
-      <CallScreen calls={value.calls} />
+      <CallScreen
+        calls={value.calls}
+        person={(() => {
+          const thread = value.threads.find((entry) => entry.id === peerThreadId(value.calls.call?.peerId ?? 0));
+          return thread && { initials: thread.avatarInitials, image: thread.avatar };
+        })()}
+      />
       <GroupCallScreen
         calls={value.groupCalls}
         nameOf={(userId) => {

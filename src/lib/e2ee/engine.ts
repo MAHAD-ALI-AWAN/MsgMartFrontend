@@ -20,7 +20,7 @@ export interface MediaInfo {
 }
 
 export interface CallSignal {
-  action: "offer" | "answer" | "end" | "busy" | "taken" | "invite" | "join" | "leave";
+  action: "offer" | "ringing" | "answer" | "end" | "busy" | "taken" | "invite" | "join" | "leave";
   callId: string;
   video?: boolean;
   sdp?: string;

@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallSignal } from "@/lib/e2ee/engine";
 
-export type CallPhase = "outgoing" | "incoming" | "connecting" | "connected";
+export type CallPhase = "outgoing" | "ringing" | "incoming" | "connecting" | "connected";
 
 export interface CallView {
   peerId: number;
@@ -187,11 +187,17 @@ export function useCall(options: {
         incoming.timer = setTimeout(() => finish("missed"), RING_MS);
         setError("");
         setCall({ peerId, name, video: incoming.video, phase: "incoming", muted: false, cameraOff: false });
+        // Tells the caller this phone is ringing, so their screen can say so.
+        void signal(peerId, { action: "ringing", callId: value.callId });
       }
       return;
     }
     // Anything else must belong to the call going on, with the same person.
     if (!current || current.callId !== value.callId || current.peerId !== peerId) return;
+    if (value.action === "ringing") {
+      if (!current.offer) setCall((view) => (view?.phase === "outgoing" ? { ...view, phase: "ringing" } : view));
+      return;
+    }
     if (value.action === "answer" && value.sdp && current.connection?.signalingState === "have-local-offer") {
       clearTimeout(current.timer);
       setCall((view) => view && { ...view, phase: "connecting" });

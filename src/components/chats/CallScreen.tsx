@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Lock, Mic, MicOff, Phone, PhoneOff, Video, VideoOff, X } from "lucide-react";
 import type { Calls } from "@/hooks/use-call";
+import { ThreadAvatar } from "@/components/chats/ThreadAvatar";
+import { startTone } from "@/lib/call-tones";
 import { cn } from "@/lib/utils";
 
 export function Stream({ stream, muted, className }: { stream?: MediaStream; muted?: boolean; className?: string }) {
@@ -26,8 +28,15 @@ function Timer({ since }: { since: number }) {
 const round = "flex size-14 items-center justify-center rounded-full text-white";
 
 /** Full-screen ringing and in-call view. */
-export function CallScreen({ calls }: { calls: Calls }) {
+export function CallScreen({ calls, person }: { calls: Calls; person?: { initials: string; image?: string } }) {
   const { call, error, clearError, accept, hangUp, toggle } = calls;
+  const phase = call?.phase;
+
+  // "Beep beep" while their phone rings; a ringtone while mine does.
+  useEffect(() => {
+    if (phase !== "ringing" && phase !== "incoming") return;
+    return startTone(phase === "ringing" ? "ringback" : "ringtone");
+  }, [phase]);
 
   if (!call) {
     if (!error) return null;
@@ -42,7 +51,8 @@ export function CallScreen({ calls }: { calls: Calls }) {
   }
 
   const status = {
-    outgoing: "Calling...",
+    outgoing: "Connecting...",
+    ringing: "Ringing...",
     incoming: `Incoming ${call.video ? "video" : "voice"} call`,
     connecting: "Connecting...",
     connected: "",
@@ -57,6 +67,17 @@ export function CallScreen({ calls }: { calls: Calls }) {
       />
       {call.video && call.local && (
         <Stream stream={call.local} muted className="absolute right-4 bottom-28 z-10 w-28 rounded-xl border border-shade-700 sm:w-44" />
+      )}
+
+      {/* Their picture in the middle, until their video shows. */}
+      {(!call.video || call.phase !== "connected") && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <ThreadAvatar
+            className={cn("size-40 text-4xl", call.phase === "ringing" || call.phase === "incoming" ? "animate-pulse" : "")}
+            initials={person?.initials ?? call.name.slice(0, 1).toUpperCase()}
+            image={person?.image}
+          />
+        </div>
       )}
 
       <div className="relative z-10 mt-10 flex flex-col items-center gap-2 rounded-2xl bg-black/50 px-5 py-3 text-center">
