@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MsgMart</string>
+    <string name="title_activity_main">MsgMart</string>
+    <string name="package_name">com.msgmart.app</string>
+    <string name="custom_url_scheme">com.msgmart.app</string>
+</resources>
