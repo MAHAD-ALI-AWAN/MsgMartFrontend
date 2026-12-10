@@ -25,6 +25,7 @@ import { SearchAll } from "./SearchAll";
 import { ProductDialog } from "./ProductDialog";
 import { ProductResults, type Shop } from "./ProductResults";
 import { Composer } from "./Composer";
+import { HeaderMenu } from "./HeaderMenu";
 import { RationList } from "./RationList";
 import { CompareBar, CompareDialog, MAX_COMPARE } from "./Compare";
 import { useChatActions } from "@/components/chats/ChatActionsContext";
@@ -549,7 +550,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
       {entry.assistant ? (
         <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-brand-500/25 bg-gradient-to-br from-shade-900 to-brand-950/60 px-3.5 py-2.5 text-sm leading-relaxed break-words text-shade-100 shadow-sm">
           <AssistantBadge />
-          <p>
+          <p className="whitespace-pre-line">
             <AssistantText text={entry.text} codes={codes} />
             {entry.at && <span className="ml-2 text-[10px] opacity-60">{entry.at}</span>}
           </p>
@@ -565,7 +566,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
 
   return (
     <section data-area="store" className={cn("relative min-w-0 flex-1 flex-col overflow-hidden chat-wallpaper", className)}>
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-shade-800/80 bg-shade-900/95 px-3">
+      <header className="flex h-16 shrink-0 items-center gap-1.5 border-b border-shade-800/80 bg-shade-900/95 px-2 sm:gap-3 sm:px-3">
         <Button type="button" variant="ghost" size="icon" aria-label="Back to chats" onClick={onBack} className="size-9 rounded-full text-shade-300 md:hidden">
           <ArrowLeft className="size-5" />
         </Button>
@@ -573,8 +574,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
           {catalog?.shop ? <span className="text-lg">{catalog.shop.emoji}</span> : <Store className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="flex items-center gap-1 truncate text-sm font-semibold text-white">
-            {catalog?.shop ? catalog.shop.name : "MsgMart Store"}
+          <h3 className="flex items-center gap-1 text-sm font-semibold text-white">
+            <span className="truncate">{catalog?.shop ? catalog.shop.name : "MsgMart Store"}</span>
             {catalog?.shop?.verified && <BadgeCheck className="size-4 shrink-0 text-sky-400" aria-label="Verified seller" />}
           </h3>
           <p className="truncate text-xs text-shade-400">
@@ -584,34 +585,27 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
           </p>
         </div>
         {shopId > 0 && (
-          <>
-            <Button type="button" variant="ghost" size="icon" aria-label={following ? "Unfollow this shop" : "Follow this shop"} title={following ? "Following: you hear about new products and deals" : "Follow for new products and deals"} onClick={() => void follow(!following)} className={cn("size-9 rounded-full hover:bg-shade-800", following ? "text-brand-300" : "text-shade-300")}>
-              {following ? <BellRing className="size-5" /> : <BellPlus className="size-5" />}
-            </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="Report this shop" title="Report this shop" onClick={() => setReporting(true)} className="size-9 rounded-full text-shade-400 hover:bg-shade-800">
-              <Flag className="size-4" />
-            </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="Ask the seller" title="Ask the seller" onClick={() => setAsking(true)} className="relative size-9 rounded-full text-shade-300 hover:bg-shade-800">
-              <MessageCircleQuestion className="size-5" />
-              {unread > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
-            </Button>
-          </>
-        )}
-        <Button type="button" variant="ghost" size="icon" aria-label="Search all shops" title="Search all shops" onClick={() => setSearching(true)} className="size-9 rounded-full text-shade-300 hover:bg-shade-800">
-          <Search className="size-5" />
-        </Button>
-        {!shopId && (
-          <Button type="button" variant="ghost" size="icon" aria-label="Group order" title="Group order" onClick={onGroupOrder} className="size-9 rounded-full text-shade-300 hover:bg-shade-800">
-            <Users className="size-5" />
+          <Button type="button" variant="ghost" size="icon" aria-label="Ask the seller" title="Ask the seller" onClick={() => setAsking(true)} className="relative size-9 rounded-full text-shade-300 hover:bg-shade-800">
+            <MessageCircleQuestion className="size-5" />
+            {unread > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
           </Button>
         )}
         <Button type="button" variant="ghost" size="icon" aria-label={`Cart, ${count} items`} disabled={!catalog} onClick={() => ask("My cart", { kind: "cart" })} className="relative size-9 rounded-full text-shade-300 hover:bg-shade-800">
           <ShoppingCart className="size-5" />
           {count > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-bold text-shade-950">{count}</span>}
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="Reset chat" onClick={() => setConfirmReset(true)} className="size-9 rounded-full text-shade-300 hover:bg-shade-800">
-          <RotateCcw className="size-4" />
-        </Button>
+        <HeaderMenu
+          items={[
+            { label: "Search all shops", icon: Search, onSelect: () => setSearching(true) },
+            ...(shopId
+              ? [
+                  { label: following ? "Unfollow shop" : "Follow shop", icon: following ? BellRing : BellPlus, onSelect: () => void follow(!following) },
+                  { label: "Report shop", icon: Flag, onSelect: () => setReporting(true) },
+                ]
+              : [{ label: "Group order", icon: Users, onSelect: onGroupOrder }]),
+            { label: "Reset chat", icon: RotateCcw, onSelect: () => setConfirmReset(true) },
+          ]}
+        />
       </header>
 
       <div

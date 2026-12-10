@@ -2,6 +2,8 @@ package com.msgmart.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -15,6 +17,25 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(state);
         stopRinging(getIntent());
         MsgMartNativePlugin.remember(getIntent());
+        handleBack();
+    }
+
+    /**
+     * The back button: first the page may close something it has open (an open chat,
+     * a tab), then it goes to the page before, and from the first page leaves the app.
+     */
+    private void handleBack() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView web = getBridge().getWebView();
+                web.evaluateJavascript("!window.dispatchEvent(new Event('msgmart:back', { cancelable: true }))", handled -> {
+                    if ("true".equals(handled)) return;
+                    if (web.canGoBack()) web.goBack();
+                    else moveTaskToBack(true);
+                });
+            }
+        });
     }
 
     /** Answer or Decline was pressed on the call notification: it must stop ringing now. */

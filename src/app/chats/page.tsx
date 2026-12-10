@@ -25,6 +25,8 @@ import { writeStored } from "@/lib/local-store";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
+const TABS: MainTab[] = ["chats", "status", "calls", "tools", "settings"];
+
 function ChatsHubContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q")?.trim() ?? "";
@@ -51,10 +53,31 @@ function ChatsHubContent() {
   const ready = peer.secure.status === "ready";
   const messaging = useMessaging();
   const now = useNow();
-  const [tab, setTab] = useState<MainTab>("chats");
+  // The open tab is kept in the address, so coming back from a page lands on it again.
+  const [tab, setTab] = useState<MainTab>(() => TABS.find((item) => item === searchParams.get("tab")) ?? "chats");
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (tab === "chats") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", tab);
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  }, [tab]);
   const [compose, setCompose] = useState<ComposeStep | null>(null);
   /** Settings opened at a section, from elsewhere; the key reopens it there. */
   const [settingsAt, setSettingsAt] = useState<{ section: Section | null; key: number }>({ section: null, key: 0 });
+
+  // The phone's back button first closes what is open on this screen.
+  const { mobileShowChat, setMobileShowChat } = chats;
+  useEffect(() => {
+    const back = (event: Event) => {
+      if (mobileShowChat) setMobileShowChat(false);
+      else if (compose) setCompose(null);
+      else if (tab !== "chats") setTab("chats");
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("msgmart:back", back);
+    return () => window.removeEventListener("msgmart:back", back);
+  }, [mobileShowChat, setMobileShowChat, compose, tab]);
 
   const openChat = (threadId: string) => {
     setTab("chats");

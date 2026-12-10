@@ -1,27 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import { Lock } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** Lets two people confirm that nobody sits between them. */
-export function SecurityCode({ load, name }: { load: () => Promise<string>; name: string }) {
-  const [open, setOpen] = useState(false);
+export function SecurityCode({ load, name, onClose }: { load: () => Promise<string>; name: string; onClose: () => void }) {
   const [code, setCode] = useState("");
 
-  async function show() {
-    setOpen(true);
-    setCode("");
-    setCode(await load().catch(() => "Not available right now"));
-  }
+  // Read once, when the dialog opens.
+  useEffect(() => {
+    let current = true;
+    load()
+      .catch(() => "Not available right now")
+      .then((value) => current && setCode(value));
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <>
-      <Button type="button" variant="ghost" size="icon" onClick={show} aria-label="Security code" className="size-8 text-brand-400 hover:text-brand-300">
-        <Lock className="size-4" />
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">
           <DialogHeader>
             <DialogTitle className="text-base text-white">Security code</DialogTitle>
@@ -32,6 +31,5 @@ export function SecurityCode({ load, name }: { load: () => Promise<string>; name
           <p className="rounded-xl bg-shade-900 p-4 text-center font-mono text-lg tracking-wider text-white">{code || "..."}</p>
         </DialogContent>
       </Dialog>
-    </>
   );
 }

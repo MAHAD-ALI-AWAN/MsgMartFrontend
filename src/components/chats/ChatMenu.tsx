@@ -2,7 +2,7 @@
 
 import { TIMER_CHOICES } from "@/lib/e2ee/settings";
 import { useState } from "react";
-import { Archive, Ban, Flag, BellOff, MoreVertical, Pin, Search, Timer, Trash2, Users } from "lucide-react";
+import { Archive, Ban, Flag, BellOff, Lock, MoreVertical, Pin, RotateCcw, Search, ShoppingCart, Timer, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ReportDialog } from "@/components/ReportDialog";
 import type { ChatThreadItem } from "@/data/chats";
@@ -11,7 +11,6 @@ export interface ChatMenuProps {
   onSearch: () => void;
   onToggle: (key: "pinned" | "muted" | "archived") => void;
   onGroupInfo?: () => void;
-  /** Shown as a button in the header, not in the menu. */
   onGroupOrder?: () => void;
   /** Seconds new messages should last; 0 keeps them. */
   onTimer: (seconds: number) => void;
@@ -21,8 +20,8 @@ export interface ChatMenuProps {
 
 const item = "flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-shade-200 hover:bg-shade-800";
 
-/** Search, pin, mute and archive for one chat. */
-export function ChatMenu({ thread, onSearch, onToggle, onGroupInfo, onTimer, onBlock, onDeleteGroup }: ChatMenuProps & { thread: ChatThreadItem }) {
+/** Everything about one chat except calling. */
+export function ChatMenu({ thread, onSearch, onToggle, onGroupInfo, onGroupOrder, onTimer, onBlock, onDeleteGroup, onSecurityCode, onReset }: ChatMenuProps & { thread: ChatThreadItem; onSecurityCode?: () => void; onReset: () => void }) {
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const run = (action: () => void) => () => {
@@ -42,6 +41,11 @@ export function ChatMenu({ thread, onSearch, onToggle, onGroupInfo, onTimer, onB
             {onGroupInfo && (
               <button type="button" className={item} onClick={run(onGroupInfo)}>
                 <Users className="size-3.5" /> Group info
+              </button>
+            )}
+            {onGroupOrder && (
+              <button type="button" className={item} onClick={run(onGroupOrder)}>
+                <ShoppingCart className="size-3.5" /> Group order
               </button>
             )}
             <button type="button" className={item} onClick={run(onSearch)}>
@@ -73,6 +77,14 @@ export function ChatMenu({ thread, onSearch, onToggle, onGroupInfo, onTimer, onB
                 ))}
               </select>
             </label>
+            {onSecurityCode && (
+              <button type="button" className={item} onClick={run(onSecurityCode)}>
+                <Lock className="size-3.5" /> Security code
+              </button>
+            )}
+            <button type="button" className={item} onClick={run(onReset)}>
+              <RotateCcw className="size-3.5" /> Reset chat
+            </button>
             {thread.peerId && !onGroupInfo && (
               <button type="button" className={item} onClick={run(() => setReporting(true))}>
                 <Flag className="size-3.5" /> Report

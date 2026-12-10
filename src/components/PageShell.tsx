@@ -1,6 +1,5 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BackLink } from "./BackLink";
 
 /** The frame of a page outside the chats: a back button, a title, and the content. */
 export function PageShell({ title, subtitle, icon: Icon, actions, width = "max-w-2xl", children }: {
@@ -16,13 +15,7 @@ export function PageShell({ title, subtitle, icon: Icon, actions, width = "max-w
     <div className="flex min-h-[100dvh] flex-col text-shade-100">
       <header className="sticky top-0 z-30 border-b border-shade-800/70 bg-shade-950/75 backdrop-blur-xl">
         <div className={cn("mx-auto flex h-16 w-full items-center gap-3 px-3 sm:px-6", width)}>
-          <Link
-            href="/chats"
-            aria-label="Back to chats"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-shade-300 hover:bg-shade-800 hover:text-white"
-          >
-            <ArrowLeft className="size-5" />
-          </Link>
+          <BackLink className="flex size-10 shrink-0 items-center justify-center rounded-full text-shade-300 hover:bg-shade-800 hover:text-white" />
           {Icon && (
             <span className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-brand-500/15 text-brand-300 sm:flex">
               <Icon className="size-5" />
