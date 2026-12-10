@@ -9,10 +9,8 @@ import {
   type ChatMessageItem,
   type ChatOrder,
   type ChatThreadItem,
-  type ChatSellerListing,
   type ChatProductCard,
 } from "@/data/chats";
-import { totalCost } from "@/lib/price-compare";
 import type { AiContext, AiEffect, AiReply } from "@/data/ai-types";
 import type {
   ChatActions,
