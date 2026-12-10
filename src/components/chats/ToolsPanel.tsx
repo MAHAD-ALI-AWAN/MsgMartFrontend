@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Bookmark, Clapperboard, Calculator, ClipboardCheck, Gift, Wallet, ReceiptText, ShieldAlert, Tag, Store } from "lucide-react";
+import { Bell, Bookmark, Clapperboard, Calculator, ClipboardCheck, Gift, Radio, Wallet, ReceiptText, ShieldAlert, Tag, Store } from "lucide-react";
 import { Panel } from "./Panel";
 
 const GROUPS = [
@@ -7,6 +7,7 @@ const GROUPS = [
     title: "Before you buy",
     tools: [
       { href: "/reels", label: "Reels", about: "Watch and share short videos", icon: Clapperboard },
+      { href: "/live", label: "Live", about: "Watch and sell live", icon: Radio },
       { href: "/shield", label: "Scam Shield", about: "Check an ad for scam signs", icon: ShieldAlert },
       { href: "/used", label: "Used item check", about: "PTA, checklist, fair price", icon: ClipboardCheck },
       { href: "/gift", label: "Gift finder", about: "Ideas within your budget", icon: Gift },
