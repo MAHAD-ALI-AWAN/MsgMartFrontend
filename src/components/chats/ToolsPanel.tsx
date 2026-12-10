@@ -6,7 +6,7 @@ const GROUPS = [
   {
     title: "Before you buy",
     tools: [
-      { href: "/reels", label: "Reels", about: "Short videos from shops", icon: Clapperboard },
+      { href: "/reels", label: "Reels", about: "Watch and share short videos", icon: Clapperboard },
       { href: "/shield", label: "Scam Shield", about: "Check an ad for scam signs", icon: ShieldAlert },
       { href: "/used", label: "Used item check", about: "PTA, checklist, fair price", icon: ClipboardCheck },
       { href: "/gift", label: "Gift finder", about: "Ideas within your budget", icon: Gift },

@@ -1,274 +1,105 @@
 "use client";
 
-// Short videos from shops, one at a time, swiped up like a messenger's stories.
+// Reels, laid out like Instagram: a full-screen feed, a "+" to post, and your own profile.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Clapperboard, Flag, Heart, Loader2, MessageCircle, Send, Store, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, Clapperboard, Home, SquarePlus, WifiOff } from "lucide-react";
+import { Comments } from "@/components/reels/Comments";
+import { Create } from "@/components/reels/Create";
+import { Offline } from "@/components/reels/Offline";
+import { Profile } from "@/components/reels/Profile";
+import { ReelView } from "@/components/reels/ReelView";
+import { ReelSkeleton } from "@/components/reels/Skeleton";
+import { Sheet } from "@/components/reels/ui";
 import { SignInGate } from "@/components/ToolFields";
-import { addComment, countView, likeReel, loadComments, loadFeed, reelUrl, removeComment, reportReel, type Reel, type ReelComment } from "@/lib/reels";
+import { useOnline } from "@/hooks/use-online";
+import { deleteMyReel, followCreator, followedShops, followShop, likeReel, loadFeed, loadMyProfile, reelUrl, reportReel, type Reel } from "@/lib/reels";
 import { cn } from "@/lib/utils";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const REASONS = ["Spam or fake", "Not appropriate", "Scam or false price"];
-const QUICK = ["❤️", "😂", "😮", "😍", "🔥", "👏"];
-const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
-
-/** Opens the shop's chat, where the product can be seen and ordered. */
-function openShop(shopId: number, go: (path: string) => void) {
-  sessionStorage.setItem("msgmart:open-thread", `shop-${shopId}`);
-  go("/chats/");
-}
-
-function ReelView({ reel, active, muted, onToggleMute, onReport, onLike, onComments }: { reel: Reel; active: boolean; muted: boolean; onToggleMute: () => void; onReport: () => void; onLike: (on: boolean) => void; onComments: () => void }) {
-  const router = useRouter();
-  const video = useRef<HTMLVideoElement>(null);
-  const counted = useRef(false);
-  const [paused, setPaused] = useState(false);
-  const [burst, setBurst] = useState(false);
-  const lastTap = useRef(0);
-
-  useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    if (active && !paused) {
-      void element.play().catch(() => undefined);
-      if (!counted.current) {
-        counted.current = true;
-        countView(reel.id);
-      }
-    } else element.pause();
-  }, [active, paused, reel.id]);
-
-  return (
-    <section className="relative h-[100dvh] w-full snap-start overflow-hidden bg-black">
-      <video
-        ref={video}
-        src={reelUrl(reel.video)}
-        loop
-        playsInline
-        muted={muted}
-        preload={active ? "auto" : "metadata"}
-        onClick={() => {
-          // Two quick taps like it, as on Instagram; one tap pauses.
-          const now = Date.now();
-          if (now - lastTap.current < 300) {
-            lastTap.current = 0;
-            if (!reel.liked) onLike(true);
-            setBurst(true);
-            setTimeout(() => setBurst(false), 700);
-            return;
-          }
-          lastTap.current = now;
-          setTimeout(() => {
-            if (lastTap.current === now) setPaused((value) => !value);
-          }, 300);
-        }}
-        className="size-full object-contain"
-      />
-      {burst && <Heart className="pointer-events-none absolute top-1/2 left-1/2 size-28 -translate-x-1/2 -translate-y-1/2 animate-ping fill-rose-500 text-rose-500" />}
-      {paused && active && <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-5xl text-white/80">▶</p>}
-
-      <div className="absolute right-3 bottom-40 flex flex-col items-center gap-3">
-        <button type="button" onClick={() => onLike(!reel.liked)} aria-label={reel.liked ? "Unlike" : "Like"} aria-pressed={reel.liked} className="flex flex-col items-center gap-0.5 text-xs text-white">
-          <span className="flex size-11 items-center justify-center rounded-full bg-black/50">
-            <Heart className={cn("size-6", reel.liked && "fill-rose-500 text-rose-500")} />
-          </span>
-          {reel.likes}
-        </button>
-        <button type="button" onClick={onComments} aria-label="Comments" className="flex flex-col items-center gap-0.5 text-xs text-white">
-          <span className="flex size-11 items-center justify-center rounded-full bg-black/50">
-            <MessageCircle className="size-6" />
-          </span>
-          {reel.comments}
-        </button>
-        <button type="button" onClick={onToggleMute} aria-label={muted ? "Sound on" : "Sound off"} className="flex size-11 items-center justify-center rounded-full bg-black/50 text-white">
-          {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
-        </button>
-        <button type="button" onClick={onReport} aria-label="Report this reel" className="flex size-11 items-center justify-center rounded-full bg-black/50 text-white">
-          <Flag className="size-5" />
-        </button>
-      </div>
-
-      <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-16 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <button type="button" onClick={() => openShop(reel.shop.id, router.push)} className="flex items-center gap-2 text-left">
-          <span className="flex size-9 items-center justify-center rounded-full bg-shade-800 text-lg">{reel.shop.emoji || <Store className="size-4" />}</span>
-          <span className="text-sm font-semibold text-white">{reel.shop.name}</span>
-        </button>
-        {reel.caption && <p className="line-clamp-3 text-sm text-white/90">{reel.caption}</p>}
-        {reel.product && (
-          <button type="button" onClick={() => openShop(reel.shop.id, router.push)} className="flex w-full items-center gap-3 rounded-2xl bg-white/15 p-2 text-left backdrop-blur">
-            {reel.product.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={`${API_URL}/store/images/${reel.product.image}`} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
-            ) : (
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-shade-800">🛍</span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-white">{reel.product.name}</span>
-              <span className="block text-xs text-brand-300">{money(reel.product.price)}</span>
-            </span>
-            <span className="shrink-0 rounded-full bg-brand-500 px-3 py-1.5 text-xs font-semibold text-shade-950">View in shop</span>
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** The comments under one reel, with a box to write one and quick emoji reactions. */
-function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () => void; onCount: (count: number) => void }) {
-  const [items, setItems] = useState<ReelComment[]>([]);
-  const [next, setNext] = useState<number | null>(null);
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let live = true;
-    loadComments(reel.id).then(
-      (page) => {
-        if (!live) return;
-        setItems(page.comments);
-        setNext(page.next);
-      },
-      (problem: Error) => live && setError(problem.message),
-    );
-    return () => {
-      live = false;
-    };
-  }, [reel.id]);
-
-  async function post(value: string) {
-    const clean = value.trim();
-    if (!clean || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const saved = await addComment(reel.id, clean);
-      setText("");
-      onCount(saved.comments);
-      const page = await loadComments(reel.id);
-      setItems(page.comments);
-      setNext(page.next);
-    } catch (problem) {
-      setError((problem as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function drop(comment: ReelComment) {
-    try {
-      await removeComment(comment.id);
-      setItems((prev) => prev.filter((item) => item.id !== comment.id));
-      onCount(Math.max(0, reel.comments - 1));
-    } catch (problem) {
-      setError((problem as Error).message);
-    }
-  }
-
-  async function older() {
-    if (!next) return;
-    const page = await loadComments(reel.id, next).catch(() => null);
-    if (!page) return;
-    setItems((prev) => [...prev, ...page.comments]);
-    setNext(page.next);
-  }
-
-  return (
-    <div role="dialog" aria-label="Comments" className="absolute inset-x-0 bottom-0 z-30 flex max-h-[70dvh] flex-col rounded-t-3xl bg-shade-900 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex items-center justify-between px-4 py-3">
-        <p className="text-sm font-semibold">Comments · {reel.comments}</p>
-        <button type="button" onClick={onClose} aria-label="Close comments">
-          <X className="size-5" />
-        </button>
-      </div>
-      <ul className="min-h-24 flex-1 space-y-3 overflow-y-auto px-4 pb-2">
-        {items.length === 0 && !error && <li className="py-6 text-center text-sm text-shade-400">No comments yet. Say something first.</li>}
-        {items.map((comment) => (
-          <li key={comment.id} className="flex items-start gap-2 text-sm">
-            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-shade-700 text-xs font-semibold uppercase">{comment.author.slice(0, 1)}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs text-shade-400">
-                {comment.author}
-                {comment.fromShop && <span className="ml-1 rounded-full bg-brand-500/20 px-1.5 py-0.5 text-[10px] text-brand-300">Shop</span>}
-              </span>
-              <span className="block break-words text-white">{comment.text}</span>
-            </span>
-            {comment.canDelete && (
-              <button type="button" onClick={() => void drop(comment)} aria-label="Delete comment" className="p-1 text-shade-500 hover:text-rose-300">
-                <Trash2 className="size-4" />
-              </button>
-            )}
-          </li>
-        ))}
-        {next && (
-          <li>
-            <button type="button" onClick={() => void older()} className="text-xs text-brand-300">
-              Older comments
-            </button>
-          </li>
-        )}
-      </ul>
-      {error && <p role="alert" className="px-4 pb-1 text-xs text-rose-300">{error}</p>}
-      <div className="flex gap-2 px-4 pt-1 pb-2">
-        {QUICK.map((emoji) => (
-          <button key={emoji} type="button" onClick={() => void post(emoji)} aria-label={`React ${emoji}`} className="flex-1 rounded-xl bg-shade-800 py-1.5 text-lg">
-            {emoji}
-          </button>
-        ))}
-      </div>
-      <form
-        className="flex items-center gap-2 px-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void post(text);
-        }}
-      >
-        <input value={text} onChange={(event) => setText(event.target.value)} maxLength={300} placeholder="Add a comment..." className="h-10 min-w-0 flex-1 rounded-full bg-shade-800 px-4 text-base text-white placeholder:text-shade-500 sm:text-sm" />
-        <button type="submit" disabled={!text.trim() || busy} aria-label="Send comment" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-shade-950 disabled:opacity-40">
-          <Send className="size-4" />
-        </button>
-      </form>
-    </div>
-  );
-}
 
 function Feed() {
+  const router = useRouter();
   const [reels, setReels] = useState<Reel[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [current, setCurrent] = useState(0);
-  const [muted, setMuted] = useState(true);
-  const [reporting, setReporting] = useState<Reel | null>(null);
+  // Sound is on from the start, as on Instagram.
+  const [muted, setMuted] = useState(false);
+  const [myPhoto, setMyPhoto] = useState("");
+  const [tab, setTab] = useState<"reels" | "profile">("reels");
+  const [creating, setCreating] = useState(false);
+  const [following, setFollowing] = useState<number[]>([]);
+  /** Whose profile is open over the feed. */
+  const [creator, setCreator] = useState<number | null>(null);
+  const [more, setMore] = useState<Reel | null>(null);
   const [commenting, setCommenting] = useState<number | null>(null);
-  const [thanks, setThanks] = useState("");
+  const [notice, setNotice] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
-  const loading = useRef(false);
+  /** The request in flight, so the same page is not asked for twice. */
+  const loading = useRef("");
+  const [feed, setFeed] = useState<"all" | "following">("all");
+  const wanted = useRef(feed);
+  const online = useOnline();
 
-  const more = useCallback(async (before?: number) => {
-    if (loading.current) return;
-    loading.current = true;
+  const load = useCallback(async (before?: number) => {
+    const key = `${wanted.current}:${before ?? 0}`;
+    if (loading.current === key) return;
+    loading.current = key;
     try {
-      const page = await loadFeed(before);
-      setReels((prev) => [...prev, ...page.reels.filter((reel) => !prev.some((item) => item.id === reel.id))]);
+      const page = await loadFeed(before, wanted.current === "following");
+      // The other tab was opened meanwhile.
+      if (!key.startsWith(`${wanted.current}:`)) return;
+      setReels((prev) => (before ? [...prev, ...page.reels.filter((reel) => !prev.some((item) => item.id === reel.id))] : page.reels));
       setNext(page.next);
       setState("ready");
     } catch (problem) {
-      setError((problem as Error).message);
+      if (!key.startsWith(`${wanted.current}:`)) return;
+      // fetch throws a TypeError when the server cannot be reached at all.
+      setError(problem instanceof TypeError ? "" : (problem as Error).message);
       setState("error");
     } finally {
-      loading.current = false;
+      if (loading.current === key) loading.current = "";
     }
   }, []);
 
   useEffect(() => {
     // Loads the first page; the state is set when the answer arrives.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void more();
-  }, [more]);
+    void load();
+    followedShops().then(setFollowing, () => undefined);
+    loadMyProfile().then((me) => setMyPhoto(me.avatar), () => undefined);
+  }, [load]);
+
+  /** Empties the screen and starts one of the two feeds from the top. */
+  function start(which: "all" | "following") {
+    wanted.current = which;
+    setFeed(which);
+    setTab("reels");
+    setCreator(null);
+    setCurrent(0);
+    setNext(null);
+    setReels([]);
+    setState("loading");
+    void load();
+  }
+
+  function reload() {
+    setState("loading");
+    void load();
+  }
+
+  // The connection came back while the feed had not loaded.
+  useEffect(() => {
+    if (state !== "error") return;
+    const again = () => {
+      setState("loading");
+      void load();
+    };
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [state, load]);
 
   // The reel filling the screen is the one that plays.
   useEffect(() => {
@@ -278,18 +109,23 @@ function Feed() {
       (entries) => {
         for (const entry of entries) if (entry.isIntersecting) setCurrent(Number((entry.target as HTMLElement).dataset.index));
       },
-      { root, threshold: 0.7 },
+      { root, threshold: 0.6 },
     );
     root.querySelectorAll("[data-index]").forEach((node) => watcher.observe(node));
     return () => watcher.disconnect();
   }, [reels.length]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (next && current >= reels.length - 2) void more(next);
-  }, [current, next, reels.length, more]);
+    if (next && current >= reels.length - 2) void load(next);
+  }, [current, next, reels.length, load]);
 
   const patch = (id: number, change: Partial<Reel>) => setReels((prev) => prev.map((item) => (item.id === id ? { ...item, ...change } : item)));
+  const drop = (id: number) => setReels((prev) => prev.filter((item) => item.id !== id));
+
+  function say(text: string) {
+    setNotice(text);
+    setTimeout(() => setNotice(""), 3000);
+  }
 
   /** The heart changes at once; if the server says no, it goes back. */
   async function like(reel: Reel, on: boolean) {
@@ -302,70 +138,208 @@ function Feed() {
     }
   }
 
-  async function send(reason: string) {
-    const reel = reporting;
-    setReporting(null);
-    if (!reel) return;
+  async function follow(shopId: number) {
+    const on = !following.includes(shopId);
+    const change = (value: boolean) => setFollowing((prev) => (value ? [...prev, shopId] : prev.filter((id) => id !== shopId)));
+    change(on);
     try {
-      await reportReel(reel.id, reason);
-      setThanks("Thanks. We will look at it.");
+      await followShop(shopId, on);
     } catch (problem) {
-      setThanks((problem as Error).message);
+      change(!on);
+      say((problem as Error).message);
     }
-    setTimeout(() => setThanks(""), 3000);
   }
 
+  /** Every reel by the same person changes together. */
+  const markFollowed = (creatorId: number, followed: boolean) => setReels((prev) => prev.map((item) => (item.creatorId === creatorId ? { ...item, followed } : item)));
+
+  async function followPerson(creatorId: number, on: boolean) {
+    markFollowed(creatorId, on);
+    try {
+      await followCreator(creatorId, on);
+    } catch (problem) {
+      markFollowed(creatorId, !on);
+      say((problem as Error).message);
+    }
+  }
+
+  async function share(reel: Reel) {
+    const url = reelUrl(reel.video);
+    try {
+      // The Android app has no share sheet of its own, so the link is copied there.
+      if (navigator.share) await navigator.share({ title: `${reel.author} on MsgMart`, text: reel.caption, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        say("Link copied");
+      }
+    } catch (problem) {
+      if ((problem as Error).name !== "AbortError") say("The link could not be shared.");
+    }
+  }
+
+  async function report(reel: Reel, reason: string) {
+    setMore(null);
+    try {
+      await reportReel(reel.id, reason);
+      say("Thanks. We will look at it.");
+    } catch (problem) {
+      say((problem as Error).message);
+    }
+  }
+
+  async function remove(reel: Reel) {
+    setMore(null);
+    if (!window.confirm("Delete this reel?")) return;
+    try {
+      await deleteMyReel(reel.id);
+      drop(reel.id);
+    } catch (problem) {
+      say((problem as Error).message);
+    }
+  }
+
+  /** Opens the shop's chat, where the product can be seen and ordered. */
+  function openShop(shopId: number) {
+    sessionStorage.setItem("msgmart:open-thread", `shop-${shopId}`);
+    router.push("/chats/");
+  }
+
+  function shared() {
+    setCreating(false);
+    // Starts the feed afresh, so the new reel is the one on screen.
+    start("all");
+    say("Your reel is shared");
+  }
+
+  const commented = reels.find((item) => item.id === commenting);
+  const nav = "flex flex-1 items-center justify-center py-3";
+
   return (
-    <div className="fixed inset-0 z-40 bg-black text-white">
-      <Link href="/chats" aria-label="Back to chats" className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-20 flex size-10 items-center justify-center rounded-full bg-black/50">
-        <ArrowLeft className="size-5" />
-      </Link>
+    <div className="fixed inset-0 z-40 flex justify-center bg-black text-white">
+      <div className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden">
+        <main className="relative min-h-0 flex-1">
+          <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between bg-gradient-to-b from-black/50 to-transparent px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6">
+            <div className="pointer-events-auto flex items-baseline gap-4">
+              {([["all", "Reels"], ["following", "Following"]] as const).map(([which, label]) => (
+                <button key={which} type="button" onClick={() => start(which)} aria-pressed={feed === which} className={cn("font-bold drop-shadow", feed === which ? "text-2xl" : "text-lg text-white/60")}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setCreating(true)} aria-label="Post a reel" className="pointer-events-auto">
+              <Camera className="size-7" />
+            </button>
+          </header>
 
-      {state === "loading" && <Loader2 className="absolute top-1/2 left-1/2 size-8 -translate-x-1/2 -translate-y-1/2 animate-spin" />}
-      {state === "error" && <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-rose-200">{error}</p>}
-      {state === "ready" && reels.length === 0 && <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-shade-300">No reels yet. Shops will post their videos here.</p>}
+          {state === "loading" && <ReelSkeleton />}
+          {state === "error" &&
+            (!online || !error ? (
+              <Offline onRetry={reload} />
+            ) : (
+              <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 space-y-3 text-center text-sm">
+                <p className="text-rose-200">{error}</p>
+                <button type="button" onClick={reload} className="rounded-lg bg-neutral-800 px-4 py-2 font-semibold">Try again</button>
+              </div>
+            ))}
+          {!online && state === "ready" && (
+            <p role="status" className="absolute inset-x-0 top-16 z-20 mx-auto flex w-fit items-center gap-2 rounded-full bg-[#262626] px-4 py-2 text-xs font-semibold">
+              <WifiOff className="size-4" /> No internet connection
+            </p>
+          )}
+          {state === "ready" && reels.length === 0 && feed === "following" && (
+            <p className="absolute inset-x-10 top-1/2 -translate-y-1/2 text-center text-sm text-neutral-300">Follow creators or shops to see their reels here.</p>
+          )}
+          {state === "ready" && reels.length === 0 && feed === "all" && (
+            <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 space-y-3 text-center">
+              <p className="text-lg font-bold">No reels yet</p>
+              <button type="button" onClick={() => setCreating(true)} className="rounded-lg bg-[#0095f6] px-5 py-2 text-sm font-semibold">Share the first one</button>
+            </div>
+          )}
 
-      <div ref={scroller} className="size-full snap-y snap-mandatory overflow-y-scroll overscroll-contain">
-        {reels.map((reel, index) => (
-          <div key={reel.id} data-index={index}>
-            <ReelView
-              reel={reel}
-              active={index === current}
-              muted={muted}
-              onToggleMute={() => setMuted((value) => !value)}
-              onReport={() => setReporting(reel)}
-              onLike={(on) => void like(reel, on)}
-              onComments={() => setCommenting(reel.id)}
-            />
+          <div ref={scroller} className="size-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none]">
+            {reels.map((reel, index) => (
+              <div key={reel.id} data-index={index} className="h-full">
+                <ReelView
+                  reel={reel}
+                  active={index === current && tab === "reels" && !creating && creator === null}
+                  near={Math.abs(index - current) <= 1}
+                  muted={muted}
+                  following={reel.shop ? following.includes(reel.shop.id) : reel.followed}
+                  onToggleMute={() => setMuted((value) => !value)}
+                  onSoundBlocked={() => setMuted(true)}
+                  onFollow={() => {
+                    if (reel.shop) void follow(reel.shop.id);
+                    else if (reel.creatorId) void followPerson(reel.creatorId, !reel.followed);
+                  }}
+                  onOpenCreator={setCreator}
+                  onLike={(on) => void like(reel, on)}
+                  onComments={() => setCommenting(reel.id)}
+                  onShare={() => void share(reel)}
+                  onMore={() => setMore(reel)}
+                  onOpenShop={openShop}
+                />
+              </div>
+            ))}
           </div>
-        ))}
+
+          {tab === "profile" && <Profile onCreate={() => setCreating(true)} onDeleted={drop} />}
+          {creator !== null && <Profile key={creator} creatorId={creator} onBack={() => setCreator(null)} onFollowed={(followed) => markFollowed(creator, followed)} />}
+        </main>
+
+        <nav className="flex shrink-0 border-t border-white/10 bg-black pb-[env(safe-area-inset-bottom)]">
+          <Link href="/chats" aria-label="Back to chats" className={nav}>
+            <Home className="size-7" />
+          </Link>
+          <button type="button" onClick={() => {
+            setTab("reels");
+            setCreator(null);
+          }} aria-label="Reels" aria-current={tab === "reels"} className={nav}>
+            <Clapperboard className={cn("size-7", tab === "reels" ? "stroke-[2.5]" : "text-neutral-400")} />
+          </button>
+          <button type="button" onClick={() => setCreating(true)} aria-label="New reel" className={nav}>
+            <SquarePlus className="size-7" />
+          </button>
+          <button type="button" onClick={() => {
+            setTab("profile");
+            setCreator(null);
+          }} aria-label="Your reels" aria-current={tab === "profile"} className={nav}>
+            <span className={cn("size-7 overflow-hidden rounded-full bg-gradient-to-tr from-neutral-600 to-neutral-400", tab === "profile" && "ring-2 ring-white ring-offset-2 ring-offset-black")}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {myPhoto && <img src={myPhoto} alt="" className="size-full object-cover" />}
+            </span>
+          </button>
+        </nav>
+
+        {notice && (
+          <p role="status" className="absolute inset-x-4 bottom-20 z-50 rounded-lg bg-[#262626] px-3 py-3 text-center text-sm">
+            {notice}
+          </p>
+        )}
+
+        {commented && <Comments reel={commented} onClose={() => setCommenting(null)} onCount={(count) => patch(commented.id, { comments: count })} />}
+
+        {more && (
+          <Sheet title={more.mine ? "Your reel" : "Report"} onClose={() => setMore(null)}>
+            <div className="p-3">
+              {!more.mine ? (
+                REASONS.map((reason) => (
+                  <button key={reason} type="button" onClick={() => void report(more, reason)} className="block w-full px-2 py-3 text-left text-sm">
+                    {reason}
+                  </button>
+                ))
+              ) : more.shop ? (
+                <Link href="/seller" className="block px-2 py-3 text-sm">Manage in your seller console</Link>
+              ) : (
+                <button type="button" onClick={() => void remove(more)} className="block w-full px-2 py-3 text-left text-sm font-semibold text-rose-400">
+                  Delete
+                </button>
+              )}
+            </div>
+          </Sheet>
+        )}
+
+        {creating && <Create onClose={() => setCreating(false)} onShared={shared} />}
       </div>
-
-      {thanks && (
-        <p role="status" className="absolute inset-x-4 top-16 z-30 mx-auto max-w-sm rounded-xl bg-shade-900 px-3 py-2 text-center text-sm">
-          {thanks}
-        </p>
-      )}
-
-      {commenting !== null && reels.find((item) => item.id === commenting) && (
-        <Comments reel={reels.find((item) => item.id === commenting)!} onClose={() => setCommenting(null)} onCount={(count) => patch(commenting, { comments: count })} />
-      )}
-
-      {reporting && (
-        <div role="dialog" aria-label="Report this reel" className="absolute inset-x-0 bottom-0 z-30 space-y-2 rounded-t-3xl bg-shade-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">Why are you reporting it?</p>
-            <button type="button" onClick={() => setReporting(null)} aria-label="Close">
-              <X className="size-5" />
-            </button>
-          </div>
-          {REASONS.map((reason) => (
-            <button key={reason} type="button" onClick={() => void send(reason)} className={cn("block w-full rounded-xl bg-shade-800 px-3 py-3 text-left text-sm hover:bg-shade-700")}>
-              {reason}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

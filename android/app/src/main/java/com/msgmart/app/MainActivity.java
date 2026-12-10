@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         registerPlugin(MsgMartNativePlugin.class);
+        registerPlugin(ReelStudioPlugin.class);
         super.onCreate(state);
         stopRinging(getIntent());
         MsgMartNativePlugin.remember(getIntent());

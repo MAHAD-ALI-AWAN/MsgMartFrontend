@@ -1,9 +1,10 @@
-// Shops' short videos: the types, the upload, and making a phone video small enough to send.
+// Short videos from shops and users: the types, and the upload.
 import { getAccessToken } from "@/lib/session";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
-export const MAX_REEL_BYTES = 25 * 1024 * 1024;
+/** The video is sent exactly as the phone made it: re-recording it in the browser dropped most frames. */
+export const MAX_REEL_BYTES = 55 * 1024 * 1024;
 export const MAX_REEL_SECONDS = 60;
 
 export interface Reel {
@@ -17,8 +18,19 @@ export interface Reel {
   comments: number;
   liked: boolean;
   createdAt: string;
-  shop: { id: number; name: string; emoji: string };
-  product: { id: number; name: string; price: number; image: string } | null;
+  /** null when a person posted it as themselves. */
+  shop: { id: number; name: string; emoji: string } | null;
+  author: string;
+  /** The person's profile photo, or "" (shops show their emoji). */
+  avatar: string;
+  /** The person who posted it, or null for a shop's reel. */
+  creatorId: number | null;
+  /** Whether you follow that person. */
+  followed: boolean;
+  /** The blue tick: given by MsgMart. */
+  verified: boolean;
+  mine: boolean;
+  product: { id: number; name: string; price: number; image: string; shopId: number } | null;
 }
 
 export interface MyReel {
@@ -45,19 +57,40 @@ async function answer<T>(response: Response, fallback: string): Promise<T> {
   return data as T;
 }
 
-export async function loadFeed(before?: number) {
-  const response = await fetch(`/api/store/reels${before ? `?before=${before}` : ""}`, { headers: auth() });
+export async function loadFeed(before?: number, following = false) {
+  const query = new URLSearchParams({ ...(before ? { before: String(before) } : {}), ...(following ? { following: "1" } : {}) }).toString();
+  const response = await fetch(`/api/store/reels${query ? `?${query}` : ""}`, { headers: auth() });
   return answer<{ reels: Reel[]; next: number | null }>(response, "Reels could not be loaded.");
 }
 
 export interface ReelComment {
   id: number;
   author: string;
+  avatar: string;
   text: string;
   createdAt: string;
   mine: boolean;
   canDelete: boolean;
   fromShop: boolean;
+  fromAuthor: boolean;
+}
+
+export interface ProfileData {
+  name: string;
+  avatar: string;
+  followers: number;
+  verified: boolean;
+  reels: ProfileReel[];
+}
+
+export interface ProfileReel {
+  id: number;
+  video: string;
+  caption: string;
+  views: number;
+  likes: number;
+  comments: number;
+  status: "live" | "hidden";
 }
 
 export async function likeReel(id: number, on: boolean) {
@@ -101,6 +134,88 @@ export async function uploadReel(video: Blob, details: { caption: string; produc
   return answer<{ id: number }>(response, "The reel was not saved.");
 }
 
+export async function loadMyProfile() {
+  return answer<ProfileData>(await fetch("/api/store/reels/mine", { headers: auth() }), "Your reels could not be loaded.");
+}
+
+export async function loadCreator(creatorId: number) {
+  return answer<ProfileData & { following: boolean; mine: boolean }>(await fetch(`/api/store/reels/creators/${creatorId}`, { headers: auth() }), "This profile could not be loaded.");
+}
+
+export async function followCreator(creatorId: number, on: boolean) {
+  const response = await fetch(`/api/store/reels/creators/${creatorId}/follow`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  return answer<{ following: boolean; followers: number }>(response, "That did not work.");
+}
+
+/** How long one viewing lasted, so its creator can see an average. */
+export const reelWatched = (id: number, seconds: number) =>
+  void fetch(`/api/store/reels/${id}/watched`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ seconds }) }).catch(() => undefined);
+
+export interface ReelInsights {
+  views: number;
+  likes: number;
+  comments: number;
+  averageSeconds: number;
+  seconds: number;
+  hasProduct: boolean;
+  productOpens: number;
+  sales: number;
+}
+
+export async function reelInsights(id: number) {
+  return answer<ReelInsights>(await fetch(`/api/store/reels/${id}/insights`, { headers: auth() }), "The numbers could not be loaded.");
+}
+
+export async function deleteMyReel(id: number) {
+  await answer(await fetch(`/api/store/reels/${id}`, { method: "DELETE", headers: auth() }), "The reel was not deleted.");
+}
+
+/** A product anyone may show in their reel, and what they earn when it sells. */
+export interface PromotableProduct {
+  id: number;
+  name: string;
+  price: number;
+  image: string;
+  shop: string;
+  percent: number;
+  earn: number;
+}
+
+export async function promotableProducts() {
+  return answer<PromotableProduct[]>(await fetch("/api/store/reels/products", { headers: auth() }), "Products could not be loaded.");
+}
+
+export interface CreatorEarnings {
+  pending: number;
+  earned: number;
+  paid: number;
+  owed: number;
+  sales: Array<{ id: number; product: string; amount: number; state: "pending" | "earned" | "cancelled"; createdAt: string }>;
+}
+
+export async function creatorEarnings() {
+  return answer<CreatorEarnings>(await fetch("/api/store/reels/earnings", { headers: auth() }), "Your earnings could not be loaded.");
+}
+
+/** Tells the server the product was opened from this reel, so its creator is credited. */
+export const productClicked = (reelId: number) => fetch(`/api/store/reels/${reelId}/product-click`, { method: "POST", headers: auth() }).catch(() => undefined);
+
+export async function postReel(video: Blob, details: { caption: string; seconds: number; productId?: number }) {
+  const query = new URLSearchParams({ caption: details.caption, seconds: String(Math.round(details.seconds)) });
+  if (details.productId) query.set("productId", String(details.productId));
+  const response = await fetch(`/api/store/reels?${query}`, { method: "POST", headers: { ...auth(), "Content-Type": video.type || "video/mp4" }, body: video });
+  return answer<{ id: number }>(response, "The reel was not shared.");
+}
+
+export async function followedShops() {
+  return answer<number[]>(await fetch("/api/store/shops/following", { headers: auth() }), "");
+}
+
+export async function followShop(shopId: number, on: boolean) {
+  const response = await fetch(`/api/store/shops/${shopId}/follow`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  await answer(response, "That did not work.");
+}
+
 /** How long a video file is, read from the file itself. */
 export function videoLength(file: Blob): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -117,40 +232,4 @@ export function videoLength(file: Blob): Promise<number> {
     };
     probe.src = url;
   });
-}
-
-/**
- * A big phone video is played once into a recorder at a lower quality, which makes it small.
- * It takes as long as the video lasts. A small video is sent as it is.
- */
-export async function shrinkVideo(file: File, seconds: number, onProgress: (done: number) => void): Promise<Blob> {
-  if (file.size <= 12 * 1024 * 1024) return file;
-  const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream };
-  const url = URL.createObjectURL(file);
-  video.src = url;
-  video.playsInline = true;
-  try {
-    await new Promise<void>((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(new Error("That video cannot be opened."));
-    });
-    if (!video.captureStream || typeof MediaRecorder === "undefined") throw new Error("Choose a video under 25 MB; this phone cannot make it smaller.");
-    const stream = video.captureStream();
-    const type = ["video/webm;codecs=vp8,opus", "video/webm"].find((candidate) => MediaRecorder.isTypeSupported(candidate));
-    if (!type) throw new Error("Choose a video under 25 MB; this phone cannot make it smaller.");
-    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 64_000 });
-    const parts: Blob[] = [];
-    recorder.ondataavailable = (event) => event.data.size && parts.push(event.data);
-    const finished = new Promise<Blob>((resolve) => {
-      recorder.onstop = () => resolve(new Blob(parts, { type: "video/webm" }));
-    });
-    video.ontimeupdate = () => onProgress(Math.min(1, video.currentTime / Math.max(1, seconds)));
-    video.onended = () => recorder.stop();
-    recorder.start(1000);
-    await video.play();
-    return await finished;
-  } finally {
-    video.pause();
-    URL.revokeObjectURL(url);
-  }
 }

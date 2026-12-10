@@ -6,8 +6,9 @@ import { Eye, Film, Loader2, Trash2 } from "lucide-react";
 import { Card } from "@/components/PageShell";
 import { field, primary } from "@/components/ToolFields";
 import { Button } from "@/components/ui/button";
-import { deleteReel, MAX_REEL_BYTES, MAX_REEL_SECONDS, myReels, reelFileUrl, shrinkVideo, uploadReel, videoLength, type MyReel } from "@/lib/reels";
+import { deleteReel, MAX_REEL_BYTES, MAX_REEL_SECONDS, myReels, reelFileUrl, uploadReel, videoLength, type MyReel } from "@/lib/reels";
 import { sellerApi, type SellerProduct } from "@/lib/seller";
+import { CreatorShare } from "./CreatorShare";
 import { Message } from "./ui";
 
 export function Reels() {
@@ -35,11 +36,9 @@ export function Reels() {
     try {
       const seconds = await videoLength(file);
       if (seconds > MAX_REEL_SECONDS + 1) throw new Error(`A reel can be up to ${MAX_REEL_SECONDS} seconds. This one is ${Math.round(seconds)}.`);
-      setNote("Getting the video ready...");
-      const ready = await shrinkVideo(file, seconds, (done) => setNote(`Getting the video ready... ${Math.round(done * 100)}%`));
-      if (ready.size > MAX_REEL_BYTES) throw new Error("That video is still over 25 MB. Choose a shorter one.");
+      if (file.size > MAX_REEL_BYTES) throw new Error("That video is over 55 MB. Choose a shorter one.");
       setNote("Uploading...");
-      await uploadReel(ready, { caption: caption.trim(), productId: productId ? Number(productId) : undefined, seconds });
+      await uploadReel(file, { caption: caption.trim(), productId: productId ? Number(productId) : undefined, seconds });
       setCaption("");
       setProductId("");
       await load();
@@ -63,6 +62,7 @@ export function Reels() {
 
   return (
     <div className="space-y-4">
+      <CreatorShare />
       <Card title="Post a reel" description={`A video of up to ${MAX_REEL_SECONDS} seconds. Buyers see it in Reels and can go straight to your shop.`} icon={Film}>
         <div className="space-y-3">
           <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={140} placeholder="Say something about it (optional)" className={field} />

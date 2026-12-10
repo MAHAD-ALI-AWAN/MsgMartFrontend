@@ -35,6 +35,13 @@
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
 
+        <!-- The camera for recording reels. -->
+        <activity
+            android:name=".ReelCameraActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
+
         <receiver android:name=".DismissReceiver" android:exported="false" />
 
         <!-- Takes the place of the push plugin's own service, which it still feeds. -->

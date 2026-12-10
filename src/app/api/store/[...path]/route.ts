@@ -1,6 +1,12 @@
 // Passes the store's catalogue and orders to the backend.
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const GROUP = "groups\\/[a-f0-9]{32}\\/";
+const REELS: Record<string, RegExp> = {
+  GET: /^reels(\/(mine|products|earnings|\d+\/(comments|insights)|creators\/\d+))?$/,
+  POST: /^reels(\/\d+\/(like|comments|view|watched|report|product-click))?$/,
+  PUT: /^reels\/creators\/\d+\/follow$/,
+  DELETE: /^reels\/(\d+(\/like)?|comments\/\d+)$/,
+};
 const ROUTES: Record<string, RegExp> = {
   GET: new RegExp(`^(catalog|search|shops(\\/(following|unread|\\d+\\/messages))?|orders|restock|products\\/\\d+\\/reviews|orders\\/\\d+\\/unboxing|${GROUP}(cart|committee))$`),
   POST: new RegExp(`^(assistant(\\/stream)?|coupon|reports|shops\\/\\d+\\/messages|orders(\\/\\d+\\/(cancel|unboxing|return))?|products\\/\\d+\\/(reviews|restock)|${GROUP}(items|order|committee(\\/paid)?))$`),
@@ -12,15 +18,15 @@ type Context = { params: Promise<{ path: string[] }> };
 
 async function forward(request: Request, { params }: Context) {
   const path = (await params).path.join("/");
-  if (!ROUTES[request.method]?.test(path)) return Response.json({ message: "Not found." }, { status: 404 });
+  if (!ROUTES[request.method]?.test(path) && !REELS[request.method]?.test(path)) return Response.json({ message: "Not found." }, { status: 404 });
   const authorization = request.headers.get("authorization");
   // A parcel video travels as it is; everything else is JSON.
-  const video = /^orders\/\d+\/unboxing$/.test(path);
+  const video = /^orders\/\d+\/unboxing$/.test(path) || (path === "reels" && request.method === "POST");
   try {
     // Only the catalogue takes a query: which shop.
     // The search box sends its words, kept to letters, digits and spaces.
     const query = new URL(request.url).searchParams;
-    const search = path === "catalog" ? new URL(request.url).search.replace(/[^?=&a-z0-9]/gi, "") : path === "search" ? `?q=${encodeURIComponent((query.get("q") ?? "").replace(/[^\p{L}\p{N} ]/gu, " ").slice(0, 80))}` : "";
+    const search = REELS[request.method]?.test(path) ? new URL(request.url).search : path === "catalog" ? new URL(request.url).search.replace(/[^?=&a-z0-9]/gi, "") : path === "search" ? `?q=${encodeURIComponent((query.get("q") ?? "").replace(/[^\p{L}\p{N} ]/gu, " ").slice(0, 80))}` : "";
     const response = await fetch(`${BACKEND_URL}/store/${path}${search}`, {
       method: request.method,
       headers: { "Content-Type": (video && request.headers.get("content-type")) || "application/json", ...(authorization ? { Authorization: authorization } : {}) },
