@@ -15,6 +15,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MsgMartNativePlugin.class);
         registerPlugin(ReelStudioPlugin.class);
         super.onCreate(state);
+        // Made now, so a notification that arrives while the app is closed can use it.
+        NativeNotifications.channels(this);
         stopRinging(getIntent());
         MsgMartNativePlugin.remember(getIntent());
         handleBack();

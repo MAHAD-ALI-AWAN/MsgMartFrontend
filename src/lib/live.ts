@@ -2,7 +2,15 @@
 export interface LiveList {
   /** False until the video service has its keys on the server. */
   ready: boolean;
-  streams: Array<{ id: number; title: string; host: string; viewers: number; mine: boolean }>;
+  streams: LiveStreamInfo[];
+}
+
+export interface LiveStreamInfo {
+  id: number;
+  title: string;
+  host: string;
+  viewers: number;
+  mine: boolean;
 }
 
 export interface LiveJoin {

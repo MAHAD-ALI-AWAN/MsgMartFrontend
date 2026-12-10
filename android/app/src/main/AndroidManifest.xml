@@ -53,6 +53,8 @@
         </service>
 
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_msgmart" />
+        <!-- Without it they land in Firebase's "Miscellaneous" channel, which does not pop up. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="updates" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -68,6 +70,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13 and later ask the person before any notification is shown -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A call rings over the lock screen -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />

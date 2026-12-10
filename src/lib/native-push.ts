@@ -20,6 +20,24 @@ function send(method: "POST" | "DELETE", token: string) {
 }
 
 let started: Promise<void> | undefined;
+let navigate: ((path: string) => void) | undefined;
+
+/** How a tapped notification changes pages. */
+export function setNotificationNavigator(go: (path: string) => void) {
+  navigate = go;
+}
+
+/**
+ * Opens a page of the app without reloading: a reload inside the Android app always lands on the
+ * start page, which goes on to the chats.
+ */
+function openPage(url: string | undefined) {
+  if (!url?.startsWith("/")) return;
+  // The app's pages are folders, so the address ends with a slash.
+  const target = url.replace(/\/?$/, "/");
+  // Already there: nothing to do (and the call that is ringing stays).
+  if (window.location.pathname !== target) navigate?.(target);
+}
 
 /** Listens for Firebase's token and for taps on a notification. Safe to call again. */
 export function startNativePush() {
@@ -30,7 +48,12 @@ export function startNativePush() {
       localStorage.setItem(TOKEN_KEY, value);
       if (getAccessToken()) void send("POST", value).catch(() => undefined);
     });
-    await PushNotifications.addListener("registrationError", () => undefined);
+    await PushNotifications.addListener("registrationError", ({ error }) => console.warn("Push registration failed:", error));
+    // Back in the app: send the token again (the last try may have failed, or notifications were
+    // just allowed in the phone's settings).
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void refreshNativePush().catch(() => undefined);
+    });
     // A chat or call notification built by the app itself opens the right page when tapped.
     const open = ({ url, decline, answer, from, group, reply }: LaunchAction) => {
       // The call page says no (or yes) for the person as soon as the call shows up.
@@ -38,20 +61,26 @@ export function startNativePush() {
       if (answer) sessionStorage.setItem("msgmart:answer-call", String(Date.now()));
       // An answer typed into a notification is sent once messaging is ready.
       if (reply) sessionStorage.setItem("msgmart:reply", JSON.stringify({ from: Number(from) || undefined, group, text: reply }));
-      const target = url?.replace(/\/?$/, "/");
-      // Already there: no reload, which would also drop the call that is ringing.
-      if (target?.startsWith("/") && window.location.pathname !== target) window.location.assign(target);
+      openPage(url);
     };
     const { MsgMartNativePlugin } = await import("@/lib/notify-key");
     await MsgMartNativePlugin.addListener("launchAction", open);
     void MsgMartNativePlugin.takeLaunchAction().then(open).catch(() => undefined);
     await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
-      const url = (notification.data as { url?: string } | undefined)?.url;
-      // The app's pages are folders, so the address ends with a slash.
-      if (url?.startsWith("/")) window.location.assign(url.replace(/\/?$/, "/"));
+      openPage((notification.data as { url?: string } | undefined)?.url);
     });
   })();
   return started;
+}
+
+/** Registers again without asking anything, when signed in and already allowed. */
+async function refreshNativePush() {
+  if (!getAccessToken()) return;
+  const { PushNotifications } = await import("@capacitor/push-notifications");
+  const { receive } = await PushNotifications.checkPermissions();
+  if (receive !== "granted") return;
+  localStorage.setItem(PERMISSION_KEY, "granted");
+  await PushNotifications.register();
 }
 
 /** Asks the phone's permission once, then gives this phone's token to the server. False when not allowed. */

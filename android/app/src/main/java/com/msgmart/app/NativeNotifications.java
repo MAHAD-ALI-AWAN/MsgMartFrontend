@@ -20,6 +20,8 @@ import androidx.core.app.RemoteInput;
 final class NativeNotifications {
     static final String CHANNEL_MESSAGES = "messages";
     static final String CHANNEL_CALLS = "calls";
+    /** Everything the server sends as a plain notification (named in the manifest too). */
+    static final String CHANNEL_UPDATES = "updates";
     static final String REPLY_KEY = "msgmart_reply_text";
     static final int CALL_ID = 7001;
     private static final String PREFS = "msgmart-native";
@@ -38,10 +40,11 @@ final class NativeNotifications {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static void channels(Context context) {
+    static void channels(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL_MESSAGES, "Messages", NotificationManager.IMPORTANCE_HIGH));
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL_UPDATES, "Shops and alerts", NotificationManager.IMPORTANCE_HIGH));
         NotificationChannel calls = new NotificationChannel(CHANNEL_CALLS, "Calls", NotificationManager.IMPORTANCE_HIGH);
         Uri ring = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
         calls.setSound(ring, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());

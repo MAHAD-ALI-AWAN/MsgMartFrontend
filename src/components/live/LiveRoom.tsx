@@ -3,8 +3,10 @@
 // One live video, full screen: for the person streaming and for the people watching.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, Heart, Pin, Send, SwitchCamera, Volume2, X } from "lucide-react";
+import { Eye, Flag, Heart, Pin, Radio, Send, SwitchCamera, Volume2, X } from "lucide-react";
 import type { Room } from "livekit-client";
+import { ReportDialog } from "@/components/ReportDialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { money, storeApi } from "@/lib/store";
 import type { LiveComment, LiveJoin, LiveProduct, LiveState } from "@/lib/live";
 
@@ -26,6 +28,9 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
   const [front, setFront] = useState(true);
   const [products, setProducts] = useState<LiveProduct[]>([]);
   const [picking, setPicking] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [ending, setEnding] = useState(false);
   const ended = state?.ended ?? false;
 
   // The way in, then the video.
@@ -111,11 +116,15 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
     return () => void lock?.then((held) => held?.release()).catch(() => undefined);
   }, []);
 
-  async function leave() {
-    if (join?.host && !ended) {
-      if (!window.confirm("End your live video?")) return;
-      await storeApi(`live/${id}/end`, {}).catch(() => undefined);
-    }
+  /** The host is asked first; everyone else just leaves. */
+  function leave() {
+    if (join?.host && !ended) setAsking((open) => !open);
+    else onClose();
+  }
+
+  async function endLive() {
+    setEnding(true);
+    await storeApi(`live/${id}/end`, {}).catch(() => undefined);
     onClose();
   }
 
@@ -123,7 +132,7 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
   useEffect(() => {
     const back = (event: Event) => {
       event.preventDefault();
-      void leave();
+      leave();
     };
     window.addEventListener("msgmart:back", back);
     return () => window.removeEventListener("msgmart:back", back);
@@ -163,6 +172,31 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
   const round = "flex size-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur";
   const product = state?.product;
 
+  // Once it is over nothing of the live screen stays: no video, comments or buttons.
+  if (ended) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-shade-950 p-6 text-white">
+        <div className="w-full max-w-xs text-center" role="status">
+          <span className="mx-auto flex size-20 items-center justify-center rounded-full bg-rose-500/15 text-rose-400">
+            <Radio className="size-9" />
+          </span>
+          <h2 className="mt-5 text-xl font-semibold">Live has ended</h2>
+          <p className="mt-1.5 text-sm text-shade-400">
+            {join?.hostName ? `Thanks for watching ${join.hostName}.` : "Thanks for watching."}
+          </p>
+          {state && state.hearts > 0 && (
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-sm text-shade-300">
+              <Heart className="size-4 fill-current text-rose-400" /> {state.hearts}
+            </p>
+          )}
+          <button type="button" onClick={onClose} className="mt-7 h-11 w-full rounded-full bg-brand-600 text-sm font-semibold hover:bg-brand-500">
+            Done
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-black text-white">
       <div className="relative h-full w-full max-w-md overflow-hidden">
@@ -179,23 +213,26 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
           <span className="flex h-10 items-center gap-1 rounded-full bg-black/50 px-3 text-xs" aria-label="Watching">
             <Eye className="size-4" /> {state?.viewers ?? 0}
           </span>
-          {join?.host && !ended && (
+          {join?.host && (
             <button type="button" onClick={() => void flip()} aria-label="Switch camera" className={round}>
               <SwitchCamera className="size-5" />
             </button>
           )}
-          <button type="button" onClick={() => void leave()} aria-label={join?.host && !ended ? "End live video" : "Close"} className={round}>
+          {join && !join.host && (
+            <button type="button" onClick={() => setReporting(true)} aria-label="Report this live video" className={round}>
+              <Flag className="size-5" />
+            </button>
+          )}
+          <button type="button" onClick={leave} aria-label={join?.host ? "End live video" : "Close"} className={round}>
             <X className="size-5" />
           </button>
         </div>
 
-        {(notice || ended) && (
-          <div className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/70 p-4 text-center text-sm">
-            {ended ? "This live video has ended." : notice}
-          </div>
+        {notice && (
+          <div className="absolute inset-x-6 top-1/3 rounded-2xl bg-black/70 p-4 text-center text-sm">{notice}</div>
         )}
 
-        {muted && !ended && (
+        {muted && (
           <button type="button" onClick={() => void room.current?.startAudio()} className="absolute top-24 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
             <Volume2 className="size-4" /> Tap for sound
           </button>
@@ -239,32 +276,50 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
             </ul>
           )}
 
-          {!ended && (
-            <form onSubmit={send} className="flex items-center gap-2">
-              {join?.host && products.length > 0 && (
-                <button type="button" onClick={() => setPicking((value) => !value)} aria-label="Pin a product" aria-expanded={picking} className={round}>
-                  <Pin className="size-5" />
-                </button>
-              )}
-              <input value={text} onChange={(event) => setText(event.target.value)} maxLength={200} placeholder="Say something..." aria-label="Comment" className="h-10 min-w-0 flex-1 rounded-full border border-white/25 bg-black/40 px-4 text-sm outline-none placeholder:text-white/60" />
-              <button type="submit" aria-label="Send comment" className={round}>
-                <Send className="size-5" />
+          <form onSubmit={send} className="flex items-center gap-2">
+            {join?.host && products.length > 0 && (
+              <button type="button" onClick={() => setPicking((value) => !value)} aria-label="Pin a product" aria-expanded={picking} className={round}>
+                <Pin className="size-5" />
               </button>
-              <button
-                type="button"
-                aria-label="Send a heart"
-                onClick={() => {
-                  hearts.current += 1;
-                  setState((old) => old && { ...old, hearts: old.hearts + 1 });
-                }}
-                className="flex h-10 items-center gap-1 rounded-full bg-black/50 px-3 text-sm text-rose-400 active:scale-110"
-              >
-                <Heart className="size-5 fill-current" /> <span className="text-white">{state?.hearts ?? 0}</span>
-              </button>
-            </form>
-          )}
+            )}
+            <input value={text} onChange={(event) => setText(event.target.value)} maxLength={200} placeholder="Say something..." aria-label="Comment" className="h-10 min-w-0 flex-1 rounded-full border border-white/25 bg-black/40 px-4 text-sm outline-none placeholder:text-white/60" />
+            <button type="submit" aria-label="Send comment" className={round}>
+              <Send className="size-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Send a heart"
+              onClick={() => {
+                hearts.current += 1;
+                setState((old) => old && { ...old, hearts: old.hearts + 1 });
+              }}
+              className="flex h-10 items-center gap-1 rounded-full bg-black/50 px-3 text-sm text-rose-400 active:scale-110"
+            >
+              <Heart className="size-5 fill-current" /> <span className="text-white">{state?.hearts ?? 0}</span>
+            </button>
+          </form>
         </div>
       </div>
+
+      {reporting && <ReportDialog kind="live" targetId={id} onClose={() => setReporting(false)} />}
+
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent showCloseButton={false} className="gap-0 rounded-3xl border-shade-800 bg-shade-900 p-6 text-center text-shade-100 sm:max-w-xs">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-rose-500/15 text-rose-400">
+            <Radio className="size-7" />
+          </span>
+          <DialogTitle className="mt-4 text-lg font-semibold text-white">End your live video?</DialogTitle>
+          <DialogDescription className="mt-1.5 text-shade-400">
+            {state?.viewers ? `${state.viewers} watching right now. ` : ""}It will close for everyone.
+          </DialogDescription>
+          <button type="button" disabled={ending} onClick={() => void endLive()} className="mt-6 h-11 w-full rounded-full bg-rose-600 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50">
+            {ending ? "Ending..." : "End live"}
+          </button>
+          <button type="button" onClick={() => setAsking(false)} className="mt-2 h-11 w-full rounded-full text-sm font-semibold text-shade-300 hover:bg-shade-800">
+            Keep streaming
+          </button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

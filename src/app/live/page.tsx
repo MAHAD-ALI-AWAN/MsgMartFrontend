@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Eye, Radio } from "lucide-react";
 import { Card, EmptyState, PageShell } from "@/components/PageShell";
-import { LiveRoom } from "@/components/live/LiveRoom";
+import { LiveViewer } from "@/components/live/LiveViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LiveList, LiveProduct } from "@/lib/live";
@@ -101,7 +101,7 @@ export default function LivePage() {
         ))}
       </ul>
 
-      {open > 0 && <LiveRoom key={open} id={open} onClose={() => setOpen(0)} />}
+      {open > 0 && <LiveViewer key={open} first={open} onClose={() => setOpen(0)} />}
     </PageShell>
   );
 }

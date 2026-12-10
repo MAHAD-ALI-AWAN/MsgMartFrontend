@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, Clapperboard, Home, SquarePlus, WifiOff } from "lucide-react";
+import { LiveCard } from "@/components/live/LiveCard";
+import { LiveViewer } from "@/components/live/LiveViewer";
 import { Comments } from "@/components/reels/Comments";
 import { Create } from "@/components/reels/Create";
 import { Offline } from "@/components/reels/Offline";
@@ -14,10 +16,31 @@ import { ReelSkeleton } from "@/components/reels/Skeleton";
 import { Sheet } from "@/components/reels/ui";
 import { SignInGate } from "@/components/ToolFields";
 import { useOnline } from "@/hooks/use-online";
+import type { LiveList, LiveStreamInfo } from "@/lib/live";
 import { deleteMyReel, followCreator, followedShops, followShop, likeReel, loadFeed, loadMyProfile, reelUrl, reportReel, type Reel } from "@/lib/reels";
+import { storeApi } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const REASONS = ["Spam or fake", "Not appropriate", "Scam or false price"];
+/** One running live video is shown after this many reels. */
+const LIVE_EVERY = 4;
+const LIVE_REFRESH_MS = 20_000;
+
+type Slide = { reel: Reel } | { live: LiveStreamInfo };
+
+/** The reels with the running live videos placed between them: the first after the first reel. */
+function withLive(reels: Reel[], lives: LiveStreamInfo[], complete: boolean): Slide[] {
+  const waiting = [...lives];
+  const slides: Slide[] = [];
+  reels.forEach((reel, index) => {
+    slides.push({ reel });
+    const live = index % LIVE_EVERY === 0 ? waiting.shift() : undefined;
+    if (live) slides.push({ live });
+  });
+  // No more reels are coming, so the rest go at the end.
+  if (complete) slides.push(...waiting.map((live) => ({ live })));
+  return slides;
+}
 
 function Feed() {
   const router = useRouter();
@@ -43,6 +66,20 @@ function Feed() {
   const [feed, setFeed] = useState<"all" | "following">("all");
   const wanted = useRef(feed);
   const online = useOnline();
+  const [lives, setLives] = useState<LiveStreamInfo[]>([]);
+  /** The live video opened from the feed. */
+  const [watching, setWatching] = useState<number | null>(null);
+  // Everyone's running videos, followed or not; the Following feed stays reels only.
+  const slides = withLive(reels, feed === "all" ? lives : [], state === "ready" && !next);
+
+  useEffect(() => {
+    // The list is not needed while a video is open: the viewer keeps its own.
+    if (watching !== null) return;
+    const look = () => void storeApi<LiveList>("live").then((list) => setLives(list.streams.filter((stream) => !stream.mine)), () => undefined);
+    look();
+    const timer = setInterval(look, LIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [watching]);
 
   const load = useCallback(async (before?: number) => {
     const key = `${wanted.current}:${before ?? 0}`;
@@ -104,7 +141,7 @@ function Feed() {
   // The reel filling the screen is the one that plays.
   useEffect(() => {
     const root = scroller.current;
-    if (!root || reels.length === 0) return;
+    if (!root || slides.length === 0) return;
     const watcher = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) if (entry.isIntersecting) setCurrent(Number((entry.target as HTMLElement).dataset.index));
@@ -113,11 +150,11 @@ function Feed() {
     );
     root.querySelectorAll("[data-index]").forEach((node) => watcher.observe(node));
     return () => watcher.disconnect();
-  }, [reels.length]);
+  }, [slides.length]);
 
   useEffect(() => {
-    if (next && current >= reels.length - 2) void load(next);
-  }, [current, next, reels.length, load]);
+    if (next && current >= slides.length - 2) void load(next);
+  }, [current, next, slides.length, load]);
 
   const patch = (id: number, change: Partial<Reel>) => setReels((prev) => prev.map((item) => (item.id === id ? { ...item, ...change } : item)));
   const drop = (id: number) => setReels((prev) => prev.filter((item) => item.id !== id));
@@ -246,10 +283,10 @@ function Feed() {
               <WifiOff className="size-4" /> No internet connection
             </p>
           )}
-          {state === "ready" && reels.length === 0 && feed === "following" && (
+          {state === "ready" && slides.length === 0 && feed === "following" && (
             <p className="absolute inset-x-10 top-1/2 -translate-y-1/2 text-center text-sm text-neutral-300">Follow creators or shops to see their reels here.</p>
           )}
-          {state === "ready" && reels.length === 0 && feed === "all" && (
+          {state === "ready" && slides.length === 0 && feed === "all" && (
             <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 space-y-3 text-center">
               <p className="text-lg font-bold">No reels yet</p>
               <button type="button" onClick={() => setCreating(true)} className="rounded-lg bg-[#0095f6] px-5 py-2 text-sm font-semibold">Share the first one</button>
@@ -257,29 +294,39 @@ function Feed() {
           )}
 
           <div ref={scroller} className="size-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none]">
-            {reels.map((reel, index) => (
-              <div key={reel.id} data-index={index} className="h-full">
-                <ReelView
-                  reel={reel}
-                  active={index === current && tab === "reels" && !creating && creator === null}
-                  near={Math.abs(index - current) <= 1}
-                  muted={muted}
-                  following={reel.shop ? following.includes(reel.shop.id) : reel.followed}
-                  onToggleMute={() => setMuted((value) => !value)}
-                  onSoundBlocked={() => setMuted(true)}
-                  onFollow={() => {
-                    if (reel.shop) void follow(reel.shop.id);
-                    else if (reel.creatorId) void followPerson(reel.creatorId, !reel.followed);
-                  }}
-                  onOpenCreator={setCreator}
-                  onLike={(on) => void like(reel, on)}
-                  onComments={() => setCommenting(reel.id)}
-                  onShare={() => void share(reel)}
-                  onMore={() => setMore(reel)}
-                  onOpenShop={openShop}
-                />
-              </div>
-            ))}
+            {slides.map((slide, index) => {
+              if ("live" in slide) {
+                return (
+                  <div key={`live-${slide.live.id}`} data-index={index} className="h-full">
+                    <LiveCard live={slide.live} onOpen={() => setWatching(slide.live.id)} />
+                  </div>
+                );
+              }
+              const { reel } = slide;
+              return (
+                <div key={reel.id} data-index={index} className="h-full">
+                  <ReelView
+                    reel={reel}
+                    active={index === current && tab === "reels" && !creating && creator === null && watching === null}
+                    near={Math.abs(index - current) <= 1}
+                    muted={muted}
+                    following={reel.shop ? following.includes(reel.shop.id) : reel.followed}
+                    onToggleMute={() => setMuted((value) => !value)}
+                    onSoundBlocked={() => setMuted(true)}
+                    onFollow={() => {
+                      if (reel.shop) void follow(reel.shop.id);
+                      else if (reel.creatorId) void followPerson(reel.creatorId, !reel.followed);
+                    }}
+                    onOpenCreator={setCreator}
+                    onLike={(on) => void like(reel, on)}
+                    onComments={() => setCommenting(reel.id)}
+                    onShare={() => void share(reel)}
+                    onMore={() => setMore(reel)}
+                    onOpenShop={openShop}
+                  />
+                </div>
+              );
+            })}
           </div>
 
           {tab === "profile" && <Profile onCreate={() => setCreating(true)} onDeleted={drop} />}
@@ -339,6 +386,7 @@ function Feed() {
         )}
 
         {creating && <Create onClose={() => setCreating(false)} onShared={shared} />}
+        {watching !== null && <LiveViewer key={watching} first={watching} onClose={() => setWatching(null)} />}
       </div>
     </div>
   );

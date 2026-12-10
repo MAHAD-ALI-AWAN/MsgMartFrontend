@@ -66,27 +66,48 @@ function ContactRow({ thread, onClick, picked }: { thread: ChatThreadItem; onCli
   );
 }
 
-/** Why chats cannot be started on this device yet. */
+/** Why chats cannot be started on this device yet, with New group and New chat greyed out below. */
 function NotReady({ status, onLinkDevice }: { status: SecureStatus; onLinkDevice: () => void }) {
-  if (status === "pending" || status === "removed") {
-    return (
-      <div className="space-y-3 px-6 py-10 text-center">
-        <Laptop className="mx-auto size-10 text-shade-500" />
-        <p className="text-sm text-shade-300">Link this device to your account to chat with people.</p>
-        <button type="button" onClick={onLinkDevice} className="rounded-full bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-500">
-          Open Linked devices
-        </button>
-      </div>
-    );
-  }
+  const unlinked = status === "pending" || status === "removed";
   const note = {
     "signed-out": "Sign in to chat with people.",
     starting: "Setting up secure messaging...",
     "other-tab": "MsgMart is open in another tab.",
     error: "Secure messaging could not start. Reload to try again.",
+    pending: "Your number already uses MsgMart on another device or an earlier install. To keep your messages private, this one must be linked before it can start chats or groups.",
+    removed: "This device was logged out of your account. Link it again to start chats or groups.",
     ready: "",
   }[status];
-  return <p className="px-6 py-10 text-center text-xs text-shade-500" role="status">{note}</p>;
+
+  return (
+    <>
+      {unlinked ? (
+        <div className="space-y-3 border-b border-shade-800 px-6 py-6 text-center">
+          <Laptop className="mx-auto size-10 text-shade-500" />
+          <p className="text-sm text-shade-300" role="status">{note}</p>
+          <button type="button" onClick={onLinkDevice} className="rounded-full bg-brand-600 px-4 py-2 text-sm text-white hover:bg-brand-500">
+            Link this device
+          </button>
+          {status === "pending" && (
+            <p className="text-xs text-shade-500">
+              Reinstalled the app, or don&apos;t have the other device any more? Tap Link this device, then choose &quot;Use only this device&quot;. All your other devices will be logged out.
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="px-6 py-6 text-center text-xs text-shade-500" role="status">{note}</p>
+      )}
+      {[
+        { label: "New group", icon: Users },
+        { label: "Chat with a number", icon: UserPlus },
+      ].map(({ label, icon: Icon }) => (
+        <button key={label} type="button" disabled className="flex w-full items-center gap-3 px-4 py-2.5 text-left opacity-40">
+          <span className={roundIcon}><Icon className="size-5" /></span>
+          <span className="text-sm text-white">{label}</span>
+        </button>
+      ))}
+    </>
+  );
 }
 
 export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, onStartChat, onCreateGroup, onLinkDevice }: {

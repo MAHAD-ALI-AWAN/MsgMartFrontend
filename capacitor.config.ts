@@ -7,6 +7,8 @@ const config: CapacitorConfig = {
   webDir: "out",
   backgroundColor: "#0d1326",
   android: { allowMixedContent: false },
+  // Without this a notification that arrives while the app is open is not shown at all.
+  plugins: { PushNotifications: { presentationOptions: ["badge", "sound", "alert"] } },
 };
 
 export default config;
