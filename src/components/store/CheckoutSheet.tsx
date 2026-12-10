@@ -35,25 +35,36 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   onPlace: (delivery: Delivery, coupon: string) => Promise<void>;
 }) {
   const [code, setCode] = useState(startCode ?? "");
-  const [price, setPrice] = useState<Price>();
+  /** The code in use, and what it was worth for the subtotal it was asked about. */
+  const [applied, setApplied] = useState(startCode ?? "");
+  const [quoted, setQuoted] = useState<{ code: string; subtotal: number; price: Price }>();
   const [couponNote, setCouponNote] = useState("");
+  const price = applied && quoted?.code === applied && quoted.subtotal === subtotal ? quoted.price : undefined;
+  const checking = Boolean(applied) && !price;
   const total = price?.total ?? subtotal + deliveryFee;
+  // Asked again whenever the cart changes under the sheet.
   useEffect(() => {
-    if (!startCode) return;
-    storeApi<Price>("coupon", { subtotal, code: startCode, ...(shopId ? { shopId } : {}) }).then(setPrice, (problem: Error) => setCouponNote(problem.message));
-    // Only once, as the sheet opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!applied) return;
+    let stale = false;
+    storeApi<Price>("coupon", { subtotal, code: applied, ...(shopId ? { shopId } : {}) }).then(
+      (next) => {
+        if (!stale) setQuoted({ code: applied, subtotal, price: next });
+      },
+      (problem: Error) => {
+        if (stale) return;
+        setApplied("");
+        setCouponNote(problem.message);
+      }
+    );
+    return () => {
+      stale = true;
+    };
+  }, [applied, subtotal, shopId]);
 
-  async function apply(next: string) {
+  function apply(next: string) {
     setCode(next);
     setCouponNote("");
-    try {
-      setPrice(await storeApi<Price>("coupon", { subtotal, code: next, ...(shopId ? { shopId } : {}) }));
-    } catch (problem) {
-      setPrice(undefined);
-      setCouponNote(problem instanceof Error ? problem.message : "The code could not be checked.");
-    }
+    setApplied(next);
   }
   const [form, setForm] = useState(start);
   const [busy, setBusy] = useState(false);
@@ -76,7 +87,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
       <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto border-shade-800 bg-shade-950 text-shade-100">
         <DialogHeader>
           <DialogTitle className="text-base text-white">Checkout</DialogTitle>
-          <DialogDescription className="text-sm text-shade-400">Demo store: nothing is charged and nothing is shipped.</DialogDescription>
+          <DialogDescription className="text-sm text-shade-400">{shopId ? "You pay in cash when your order arrives." : "Demo store: nothing is charged and nothing is shipped."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-2.5">
           {FIELDS.map(({ key, label, min, max, auto }) => (
@@ -86,19 +97,19 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             {price ? (
               <p className="flex items-center gap-2 text-sm text-emerald-300">
                 <TicketPercent className="size-4" /> <span className="flex-1">{price.coupon} applied</span>
-                <button type="button" aria-label="Remove coupon" onClick={() => { setPrice(undefined); setCode(""); }} className="text-shade-400 hover:text-white">
+                <button type="button" aria-label="Remove coupon" onClick={() => { setApplied(""); setCode(""); }} className="text-shade-400 hover:text-white">
                   <X className="size-4" />
                 </button>
               </p>
             ) : (
               <>
                 <div className="flex gap-2">
-                  <Input value={code} maxLength={20} onChange={(event) => setCode(event.target.value.toUpperCase())} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (code.trim().length > 1) void apply(code); } }} placeholder="Coupon code" aria-label="Coupon code" className="h-9 border-shade-700 bg-shade-900 text-sm text-white placeholder:text-shade-500" />
-                  <Button type="button" variant="outline" disabled={code.trim().length < 2} onClick={() => void apply(code)} className="h-9 border-brand-500/50 text-xs text-brand-200">Apply</Button>
+                  <Input value={code} maxLength={20} onChange={(event) => setCode(event.target.value.toUpperCase())} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (code.trim().length > 1) apply(code); } }} placeholder="Coupon code" aria-label="Coupon code" className="h-9 border-shade-700 bg-shade-900 text-sm text-white placeholder:text-shade-500" />
+                  <Button type="button" variant="outline" disabled={code.trim().length < 2} onClick={() => apply(code)} className="h-9 border-brand-500/50 text-xs text-brand-200">Apply</Button>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {coupons.map((coupon) => (
-                    <button key={coupon.code} type="button" title={coupon.about} onClick={() => void apply(coupon.code)} className="rounded-full bg-brand-500/15 px-2.5 py-1 text-[11px] font-semibold text-brand-200 hover:bg-brand-500/30">
+                    <button key={coupon.code} type="button" title={coupon.about} onClick={() => apply(coupon.code)} className="rounded-full bg-brand-500/15 px-2.5 py-1 text-[11px] font-semibold text-brand-200 hover:bg-brand-500/30">
                       {coupon.code}
                     </button>
                   ))}
@@ -117,7 +128,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             <Banknote className="size-4 text-brand-300" /> Cash on delivery
           </p>
           {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
-          <Button type="submit" disabled={busy} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
+          <Button type="submit" disabled={busy || checking} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
             {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
             Place order · {money(total)}
           </Button>

@@ -1,7 +1,7 @@
 "use client";
 
 // Reels, laid out like Instagram: a full-screen feed, a "+" to post, and your own profile.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, Clapperboard, Home, SquarePlus, WifiOff } from "lucide-react";
@@ -26,19 +26,24 @@ const REASONS = ["Spam or fake", "Not appropriate", "Scam or false price"];
 const LIVE_EVERY = 4;
 const LIVE_REFRESH_MS = 20_000;
 
-type Slide = { reel: Reel } | { live: LiveStreamInfo };
+/** `key` is React's; `id` says which video it is. */
+type Slide = { key: string; id: string } & ({ reel: Reel } | { live: LiveStreamInfo });
 
 /** The reels with the running live videos placed between them: the first after the first reel. */
 function withLive(reels: Reel[], lives: LiveStreamInfo[], complete: boolean): Slide[] {
   const waiting = [...lives];
   const slides: Slide[] = [];
+  let places = 0;
+  // A live card's key is its place, not its video: when one ends, React then never has to
+  // move the reels around it, which would pause the one playing.
+  const add = (live: LiveStreamInfo) => slides.push({ key: `live-place-${places++}`, id: `live-${live.id}`, live });
   reels.forEach((reel, index) => {
-    slides.push({ reel });
+    slides.push({ key: `reel-${reel.id}`, id: `reel-${reel.id}`, reel });
     const live = index % LIVE_EVERY === 0 ? waiting.shift() : undefined;
-    if (live) slides.push({ live });
+    if (live) add(live);
   });
   // No more reels are coming, so the rest go at the end.
-  if (complete) slides.push(...waiting.map((live) => ({ live })));
+  if (complete) waiting.forEach(add);
   return slides;
 }
 
@@ -48,7 +53,10 @@ function Feed() {
   const [next, setNext] = useState<number | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
-  const [current, setCurrent] = useState(0);
+  /** The slide on screen: which video, and where it was in the list. */
+  const [shown, setShown] = useState({ id: "", index: 0 });
+  /** The next page did not load; what is already there stays. */
+  const [moreFailed, setMoreFailed] = useState(false);
   // Sound is on from the start, as on Instagram.
   const [muted, setMuted] = useState(false);
   const [myPhoto, setMyPhoto] = useState("");
@@ -71,6 +79,10 @@ function Feed() {
   const [watching, setWatching] = useState<number | null>(null);
   // Everyone's running videos, followed or not; the Following feed stays reels only.
   const slides = withLive(reels, feed === "all" ? lives : [], state === "ready" && !next);
+  // Live videos starting and ending move the slides, so the one on screen is found by name.
+  const found = slides.findIndex((slide) => slide.id === shown.id);
+  const current = found >= 0 ? found : Math.max(0, Math.min(shown.index, slides.length - 1));
+  const order = slides.map((slide) => slide.id).join();
 
   useEffect(() => {
     // The list is not needed while a video is open: the viewer keeps its own.
@@ -92,8 +104,13 @@ function Feed() {
       setReels((prev) => (before ? [...prev, ...page.reels.filter((reel) => !prev.some((item) => item.id === reel.id))] : page.reels));
       setNext(page.next);
       setState("ready");
+      setMoreFailed(false);
     } catch (problem) {
       if (!key.startsWith(`${wanted.current}:`)) return;
+      if (before) {
+        setMoreFailed(true);
+        return;
+      }
       // fetch throws a TypeError when the server cannot be reached at all.
       setError(problem instanceof TypeError ? "" : (problem as Error).message);
       setState("error");
@@ -115,7 +132,8 @@ function Feed() {
     setFeed(which);
     setTab("reels");
     setCreator(null);
-    setCurrent(0);
+    setShown({ id: "", index: 0 });
+    setMoreFailed(false);
     setNext(null);
     setReels([]);
     setState("loading");
@@ -138,23 +156,61 @@ function Feed() {
     return () => window.removeEventListener("online", again);
   }, [state, load]);
 
-  // The reel filling the screen is the one that plays.
+  // A slide added or removed above the one being watched must not move it off the screen.
+  useLayoutEffect(() => {
+    const root = scroller.current;
+    if (!root || found < 0 || found === shown.index) return;
+    root.scrollTop = found * root.clientHeight;
+    setShown({ id: shown.id, index: found });
+    // Only when the list changes, never while the viewer is scrolling.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order]);
+
+  // The reel filling the screen is the one that plays. Watched again whenever the slides change.
   useEffect(() => {
     const root = scroller.current;
-    if (!root || slides.length === 0) return;
+    if (!root || !order) return;
     const watcher = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) if (entry.isIntersecting) setCurrent(Number((entry.target as HTMLElement).dataset.index));
+        for (const entry of entries) {
+          // A neighbour that only touches the edge is also "intersecting", so the share is checked.
+          if (entry.intersectionRatio < 0.6) continue;
+          const { slide, index } = (entry.target as HTMLElement).dataset;
+          setShown({ id: slide ?? "", index: Number(index) });
+        }
       },
       { root, threshold: 0.6 },
     );
     root.querySelectorAll("[data-index]").forEach((node) => watcher.observe(node));
     return () => watcher.disconnect();
-  }, [slides.length]);
+  }, [order]);
 
   useEffect(() => {
     if (next && current >= slides.length - 2) void load(next);
   }, [current, next, slides.length, load]);
+
+  useEffect(() => {
+    if (!moreFailed || !next) return;
+    const again = () => void load(next);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [moreFailed, next, load]);
+
+  // The phone's back button first closes what is open here.
+  useEffect(() => {
+    const back = (event: Event) => {
+      // A live video, a new reel or an opened profile reel closes itself.
+      if (event.defaultPrevented || watching !== null) return;
+      if (more) setMore(null);
+      else if (commenting !== null) setCommenting(null);
+      else if (creator !== null) setCreator(null);
+      else if (tab !== "reels") setTab("reels");
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("msgmart:back", back);
+    return () => window.removeEventListener("msgmart:back", back);
+  }, [watching, more, commenting, creator, tab]);
 
   const patch = (id: number, change: Partial<Reel>) => setReels((prev) => prev.map((item) => (item.id === id ? { ...item, ...change } : item)));
   const drop = (id: number) => setReels((prev) => prev.filter((item) => item.id !== id));
@@ -293,18 +349,24 @@ function Feed() {
             </div>
           )}
 
+          {moreFailed && next && state === "ready" && current >= slides.length - 2 && (
+            <button type="button" onClick={() => void load(next)} className="absolute inset-x-0 bottom-3 z-20 mx-auto w-fit rounded-full bg-[#262626] px-4 py-2 text-xs font-semibold">
+              More reels could not be loaded. Try again
+            </button>
+          )}
+
           <div ref={scroller} className="size-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none]">
             {slides.map((slide, index) => {
               if ("live" in slide) {
                 return (
-                  <div key={`live-${slide.live.id}`} data-index={index} className="h-full">
+                  <div key={slide.key} data-index={index} data-slide={slide.id} className="h-full">
                     <LiveCard live={slide.live} onOpen={() => setWatching(slide.live.id)} />
                   </div>
                 );
               }
               const { reel } = slide;
               return (
-                <div key={reel.id} data-index={index} className="h-full">
+                <div key={slide.key} data-index={index} data-slide={slide.id} className="h-full">
                   <ReelView
                     reel={reel}
                     active={index === current && tab === "reels" && !creating && creator === null && watching === null}

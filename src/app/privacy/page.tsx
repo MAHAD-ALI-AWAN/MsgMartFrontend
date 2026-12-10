@@ -14,6 +14,9 @@ export default function PrivacyPage() {
           <li><b>Chats.</b> Messages between people are end-to-end encrypted: we store only encrypted messages until they are delivered, and encrypted photos and files for 30 days. We cannot read them.</li>
           <li><b>Your profile and contacts</b> in the app: name, photo, who you accepted or blocked, and the groups you are in.</li>
           <li><b>Orders and shops.</b> Name, phone number, address and city you give when you order; your reviews, follows, problem reports and messages with a shop. If you open a shop: its details, products, orders and the commission payments you send us, including the receipt photo, a transaction id and the last four characters of the payment account (the full account number is not kept).</li>
+          <li><b>Reels.</b> The videos you post with their captions, and your likes, comments and follows. Everyone on MsgMart can see your reels and comments, with your name and photo. If you earn from selling through reels, we keep a record of those earnings.</li>
+          <li><b>Live video.</b> When you go live, your camera and microphone are streamed to the people watching, along with the comments. MsgMart does not record or keep the video.</li>
+          <li><b>Camera, microphone and photos</b> are used only when you choose to: to send photos, files or voice notes, make calls, post a reel, go live, record a parcel video or scan a code to link a device. A parcel video you send with a problem report is seen by the seller and MsgMart staff, and may be checked by an AI.</li>
           <li><b>Things you save:</b> lists, savings goals, warranty receipts and the AI assistant conversations.</li>
           <li><b>Use of the app.</b> Which screens and buttons you use, kept for 30 days, to find problems and improve MsgMart.</li>
           <li><b>Notifications.</b> If you allow them, the address your phone gives us to send notifications.</li>
@@ -25,7 +28,7 @@ export default function PrivacyPage() {
         <ul>
           <li><b>Sellers</b> see the name, phone number and address on orders placed from their shop, to deliver them. They cannot see your other activity.</li>
           <li><b>MsgMart staff</b> can see orders, shops, reviews and reports to run the marketplace. They cannot read your private chats.</li>
-          <li><b>Service providers:</b> an SMS provider sends sign-in codes; an AI provider receives what you type to the shopping assistant and the text of products and reviews so they can be written or checked; Google, Apple or Mozilla deliver notifications.</li>
+          <li><b>Service providers:</b> an SMS provider sends sign-in codes; an AI provider receives what you type to the shopping assistant and the text of products and reviews so they can be written or checked; a video service carries live video; Google, Apple or Mozilla deliver notifications.</li>
           <li>We do not sell your data and do not show advertising.</li>
         </ul>
       </section>
@@ -33,7 +36,7 @@ export default function PrivacyPage() {
       <section>
         <h2>Keeping and deleting your data</h2>
         <ul>
-          <li>You can delete your account in the app: <b>Settings → Delete my account</b>. This removes your chats, contacts, devices, reviews, lists, goals, warranties, saved AI conversations and sign-in.</li>
+          <li>You can delete your account in the app: <b>Settings → Delete my account</b>. This removes your chats, contacts, devices, reels, comments, likes, reviews, lists, goals, warranties, saved AI conversations and sign-in.</li>
           <li>Orders you placed stay in the seller&apos;s and MsgMart&apos;s records, because they are needed for accounts and disputes, but your name, phone number and address are removed from them.</li>
           <li>A shop you own is closed and its products come off sale. Its order and payment records stay.</li>
           <li>Reports, and the records of commission payments, are kept for as long as MsgMart needs them to run the marketplace fairly.</li>

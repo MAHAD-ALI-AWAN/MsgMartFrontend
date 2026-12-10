@@ -123,12 +123,17 @@ export default function SavedPage() {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
         body: JSON.stringify({ urls: items.slice(0, CHECK_LIMIT).map((item) => item.sourceUrl) }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const { message } = (await res.json().catch(() => ({}))) as { message?: unknown };
+        const reason = [message].flat().filter(Boolean).join(". ");
+        setNote(res.status === 401 ? "Please sign in and try again." : res.status === 429 ? "Too many tries. Wait a minute." : `Prices could not be checked. ${reason || "Please try again."}`);
+        return;
+      }
       const data = (await res.json()) as { prices: { url: string; price: number }[] };
       setPrices(Object.fromEntries(data.prices.map((entry) => [entry.url, entry.price])));
       setNote(`Read ${data.prices.length} of ${items.length} store pages just now.`);
     } catch {
-      setNote("Prices could not be checked. Please sign in and try again.");
+      setNote("Prices could not be checked. Please try again.");
     } finally {
       setChecking(false);
     }

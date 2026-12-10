@@ -73,12 +73,13 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
   const path = `groups/${thread.groupId}`;
 
   const refresh = useCallback(() => storeApi<GroupCart>(`${path}/cart`).then(setCart, (problem: Error) => setError(problem.message)), [path]);
+  const loadCatalog = useCallback(() => storeApi<Catalog>("catalog").then(setCatalog, (problem: Error) => setError(problem.message)), []);
   useEffect(() => {
-    storeApi<Catalog>("catalog").then(setCatalog, (problem: Error) => setError(problem.message));
+    void loadCatalog();
     void refresh();
     const timer = setInterval(() => void refresh(), REFRESH_MS);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, loadCatalog]);
 
   const byId = new Map(catalog?.products.map((product) => [product.id, product]));
   const lines = (cart?.items ?? []).flatMap((item) => {
@@ -116,7 +117,14 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
 
   async function place(form: Delivery, coupon: string) {
     setDelivery(form);
-    await storeApi<StoreOrder>(`${path}/order`, { ...form, coupon, subtotal });
+    try {
+      await storeApi<StoreOrder>(`${path}/order`, { ...form, coupon, subtotal });
+    } catch (problem) {
+      // A price or the cart may have changed: show it as it is now.
+      void loadCatalog();
+      void refresh();
+      throw problem;
+    }
     await refresh();
     setCheckout(false);
   }
@@ -170,6 +178,9 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
           !error && <Loader2 className="mx-auto size-5 animate-spin text-shade-400" aria-label="Loading" />
         ) : (
           <div className="space-y-3">
+            {Boolean(cart.unavailable) && (
+              <p role="status" className="text-xs text-amber-300">{cart.unavailable === 1 ? "1 item is no longer sold and was left out." : `${cart.unavailable} items are no longer sold and were left out.`}</p>
+            )}
             {owners.map((userId) => {
               const own = lines.filter((line) => line.userId === userId);
               return (

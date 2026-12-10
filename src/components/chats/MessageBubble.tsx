@@ -99,6 +99,7 @@ export function MessageBubble({
           ) : (
             message.text && <p className="leading-relaxed whitespace-pre-line">{message.text}</p>
           )}
+          {message.error?.note && <p role="alert" className="mt-1 text-[11px] text-rose-200">{message.error.note}</p>}
           {message.error && (
             <Button
               type="button"
@@ -140,27 +141,13 @@ export function MessageBubble({
         {!isAiThread && !isBuyer && <MessageActions message={message} />}
       </div>
 
-      {products.length > 0 && isSyncingProducts && (
-        <div className="w-full max-w-md min-w-0 space-y-2">
-          <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-shade-500 uppercase">
-            <Sparkles className="size-3 animate-pulse text-brand-400" />
-            Syncing full product details...
-          </p>
-          <div className="space-y-2 rounded-xl border border-shade-800 bg-shade-900/70 p-3">
-            <div className="h-3.5 w-2/5 rounded bg-shade-800" />
-            <div className="h-12 w-full rounded bg-shade-800" />
-            <div className="h-12 w-full rounded bg-shade-800" />
-          </div>
-        </div>
-      )}
-
-
-      {products.length > 0 && !isSyncingProducts && (
+      {products.length > 0 && (
         <div className="w-full max-w-md min-w-0 space-y-2">
           <p className="flex items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-shade-500 uppercase">
             <Sparkles className="size-3 text-brand-400" />
             {products.length} {products.length === 1 ? "result" : "results"} ·{" "}
             {products.some((product) => product.qualityReason) ? "best first" : "lowest to highest"}
+            {isSyncingProducts && <span className="animate-pulse normal-case">· updating details...</span>}
             {voting && members > 0 && <span className="ml-auto normal-case">{decision ? "vote closed" : `${voted} of ${members} voted`}</span>}
           </p>
           {products.map((product, index) => (

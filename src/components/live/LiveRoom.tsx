@@ -31,7 +31,10 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
   const [asking, setAsking] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [ending, setEnding] = useState(false);
-  const ended = state?.ended ?? false;
+  const [endError, setEndError] = useState("");
+  /** The host's camera or video never got going, so the live video was ended. */
+  const [failed, setFailed] = useState(false);
+  const ended = failed || (state?.ended ?? false);
 
   // The way in, then the video.
   useEffect(() => {
@@ -66,7 +69,12 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
           setNotice("");
         } else if (!next.remoteParticipants.size) setNotice("Waiting for the video...");
       } catch {
-        if (!gone) setNotice(pass.host ? "The camera or the video service could not be reached. Allow the camera and try again." : "The video could not connect.");
+        if (gone) return;
+        if (!pass.host) return setNotice("The video could not connect.");
+        // Followers must not be shown a live video with nothing in it.
+        void room.current?.disconnect();
+        setFailed(true);
+        void storeApi(`live/${id}/end`, {}).catch(() => undefined);
       }
     })();
     return () => {
@@ -78,6 +86,8 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
 
   // The news: comments, hearts, viewers and the pinned product.
   useEffect(() => {
+    // Not asking also lets the server close it, should ending it have failed.
+    if (failed) return;
     let timer: ReturnType<typeof setTimeout>;
     let gone = false;
     const ask = async () => {
@@ -85,7 +95,8 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
         const count = Math.min(20, hearts.current);
         if (count) {
           hearts.current -= count;
-          await storeApi(`live/${id}/hearts`, { count });
+          // Refused once the video is over; the news below must still be asked for.
+          await storeApi(`live/${id}/hearts`, { count }).catch(() => undefined);
         }
         const news = await storeApi<LiveState>(`live/${id}?after=${last.current}`);
         if (gone) return;
@@ -108,7 +119,7 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
       gone = true;
       clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, failed]);
 
   // The screen stays on while the live video is open.
   useEffect(() => {
@@ -124,15 +135,22 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
 
   async function endLive() {
     setEnding(true);
-    await storeApi(`live/${id}/end`, {}).catch(() => undefined);
-    onClose();
+    setEndError("");
+    try {
+      await storeApi(`live/${id}/end`, {});
+      onClose();
+    } catch {
+      setEndError("It did not end, and you are still live. Check your internet and try again.");
+      setEnding(false);
+    }
   }
 
   // The phone's back button leaves the video, not the page.
   useEffect(() => {
     const back = (event: Event) => {
       event.preventDefault();
-      leave();
+      if (reporting) setReporting(false);
+      else leave();
     };
     window.addEventListener("msgmart:back", back);
     return () => window.removeEventListener("msgmart:back", back);
@@ -180,9 +198,13 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
           <span className="mx-auto flex size-20 items-center justify-center rounded-full bg-rose-500/15 text-rose-400">
             <Radio className="size-9" />
           </span>
-          <h2 className="mt-5 text-xl font-semibold">Live has ended</h2>
+          <h2 className="mt-5 text-xl font-semibold">{failed ? "Could not go live" : "Live has ended"}</h2>
           <p className="mt-1.5 text-sm text-shade-400">
-            {join?.hostName ? `Thanks for watching ${join.hostName}.` : "Thanks for watching."}
+            {failed
+              ? "The camera or the video service could not be reached. Allow the camera and try again."
+              : join?.host
+                ? "Your live video has ended."
+                : join?.hostName ? `Thanks for watching ${join.hostName}.` : "Thanks for watching."}
           </p>
           {state && state.hearts > 0 && (
             <p className="mt-3 flex items-center justify-center gap-1.5 text-sm text-shade-300">
@@ -312,6 +334,7 @@ export function LiveRoom({ id, onClose }: { id: number; onClose: () => void }) {
           <DialogDescription className="mt-1.5 text-shade-400">
             {state?.viewers ? `${state.viewers} watching right now. ` : ""}It will close for everyone.
           </DialogDescription>
+          {endError && <p role="alert" className="mt-3 text-sm text-rose-300">{endError}</p>}
           <button type="button" disabled={ending} onClick={() => void endLive()} className="mt-6 h-11 w-full rounded-full bg-rose-600 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50">
             {ending ? "Ending..." : "End live"}
           </button>

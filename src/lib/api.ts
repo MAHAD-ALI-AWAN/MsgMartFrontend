@@ -23,11 +23,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message =
-      typeof payload.message === "string"
-        ? payload.message
-        : `Request failed with status ${response.status}`;
-    throw new Error(message);
+    // Validation errors arrive as a list.
+    const detail = Array.isArray(payload.message) ? payload.message.join(". ") : payload.message;
+    throw new Error(typeof detail === "string" && detail ? detail : `Request failed with status ${response.status}`);
   }
   return payload as T;
 }

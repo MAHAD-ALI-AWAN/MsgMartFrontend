@@ -31,12 +31,8 @@ import { saveSession } from "@/lib/session";
 function VerifyOtpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const phoneFromQuery = searchParams.get("phone")?.trim();
+  const displayPhone = searchParams.get("phone")?.trim() ?? "";
   const developmentOtp = searchParams.get("otp")?.trim();
-  const displayPhone =
-    phoneFromQuery && phoneFromQuery.length > 0
-      ? phoneFromQuery
-      : `${LOGIN_DUMMY_DATA.countries[0].dialCode} ${LOGIN_DUMMY_DATA.demoPhone}`;
 
   const [otp, setOtp] = useState<string>(
     developmentOtp ?? ""
@@ -60,18 +56,31 @@ function VerifyOtpContent() {
     return () => window.clearInterval(timer);
   }, [countdown]);
 
+  // Opened without a number: there is nothing to verify.
+  useEffect(() => {
+    if (!displayPhone) router.replace("/login");
+  }, [displayPhone, router]);
+
   async function handleResendCode() {
     if (countdown > 0 || isSubmitting) return;
     setIsSubmitting(true);
     setIsError(false);
     const res = await requestLoginOtp(displayPhone);
     setIsSubmitting(false);
-    setStatusMessage(res.message);
+    setIsError(!res.sent);
+    setStatusMessage(res.developmentOtp ? `Development OTP: ${res.developmentOtp}` : res.message);
+    if (!res.sent) return;
+    if (res.developmentOtp) setOtp(res.developmentOtp);
     setCountdown(LOGIN_DUMMY_DATA.resendSeconds);
   }
 
   async function handleVerifyCode(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (otp.length !== LOGIN_DUMMY_DATA.otpLength) {
+      setIsError(true);
+      setStatusMessage(`Enter the ${LOGIN_DUMMY_DATA.otpLength}-digit code.`);
+      return;
+    }
     setIsSubmitting(true);
     const res = await verifyLoginOtp(displayPhone, otp);
     setIsSubmitting(false);
@@ -84,11 +93,13 @@ function VerifyOtpContent() {
 
     setIsError(false);
     setStatusMessage(res.message);
-    saveSession(displayPhone, res.accessToken, res.user?.id);
+    saveSession(res.user?.phone ?? displayPhone, res.accessToken, res.user?.id);
     window.setTimeout(() => {
       router.push("/chats");
     }, 500);
   }
+
+  if (!displayPhone) return null;
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-shade-100 sm:px-6">

@@ -224,8 +224,13 @@ export interface ChatMessageItem {
   history?: ChatPriceHistory;
   versus?: ChatVersus;
   order?: ChatOrder;
-  /** The AI could not answer; the buyer can retry the same text. */
-  error?: { retryText: string };
+  /** The AI could not answer, or a message was not sent; it can be tried again. */
+  error?: {
+    retryText: string;
+    /** In a group: the members it did not reach, and what to tell the sender. */
+    unsent?: number[];
+    note?: string;
+  };
   specForm?: ChatSpecForm;
   localComparison?: {
     productId: string;
@@ -256,6 +261,8 @@ export interface ChatThreadItem {
   peerId?: number;
   /** A first message from someone not accepted yet. */
   request?: boolean;
+  /** I blocked this person. The messages stay on this device. */
+  blocked?: boolean;
   phone?: string;
   /** Profile photo, as a data URL. */
   avatar?: string;
@@ -294,7 +301,7 @@ export const CHATS_DUMMY_DATA: ChatThreadItem[] = [
     subtitle: "AI price finder",
     category: "ai",
     tag: "AI Shop",
-    unreadCount: 1,
+    unreadCount: 0,
     lastMessage: "Ask me what you want to buy",
     updatedAt: "Now",
     quickReplies: [
@@ -303,7 +310,9 @@ export const CHATS_DUMMY_DATA: ChatThreadItem[] = [
       "Show earbud deals under PKR 10000",
       "Help me choose a product",
     ],
-    messages: [],
+    messages: [
+      { id: "ai-greeting", sender: "other", text: "Hi! Ask me what you want to buy. I can find products and compare prices.", timestamp: "" },
+    ],
   },
 ];
 

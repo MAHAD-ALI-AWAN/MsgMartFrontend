@@ -1,5 +1,6 @@
 package com.msgmart.app;
 
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
@@ -18,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         // Made now, so a notification that arrives while the app is closed can use it.
         NativeNotifications.channels(this);
         stopRinging(getIntent());
+        clearReplied(getIntent());
         MsgMartNativePlugin.remember(getIntent());
         handleBack();
     }
@@ -48,10 +50,19 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    /** A reply was typed into a chat notification: Android leaves it spinning until it is removed. */
+    private void clearReplied(Intent intent) {
+        String tag = intent == null ? null : intent.getStringExtra(MsgMartNativePlugin.EXTRA_REPLIED_TAG);
+        if (tag == null) return;
+        getSystemService(NotificationManager.class).cancel(tag, 1);
+        intent.removeExtra(MsgMartNativePlugin.EXTRA_REPLIED_TAG);
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         stopRinging(intent);
+        clearReplied(intent);
         MsgMartNativePlugin.remember(intent);
     }
 

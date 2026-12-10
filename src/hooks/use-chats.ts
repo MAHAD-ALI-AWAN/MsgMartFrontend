@@ -127,7 +127,14 @@ export function useChats(initialQuery: string) {
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
-  const [messageText, setMessageText] = useState<string>("");
+  // One unsent draft per chat, so it can never be sent to someone else.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const messageText = drafts[activeThreadId] ?? "";
+  const setMessageText = (value: React.SetStateAction<string>) =>
+    setDrafts((prev) => ({
+      ...prev,
+      [activeThreadId]: typeof value === "function" ? value(prev[activeThreadId] ?? "") : value,
+    }));
   const [pendingAi, setPendingAi] = useState<number>(0);
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTarget | null>(
     null
@@ -342,15 +349,26 @@ export function useChats(initialQuery: string) {
     }
   }
 
-  async function decideRequest(thread: ChatThreadItem, action: "accept" | "block") {
-    await peer.secure.decide(thread.peerId!, action);
-    if (action === "accept") {
-      updateThread(thread.id, (t) => ({ ...t, request: false }));
+  async function decideRequest(thread: ChatThreadItem, action: "accept" | "block" | "unblock") {
+    if (action === "block" && !window.confirm(`Block ${thread.title}? They will not be able to message or call you.`)) return;
+    try {
+      await peer.secure.decide(thread.peerId!, action);
+    } catch {
+      window.alert("That did not work. Check your internet and try again.");
       return;
     }
-    setThreads((prev) => prev.filter((t) => t.id !== thread.id));
-    setActiveThreadId(AI_THREAD_ID);
-    setMobileShowChat(false);
+    if (action === "accept") {
+      updateThread(thread.id, (t) => ({ ...t, request: false }));
+    } else if (action === "unblock") {
+      updateThread(thread.id, (t) => ({ ...t, blocked: false }));
+    } else if (thread.request) {
+      // A stranger's request goes; a real chat keeps its history.
+      setThreads((prev) => prev.filter((t) => t.id !== thread.id));
+      setActiveThreadId(AI_THREAD_ID);
+      setMobileShowChat(false);
+    } else {
+      updateThread(thread.id, (t) => ({ ...t, blocked: true }));
+    }
   }
 
   async function sendTextToActiveThread(rawText: string) {
@@ -443,6 +461,7 @@ export function useChats(initialQuery: string) {
     try {
       const res = await fetch("/api/ai/enrich-product", {
         method: "POST",
+        signal: AbortSignal.timeout(20_000),
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getAccessToken()}`,

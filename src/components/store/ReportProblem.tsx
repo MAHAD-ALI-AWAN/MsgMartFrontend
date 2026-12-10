@@ -26,7 +26,9 @@ export function ReportProblem({ order, hasVideo, video, onReported, onOpenChange
   onReported: () => void;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [request, setRequest] = useState(order.returnRequest ?? null);
+  const [sent, setRequest] = useState<ReturnRequest | null>(null);
+  // The order's own copy carries the store's decision, so it wins once it arrives.
+  const request = order.returnRequest ?? sent;
   const [open, setOpenState] = useState(false);
   const setOpen = (next: boolean) => {
     setOpenState(next);

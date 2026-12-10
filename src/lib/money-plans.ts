@@ -6,6 +6,16 @@ export function monthlyPayment(price: number, rate: number, months: number) {
   return Math.ceil(r ? (price * r) / (1 - (1 + r) ** -months) : price / months);
 }
 
+/** Everything paid. Without markup that is the price: rounding up each month is not a charge. */
+export const totalCost = (price: number, rate: number, months: number) =>
+  rate ? monthlyPayment(price, rate, months) * months : price;
+
+/** The same day some months later, or that month's last day: 31 August plus 6 is the end of February. */
+export function addMonths(date: Date, count: number) {
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + count + 1, 0).getDate();
+  return new Date(date.getFullYear(), date.getMonth() + count, Math.min(date.getDate(), lastDay));
+}
+
 /** An ISO date in local time. */
 export const isoDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

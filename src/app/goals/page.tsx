@@ -6,13 +6,15 @@ import { Wallet, Plus, X } from "lucide-react";
 import { Card, EmptyState, PageShell } from "@/components/PageShell";
 import { digits, field, money, primary } from "@/components/ToolFields";
 import { Button } from "@/components/ui/button";
-import { useGoals } from "@/hooks/use-goals";
+import { useSyncedList } from "@/hooks/use-synced-list";
 import { useIsClient } from "@/lib/local-store";
-import { isoDate, savingPlan } from "@/lib/money-plans";
-import { GoalCard, type Goal } from "./GoalCard";
+import { addMonths, isoDate, savingPlan } from "@/lib/money-plans";
+import { GoalCard, MAX_MONEY, type Goal } from "./GoalCard";
 import { getAccessToken } from "@/lib/session";
 
 const NO_GOALS: Goal[] = [];
+// The most the account keeps.
+const MAX_GOALS = 50;
 
 export default function GoalsPage() {
   return (
@@ -24,7 +26,7 @@ export default function GoalsPage() {
 
 function GoalsContent() {
   const isClient = useIsClient();
-  const { goals, setGoals, state, retry } = useGoals();
+  const { items: goals, setItems: setGoals, state, error, retry } = useSyncedList<Goal>("goals", NO_GOALS);
   // A product card opens this page with the product filled in.
   const query = useSearchParams();
   const [typedName, setName] = useState<string | null>(null);
@@ -41,6 +43,7 @@ function GoalsContent() {
 
   function add(event: React.FormEvent) {
     event.preventDefault();
+    if (goals.length >= MAX_GOALS) return;
     const goal: Goal = { id: `goal-${Date.now()}`, name: name.trim(), price: Number(price), saved: 0, until, url: link.startsWith("https://") && link.length <= 1000 ? link : undefined, startPrice: Number(price), createdAt: Date.now() };
     setGoals((list) => [goal, ...list]);
     setName("");
@@ -61,7 +64,7 @@ function GoalsContent() {
       });
       const data = (await response.json().catch(() => ({}))) as { prices?: Array<{ price: number }> };
       const found = response.ok ? data.prices?.[0]?.price : undefined;
-      if (found) change(goal.id, { price: Math.round(found) });
+      if (found) change(goal.id, { price: Math.min(MAX_MONEY, Math.max(1, Math.round(found))) });
       setNote(found ? `${goal.name}: ${money(found)} today.` : response.status === 401 ? "Sign in to check prices." : "The price could not be read.");
     } catch {
       setNote("The price could not be read.");
@@ -80,11 +83,7 @@ function GoalsContent() {
   // Open by default when there is nothing yet, or a product was sent here.
   const showForm = open ?? (isClient && (!goals.length || Boolean(query.get("name"))));
   // A date some months from today, for the quick choices.
-  const monthsAhead = (count: number) => {
-    const date = new Date();
-    date.setMonth(date.getMonth() + count);
-    return isoDate(date);
-  };
+  const monthsAhead = (count: number) => isoDate(addMonths(new Date(), count));
 
   return (
     <PageShell title="Savings Goals" subtitle="Save up for what you want to buy" icon={Wallet}>
@@ -117,7 +116,7 @@ function GoalsContent() {
             <div>
               <label className="block text-xs text-shade-400">
                 Buy it by
-                <input type="date" value={until} min={monthsAhead(0)} onChange={(event) => setUntil(event.target.value)} className={`${field} mt-1 [color-scheme:dark]`} />
+                <input type="date" value={until} min={monthsAhead(0)} max="9999-12-31" onChange={(event) => setUntil(event.target.value)} className={`${field} mt-1 [color-scheme:dark]`} />
               </label>
               <div className="mt-2 flex gap-2">
                 {[3, 6, 12].map((count) => (
@@ -132,8 +131,9 @@ function GoalsContent() {
                 Save {money(savingPlan(Number(price), 0, until).monthly)} a month to get there.
               </p>
             )}
+            {list.length >= MAX_GOALS && <p role="alert" className="text-xs text-amber-300">You can keep up to {MAX_GOALS} goals. Delete one to add another.</p>}
             <div className="flex gap-2">
-              <Button type="submit" disabled={!name.trim() || !(Number(price) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(until)} className={`${primary} flex-1`}>Start saving</Button>
+              <Button type="submit" disabled={list.length >= MAX_GOALS || !name.trim() || !(Number(price) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(until)} className={`${primary} flex-1`}>Start saving</Button>
               {list.length > 0 && (
                 <Button type="button" variant="ghost" onClick={() => setOpen(false)} aria-label="Close" className="h-11 rounded-full text-shade-400">
                   <X className="size-4" />
@@ -153,7 +153,7 @@ function GoalsContent() {
       {isClient && state === "saving" && <p role="status" className="text-center text-xs text-shade-500">Saving...</p>}
       {isClient && state === "failed" && (
         <p role="alert" className="text-center text-xs text-amber-300">
-          Not saved to your account yet. <button type="button" onClick={retry} className="underline">Try again</button>
+          Not saved to your account yet. {error && `${error} `}<button type="button" onClick={retry} className="underline">Try again</button>
         </p>
       )}
       {note && <p role="status" className="text-center text-xs text-shade-400">{note}</p>}

@@ -27,14 +27,22 @@ export function SearchAll({ open, onOpenChange }: { open: boolean; onOpenChange:
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Found[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const words = query.trim();
     const timer = window.setTimeout(() => {
+      setError("");
       if (words.length < 2) return setResults(null);
       setBusy(true);
       storeApi<{ results: Found[] }>(`search?q=${encodeURIComponent(words)}`)
-        .then(({ results: rows }) => setResults(rows), () => setResults([]))
+        .then(
+          ({ results: rows }) => setResults(rows),
+          (problem: Error) => {
+            setResults(null);
+            setError(problem.message);
+          }
+        )
         .finally(() => setBusy(false));
     }, 300);
     return () => window.clearTimeout(timer);
@@ -55,6 +63,7 @@ export function SearchAll({ open, onOpenChange }: { open: boolean; onOpenChange:
           {busy && <Loader2 className="size-4 animate-spin text-shade-400" />}
         </label>
         <div className="max-h-[55vh] overflow-y-auto">
+          {error && <p role="alert" className="py-3 text-sm text-rose-300">{error}</p>}
           {results && !results.length && <p className="py-3 text-sm text-shade-400">Nothing found in any shop.</p>}
           <ul className="divide-y divide-shade-800">
             {results?.map((item) => (

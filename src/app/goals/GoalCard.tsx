@@ -22,6 +22,9 @@ export interface Goal {
   deposits?: Array<{ amount: number; at: number }>;
 }
 
+/** The largest amount the account keeps. */
+export const MAX_MONEY = 10_000_000_000;
+
 const BADGES: Record<GoalStatus, { label: string; className: string }> = {
   reached: { label: "Reached", className: "bg-emerald-500/15 text-emerald-300" },
   "on-track": { label: "On track", className: "bg-brand-500/15 text-brand-300" },
@@ -64,7 +67,7 @@ export function GoalCard({ goal, onChange, onRemove, onCheckPrice }: {
 
   function add(value: number) {
     if (!(value > 0)) return;
-    onChange({ saved: goal.saved + value, deposits: [...deposits, { amount: value, at: timeNow() }].slice(-50) });
+    onChange({ saved: Math.min(MAX_MONEY, goal.saved + value), deposits: [...deposits, { amount: value, at: timeNow() }].slice(-50) });
     setAmount("");
     setDrop({ amount: value, from: plan.percent, at: timeNow() });
   }
@@ -86,7 +89,8 @@ export function GoalCard({ goal, onChange, onRemove, onCheckPrice }: {
               type="date"
               value={asDate(goal.until)}
               min={isoDate(new Date())}
-              onChange={(event) => event.target.value && onChange({ until: event.target.value })}
+              max="9999-12-31"
+              onChange={(event) => /^\d{4}-\d{2}-\d{2}$/.test(event.target.value) && onChange({ until: event.target.value })}
               className="rounded-lg border border-shade-700 bg-shade-950/60 px-2 py-0.5 text-xs text-white [color-scheme:dark]"
             />
           </label>

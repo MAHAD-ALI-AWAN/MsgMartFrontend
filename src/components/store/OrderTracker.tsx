@@ -19,7 +19,8 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
   const [asking, setAsking] = useState(false);
   // Shared by the video and the problem report: a report needs the video.
   const [videoAt, setVideoAt] = useState(order.unboxingAt);
-  const [reported, setReported] = useState(Boolean(order.returnRequest));
+  const [justReported, setReported] = useState(false);
+  const reported = justReported || Boolean(order.returnRequest);
   /** The report form is open; without a video yet, the upload moves into it. */
   const [reporting, setReporting] = useState(false);
   const step = STEPS.indexOf(order.status);

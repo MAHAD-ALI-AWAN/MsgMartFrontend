@@ -32,6 +32,19 @@ export function Create({ onClose, onShared }: { onClose: () => void; onShared: (
 
   const chosen = products.find((product) => product.id === productId);
 
+  // The phone's back button does what the arrow at the top does; while sharing, nothing.
+  useEffect(() => {
+    const back = (event: Event) => {
+      event.preventDefault();
+      if (note) return;
+      if (picked) setPicked(null);
+      else onClose();
+    };
+    // Capture, so this runs before the page's own back handling.
+    window.addEventListener("msgmart:back", back, true);
+    return () => window.removeEventListener("msgmart:back", back, true);
+  });
+
   async function choose(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";

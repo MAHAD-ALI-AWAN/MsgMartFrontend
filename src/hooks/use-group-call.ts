@@ -2,7 +2,7 @@
 // Signals travel inside encrypted messages, like the rest.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallSignal } from "@/lib/e2ee/engine";
-import { gathered, iceServers, RING_MS } from "./use-call";
+import { ageOf, gathered, iceServers, RING_MS } from "./use-call";
 
 // Each person sends their video to every other, so groups stay small.
 const MAX_PEOPLE = 8;
@@ -142,7 +142,7 @@ export function useGroupCall(options: {
   function receive(group: { groupId: string; name: string; members: number[] }, userId: number, sentAt: string, value: CallSignal, busy: boolean) {
     const current = active.current;
     if (value.action === "invite") {
-      if (current || busy || Date.now() - Date.parse(sentAt) > RING_MS) {
+      if (current || busy || ageOf(sentAt) > RING_MS) {
         if (!current) latest.current.log(group.groupId, Boolean(value.video), false, "missed");
         return;
       }

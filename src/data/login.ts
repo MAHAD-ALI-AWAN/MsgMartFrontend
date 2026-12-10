@@ -10,8 +10,6 @@ export interface CountryOption {
 export interface LoginPageData {
   countries: CountryOption[];
   defaultCountryCode: string;
-  demoPhone: string;
-  demoOtp: string;
   otpLength: number;
   resendSeconds: number;
   securityNotes: string[];
@@ -19,8 +17,6 @@ export interface LoginPageData {
 
 export const LOGIN_DUMMY_DATA: LoginPageData = {
   defaultCountryCode: "PK",
-  demoPhone: "3001234567",
-  demoOtp: "482910",
   otpLength: 6,
   resendSeconds: 30,
   countries: [
@@ -35,6 +31,26 @@ export const LOGIN_DUMMY_DATA: LoginPageData = {
     "Syncs your active chat deals, cart & order threads",
   ],
 };
+
+/**
+ * The full number from the country box and what was typed, or null when it is not a phone number.
+ * A whole number typed or pasted with + or 00 wins over the country box.
+ */
+export function fullPhoneOf(dialCode: string, typed: string): string | null {
+  const value = typed.trim();
+  // Letters are refused, not silently dropped.
+  if (!/^\+?[\d\s().-]+$/.test(value)) return null;
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 7) return null;
+  let full: string;
+  if (value.startsWith("+")) full = `+${digits}`;
+  else if (digits.startsWith("00")) full = `+${digits.slice(2)}`;
+  else if (dialCode === "+92" && /^92\d{10}$/.test(digits)) full = `+${digits}`;
+  else full = `${dialCode}${digits}`;
+  // 0311... and 311... are the same Pakistani number.
+  full = full.replace(/^\+920+/, "+92");
+  return /^\+\d{8,15}$/.test(full) ? full : null;
+}
 
 // Frontend API wrapper for backend OTP authentication.
 export async function requestLoginOtp(fullPhone: string): Promise<{

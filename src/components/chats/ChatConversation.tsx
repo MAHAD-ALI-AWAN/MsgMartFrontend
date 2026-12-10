@@ -20,7 +20,7 @@ interface ChatConversationProps {
   onBack: () => void;
   onReset: () => void;
   loadSecurityCode: () => Promise<string>;
-  onDecide: (action: "accept" | "block") => void;
+  onDecide: (action: "accept" | "block" | "unblock") => void;
   /** Only for chats with people. */
   peer?: {
     statusLine: string;
@@ -134,6 +134,13 @@ export function ChatConversation({
 
       {thread.left ? (
         <p className="shrink-0 border-t border-shade-800 bg-shade-900 p-3 text-center text-sm text-shade-400">You are no longer in this group.</p>
+      ) : thread.blocked ? (
+        <div className="flex shrink-0 items-center justify-center gap-3 border-t border-shade-800 bg-shade-900 p-3">
+          <p className="text-sm text-shade-300">You blocked {thread.title}.</p>
+          <Button type="button" onClick={() => onDecide("unblock")} className="bg-brand-600 text-white hover:bg-brand-500">
+            Unblock
+          </Button>
+        </div>
       ) : thread.request ? (
         <div className="shrink-0 space-y-2 border-t border-shade-800 bg-shade-900 p-3 text-center">
           <p className="text-sm text-shade-300">{thread.title} is not in your chats yet. Accept to reply.</p>
@@ -156,7 +163,7 @@ export function ChatConversation({
           onPhoto={thread.isAi ? onPhotoSearch : undefined}
           placeholder={
             thread.isAi
-              ? "Ask for a product or price..."
+              ? "Ask for a product..."
               : thread.groupId
                 ? "Message, or @mart to ask AI"
                 : `Message ${thread.title}`

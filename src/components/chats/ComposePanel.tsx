@@ -244,7 +244,7 @@ export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, 
           )}
           <SearchBox value={query} onChange={setQuery} placeholder="Search name or number" />
           <div className="flex-1 pb-24">
-            {found.length === 0 && <p className="px-4 py-3 text-xs text-shade-500">No contacts match.</p>}
+            {found.length === 0 && <p className="px-4 py-3 text-xs text-shade-500">{contacts.length ? "No contacts match." : "Add someone first: a person must accept your messages before joining a group."}</p>}
             {found.map((thread) => (
               <ContactRow key={thread.id} thread={thread} picked={picked.includes(thread.peerId!)} onClick={() => toggle(thread.peerId!)} />
             ))}

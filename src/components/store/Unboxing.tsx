@@ -52,11 +52,10 @@ export function Unboxing({ order, savedAt, onSaved, keep }: { order: StoreOrder;
       <div className="space-y-1">
         <label className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-brand-500/50 text-xs text-brand-200 focus-within:ring-1 focus-within:ring-brand-500 hover:bg-brand-500/10">
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Video className="size-3.5" />}
-          {busy ? "Uploading..." : "Film opening the parcel"}
+          {busy ? "Uploading..." : "Add parcel opening video"}
           <input
             type="file"
             accept="video/mp4,video/quicktime,video/webm,video/3gpp"
-            capture="environment"
             disabled={busy}
             className="sr-only"
             onChange={(event) => {

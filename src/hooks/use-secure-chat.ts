@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatThreadItem } from "@/data/chats";
 import { messagesApi } from "@/lib/e2ee/api";
 import { applyIncoming, type Effects } from "@/lib/e2ee/apply";
-import type { SecureMessenger, SecureText, SendOptions } from "@/lib/e2ee/engine";
-import { readStored, writeStored } from "@/lib/local-store";
+import type { Api, SecureMessenger, SecureText, SendOptions } from "@/lib/e2ee/engine";
+import { noteServerTime } from "@/hooks/use-call";
+import { isSaved, readStored, writeStored } from "@/lib/local-store";
 import { showNotification } from "@/lib/notify";
 import { publishNotifyKey } from "@/lib/notify-key";
-import { storeKey, useSession, userKeyOf } from "@/lib/session";
+import { clearSession, storeKey, useSession, userKeyOf } from "@/lib/session";
 
 export type SecureStatus =
   | "signed-out"
@@ -87,6 +88,14 @@ const TYPING_EVERY_MS = 4000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const newEvent = () => ({ id: crypto.randomUUID(), sentAt: new Date().toISOString() });
+/** The server ended this login, for example because this device was logged out from another. */
+const signedOut = (error: unknown) => error instanceof Error && error.message === "Session expired";
+
+const api: Api = async <T>(path: string, body?: unknown) => {
+  const result = await messagesApi<T>(path, body);
+  if (path.startsWith("inbox")) noteServerTime((result as { now?: string }).now);
+  return result;
+};
 
 /**
  * Runs end-to-end encrypted messaging while the app is open: keeps this
@@ -113,6 +122,8 @@ export function useSecureChat(
     latest.current = { setThreads, openThreadId, onEffects };
   });
   const [myId, setMyId] = useState(0);
+  /** New messages did not fit in this browser's storage. */
+  const [storageFull, setStorageFull] = useState(false);
   /** Until when each person counts as typing. */
   const [typing, setTyping] = useState<Record<number, boolean>>({});
   const typingTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -139,7 +150,7 @@ export function useSecureChat(
       const deviceKey = storeKey(userKey, "device");
       let deviceId = readStored<string>(deviceKey, "");
       const open = (id: string) =>
-        SecureMessenger.open({ sdk, api: messagesApi, userId: me.userId, deviceId: id, storeName: `msgmart-e2ee-${userKey}-${id}`, label: deviceLabel() });
+        SecureMessenger.open({ sdk, api, userId: me.userId, deviceId: id, storeName: `msgmart-e2ee-${userKey}-${id}`, label: deviceLabel() });
       const freshId = () => crypto.randomUUID().replace(/-/g, "").toUpperCase();
 
       // Keys are never reused under a new name, nor a name with new keys.
@@ -157,8 +168,17 @@ export function useSecureChat(
       await client.register();
 
       // A further device waits here until a linked one approves it.
-      for (let first = true; !stop.signal.aborted; first = false) {
-        const here = (await messagesApi<Me>("me")).devices.find((device) => device.deviceId === deviceId);
+      for (let first = true; !stop.signal.aborted; ) {
+        let list: LinkedDevice[];
+        try {
+          list = (await messagesApi<Me>("me")).devices;
+        } catch (error) {
+          if (signedOut(error)) throw error;
+          // A dropped connection must not end the wait.
+          await sleep(RETRY_MS);
+          continue;
+        }
+        const here = list.find((device) => device.deviceId === deviceId);
         if (here?.approved) break;
         if (!here && !first) {
           setStatus("removed");
@@ -170,6 +190,7 @@ export function useSecureChat(
         setQr(linkQr(deviceId, client.identityKey));
         waitingAs.current = { deviceId, identityKey: client.identityKey };
         setStatus("pending");
+        first = false;
         await sleep(RETRY_MS);
       }
       if (stop.signal.aborted) {
@@ -183,13 +204,32 @@ export function useSecureChat(
       // Every start, so a phone that updated the app also gets its notification key onto the server.
       void publishNotifyKey(deviceId);
 
+      // Shown but not saved, because storage is full. The server keeps them until they are.
+      const held = new Set<number>();
+      const threadsKey = storeKey(userKey, "threads");
+      const ackSaved = async () => {
+        const saved = isSaved(threadsKey);
+        setStorageFull(!saved);
+        if (!saved || held.size === 0) return;
+        await client.ack([...held]);
+        held.clear();
+      };
       const round = async () => {
-        const { replaced, messages } = await client.receive();
-        if (replaced) {
+        const inbox = await client.receive();
+        if (inbox.replaced) {
           setStatus("removed");
           return false;
         }
-        if (messages.length === 0) return true;
+        // A held message comes again, and cannot be decrypted a second time.
+        const messages = inbox.messages.filter((item) => !held.has(item.envelopeId));
+        if (messages.length === 0) {
+          if (held.size) {
+            // Space may have been freed since.
+            latest.current.setThreads((prev) => prev);
+            await ackSaved();
+          }
+          return true;
+        }
         // Saved before the server is told it may delete them.
         let effects: Effects | undefined;
         latest.current.setThreads((prev) => {
@@ -197,7 +237,9 @@ export function useSecureChat(
           effects = result.effects;
           return result.threads;
         });
-        await client.ack(messages.map((item) => item.envelopeId));
+        messages.forEach((item) => held.add(item.envelopeId));
+        // If this fails they stay held, and are acknowledged in a later round.
+        await ackSaved().catch(() => undefined);
         effects!.typing.forEach((peerId) => showTyping(peerId, true));
         // Their message has arrived, so they are no longer typing it.
         messages.filter((item) => !item.message?.kind).forEach((item) => showTyping(item.from, false));
@@ -213,9 +255,12 @@ export function useSecureChat(
         while (!stop.signal.aborted) {
           try {
             if (!(await round())) return;
-            await client.wait();
+            // With messages held back, waiting would return at once.
+            if (held.size) await sleep(RETRY_MS);
+            else await client.wait();
             await sleep(REST_MS / 10);
-          } catch {
+          } catch (error) {
+            if (signedOut(error)) return clearSession();
             // Offline or the server restarted: the next round tries again.
             await sleep(RETRY_MS);
           }
@@ -236,6 +281,7 @@ export function useSecureChat(
         setStatus("starting");
         return new Promise<void>((release) => {
           run(release).catch((error) => {
+            if (signedOut(error)) clearSession();
             console.warn("Secure messaging could not start:", error);
             setStatus("error");
             release();
@@ -311,6 +357,7 @@ export function useSecureChat(
     userKey,
     myId,
     typing,
+    storageFull,
     code,
     qr,
     relink,

@@ -11,7 +11,7 @@ import { useNow } from "@/hooks/use-now";
 import { useUserKey } from "@/hooks/use-user-data";
 import { useStoredState } from "@/lib/local-store";
 import { storeKey, useSession } from "@/lib/session";
-import { askStore, findProducts, isPastOrder, STATUS_NOTICE, MAX_QTY, money, readRequest, shopStanding, storeApi, type AssistantAnswer, type CartItem, type Catalog, type ProductQuery, type Request, type StoreOrder, type StoreProduct } from "@/lib/store";
+import { askStore, AssistantRefusal, findProducts, isPastOrder, STATUS_NOTICE, MAX_QTY, money, readRequest, shopStanding, storeApi, type AssistantAnswer, type CartItem, type Catalog, type ProductQuery, type Request, type StoreOrder, type StoreProduct } from "@/lib/store";
 import { askToNotify } from "@/lib/notify";
 import { registerPush } from "@/lib/push";
 import { nowTime } from "@/lib/time";
@@ -166,7 +166,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
 
   // The store's staff change prices and move orders on, so look again on coming
   // back to the app, and now and then while an order is on its way.
-  const onTheWay = Boolean(orders?.some((order) => order.status !== "delivered" && order.status !== "cancelled"));
+  // A reported problem still waiting for the store's answer counts too.
+  const onTheWay = Boolean(orders?.some((order) => (order.status !== "delivered" && order.status !== "cancelled") || order.returnRequest?.state === "open"));
   useEffect(() => {
     if (!signedIn) return;
     const look = () => {
@@ -210,13 +211,18 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     return product ? [{ product, qty, key: id, variant }] : [];
   });
   const count = lines.reduce((sum, line) => sum + line.qty, 0);
-  const inCart = (id: number) => cart.find((item) => item.id === String(id))?.qty ?? 0;
+  /** A cart line is keyed by the product's id, with ":" and the size once one is picked. */
+  const isOf = (key: string, id: number | string) => key.split(":")[0] === String(id).split(":")[0];
+  const inCart = (id: number) => cart.reduce((sum, item) => sum + (isOf(item.id, id) ? item.qty : 0), 0);
 
   const setQty = (id: number | string, qty: number) =>
     setCart((prev) => {
       const key = String(id);
       if (qty < 1) return prev.filter((item) => item.id !== key);
-      const next = { id: key, qty: Math.min(qty, MAX_QTY) };
+      // The limit is per product, however many sizes of it are in the cart.
+      const others = prev.reduce((sum, item) => sum + (item.id !== key && isOf(item.id, key) ? item.qty : 0), 0);
+      if (others >= MAX_QTY) return prev;
+      const next = { id: key, qty: Math.min(qty, MAX_QTY - others) };
       return prev.some((item) => item.id === key) ? prev.map((item) => (item.id === key ? next : item)) : [...prev, next];
     });
   /** Picks a size for a cart line; the same size already in the cart is joined to it. */
@@ -229,11 +235,18 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
       const rest = prev.filter((item) => item !== old && item !== same);
       return [...rest, { id: next, qty: Math.min(MAX_QTY, old.qty + (same?.qty ?? 0)) }];
     });
-  const add = (product: StoreProduct, qty: number) => setQty(product.id, Math.min(inCart(product.id) + qty, product.stock));
+  /** From a product's card, which counts all its sizes together: the last line picked changes. */
+  const setTotal = (id: number, total: number) => {
+    const own = cart.filter((item) => isOf(item.id, id));
+    const last = own.at(-1);
+    if (!last) return setQty(id, total);
+    setQty(last.id, last.qty + total - inCart(id));
+  };
+  const add = (product: StoreProduct, qty: number) => setTotal(product.id, Math.min(inCart(product.id) + qty, product.stock));
   const savedIds = savedItems.map((item) => Number(item.id));
   const shop: Shop = {
     inCart,
-    setQty,
+    setQty: setTotal,
     isSaved: (id) => savedIds.includes(id),
     toggleSaved: (id) =>
       setSavedItems((prev) => (prev.some((item) => item.id === String(id)) ? prev.filter((item) => item.id !== String(id)) : [...prev, { id: String(id) }])),
@@ -266,7 +279,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     else if (view.kind === "list") answer = view.text ? "Here is what I understood. Check the quantities:" : "Say or type everything at once, like: 2 kilo cheeni, 10 kilo aata aur ek tel.";
     else if (view.kind === "products") {
       const found = findProducts(products, view.query).length;
-      answer = found ? `${some(found)} for you:` : "Nothing matched that. Try a category, or another word.";
+      const onlyDeals = view.query.deals && !view.query.category && !view.query.terms && !view.query.max && !view.query.ids;
+      answer = found ? `${some(found)} for you:` : onlyDeals ? "No deals right now. Check back soon." : "Nothing matched that. Try a category, or another word.";
     }
     return answer;
   }
@@ -309,7 +323,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
       if (view?.kind === "orders" || offer.cancelOrderId) void load();
       say({ from: "store", text: reply, view, offer });
     } catch (problem) {
-      if (image) say({ from: "store", text: problem instanceof Error ? problem.message : "That photo could not be searched." });
+      if (image || problem instanceof AssistantRefusal) say({ from: "store", text: problem instanceof Error ? problem.message : "That photo could not be searched." });
       else {
         const view = readRequest(line);
         say({ from: "store", text: answerFor(view), view });
@@ -413,7 +427,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     setDelivery(form);
     let order: StoreOrder;
     try {
-      order = await storeApi<StoreOrder>("orders", { ...form, coupon, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
+      // The subtotal on screen, so a price changed since then is not charged unseen.
+      order = await storeApi<StoreOrder>("orders", { ...form, coupon, subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
     } catch (problem) {
       // Stock may have changed under the cart.
       void load();
@@ -578,7 +593,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
             <span className="truncate">{catalog?.shop ? catalog.shop.name : "MsgMart Store"}</span>
             {catalog?.shop?.verified && <BadgeCheck className="size-4 shrink-0 text-sky-400" aria-label="Verified seller" />}
           </h3>
-          <p className="truncate text-xs text-shade-400">
+          <p className="line-clamp-2 text-[11px] leading-tight text-shade-400 sm:text-xs">
             {catalog?.shop
               ? [shopStanding(catalog.shop), catalog.shop.reviewCount ? `★ ${catalog.shop.rating} (${catalog.shop.reviewCount})` : "", catalog.shop.verified ? "Verified seller" : "A seller on MsgMart", catalog.shop.city].filter(Boolean).join(" · ")
               : "Our own shop · demo products"}

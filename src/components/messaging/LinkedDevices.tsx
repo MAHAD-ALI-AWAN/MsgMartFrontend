@@ -120,7 +120,11 @@ function ShowCode() {
       )}
       <div className="border-t border-shade-800 pt-4">
         <p className="text-xs text-shade-500">Don&apos;t have your other device any more? Use only this one; the others are logged out.</p>
-        <Button type="button" size="sm" variant="ghost" onClick={() => void secure.useOnlyThis()} className="mt-2 px-0 text-brand-300 hover:bg-transparent">
+        <Button type="button" size="sm" variant="ghost" onClick={() => {
+          if (!window.confirm("Use only this device? All your other devices will be logged out.")) return;
+          setError("");
+          secure.useOnlyThis().catch((problem: Error) => setError(problem.message));
+        }} className="mt-2 px-0 text-brand-300 hover:bg-transparent">
           Use only this device
         </Button>
       </div>

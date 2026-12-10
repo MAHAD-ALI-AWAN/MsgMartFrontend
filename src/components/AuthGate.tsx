@@ -5,7 +5,8 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Splash } from "@/components/Splash";
 import { useIsClient } from "@/lib/local-store";
-import { clearSession, useSession } from "@/lib/session";
+import { stopPush } from "@/lib/push";
+import { clearSession, getAccessToken, useSession } from "@/lib/session";
 
 const OPEN_PAGES = ["/login", "/verify-otp", "/privacy", "/terms"];
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -26,12 +27,28 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // A session that expired or was signed out elsewhere is dropped.
   useEffect(() => {
     if (!token) return;
-    fetch(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((response) => {
-        if (response.status === 401) clearSession();
-      })
-      // Offline: keep what is on this device usable.
-      .catch(() => undefined);
+    const check = () => {
+      fetch(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+        .then((response) => {
+          // Another check may have signed out already.
+          if (response.status !== 401 || getAccessToken() !== token) return;
+          void stopPush().catch(() => undefined);
+          clearSession();
+        })
+        // Offline: keep what is on this device usable.
+        .catch(() => undefined);
+    };
+    // Checked again whenever the person comes back to the app.
+    const back = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    check();
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [token]);
 
   if (open || (isClient && token)) return children;

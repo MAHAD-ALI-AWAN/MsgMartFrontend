@@ -79,15 +79,19 @@ export function usePeerChat(options: {
 
   const mirrorOf = (thread: ChatThreadItem) => ({ peerId: thread.peerId, groupId: thread.groupId, phone: thread.phone });
 
-  /** In a group, each member gets their own encrypted copy. */
-  async function sendTo(thread: ChatThreadItem, event: Omit<SecureText, "id" | "sentAt"> & { id?: string }, silent = false) {
-    const results = await Promise.allSettled(
-      recipients(thread).map((id) => secure.send(id, event, { silent, groupId: thread.groupId }))
-    );
+  /** In a group, each member gets their own encrypted copy. Returns those it did not reach. */
+  async function sendTo(thread: ChatThreadItem, event: Omit<SecureText, "id" | "sentAt"> & { id?: string }, silent = false, only?: number[]) {
+    const to = only ?? recipients(thread);
+    const results = await Promise.allSettled(to.map((id) => secure.send(id, event, { silent, groupId: thread.groupId })));
     const failed = results.find((result) => result.status === "rejected");
     if (failed && results.every((result) => result.status === "rejected")) throw failed.reason;
     mirror(mirrorOf(thread), event);
+    return to.filter((_, index) => results[index].status === "rejected");
   }
+  const partly = (text: string, unsent: number[]) =>
+    unsent.length
+      ? { retryText: text, unsent, note: `Not delivered to ${unsent.length} ${unsent.length === 1 ? "member" : "members"}.` }
+      : undefined;
   const signal = (thread: ChatThreadItem, event: Omit<SecureText, "id" | "sentAt">) =>
     void sendTo(thread, event, true).catch(() => undefined);
 
@@ -116,7 +120,10 @@ export function usePeerChat(options: {
       byAuthor.set(author, [...(byAuthor.get(author) ?? []), originalId(id)]);
     }
     for (const [author, theirs] of byAuthor) {
-      void secureRef.current.send(author, { kind: "receipt", status: "read", ids: theirs }, { silent: true, groupId }).catch(() => undefined);
+      // In batches: the server limits how large one message may be.
+      for (let start = 0; start < theirs.length; start += 50) {
+        void secureRef.current.send(author, { kind: "receipt", status: "read", ids: theirs.slice(start, start + 50) }, { silent: true, groupId }).catch(() => undefined);
+      }
     }
     // The unread ids decide; `update` is a new function every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,9 +136,12 @@ export function usePeerChat(options: {
     const look = async () => {
       const result = await secureRef.current.presence(peerId).catch(() => undefined);
       if (!active || !result) return;
-      const seen = result.lastSeen
-        ? `last seen ${new Date(result.lastSeen).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
-        : "";
+      let seen = "";
+      if (result.lastSeen) {
+        const when = new Date(result.lastSeen);
+        const day = when.toDateString() === new Date().toDateString() ? "" : `${when.toLocaleDateString("en-US", { day: "numeric", month: "short" })}, `;
+        seen = `last seen ${day}${when.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+      }
       setPresence({ peerId, text: result.online ? "online" : seen });
     };
     void look();
@@ -146,7 +156,8 @@ export function usePeerChat(options: {
   const replyText = replying && replying.threadId === activeThread?.id ? replying.text : undefined;
   const [editing, setEditing] = useState<{ threadId: string; id: string } | null>(null);
   const editingId = editing && editing.threadId === activeThread?.id ? editing.id : undefined;
-  const [uploadNote, setUploadNote] = useState("");
+  /** Why an upload, edit or delete did not work, shown only in its own chat. */
+  const [note, setNote] = useState<{ threadId: string; text: string } | null>(null);
 
   /** Encrypts on this device; the server only ever sees ciphertext. */
   async function deliver(thread: ChatThreadItem, message: Outgoing, id = newMessageId()) {
@@ -159,8 +170,9 @@ export function usePeerChat(options: {
       // A receipt may already have moved the ticks further.
       patchMessage(thread.id, id, (m) => (patch.status && m.status ? m : { ...m, ...patch }));
     try {
-      await sendTo(thread, { id, expiresIn, ...plain, mart: mart && { ...mart, products: products ?? [] } });
+      const unsent = await sendTo(thread, { id, expiresIn, ...plain, mart: mart && { ...mart, products: products ?? [] } });
       mark({ status: "sent" });
+      if (unsent.length) patchMessage(thread.id, id, (m) => ({ ...m, error: partly(message.text, unsent) }));
     } catch (error) {
       console.warn("Message not sent:", error);
       mark({ error: { retryText: message.text } });
@@ -170,14 +182,25 @@ export function usePeerChat(options: {
   function sendText(thread: ChatThreadItem, text: string) {
     if (editingId) {
       setEditing(null);
+      const before = thread.messages.find((m) => m.id === editingId);
       patchMessage(thread.id, editingId, (m) => ({ ...m, text, edited: true }));
-      signal(thread, { kind: "edit", targetId: editingId, author: secure.myId, text });
-      return Promise.resolve();
+      return sendChange(thread, { kind: "edit", targetId: editingId, author: secure.myId, text }, before, "The message was not edited.");
     }
     setReplying(null);
     const sent = deliver(thread, { text, replyTo: replyText });
     if (thread.groupId && !thread.left && mentionsMart(text)) void answerAsMart(thread, text);
     return sent;
+  }
+
+  /** An edit or delete that cannot be sent is undone, so the screen never claims it worked. */
+  async function sendChange(thread: ChatThreadItem, event: Omit<SecureText, "id" | "sentAt">, before: ChatMessageItem | undefined, problem: string) {
+    setNote(null);
+    try {
+      await sendTo(thread, event, true);
+    } catch {
+      if (before) patchMessage(thread.id, before.id, () => before);
+      setNote({ threadId: thread.id, text: `${problem} Check your internet and try again.` });
+    }
   }
 
   const [martNote, setMartNote] = useState<{ threadId: string; text: string } | null>(null);
@@ -198,13 +221,13 @@ export function usePeerChat(options: {
   }
 
   async function upload(thread: ChatThreadItem, file: File, message: Omit<Outgoing, "media">) {
-    setUploadNote(`Encrypting and sending ${file.name}...`);
+    setNote({ threadId: thread.id, text: `Encrypting and sending ${file.name}...` });
     try {
       const media = await uploadMedia(secure.userKey, mediaTarget(thread), file);
-      setUploadNote("");
+      setNote(null);
       await deliver(thread, { ...message, media });
     } catch (error) {
-      setUploadNote(error instanceof Error ? error.message : "The file could not be sent.");
+      setNote({ threadId: thread.id, text: error instanceof Error ? error.message : "The file could not be sent." });
     }
   }
 
@@ -219,6 +242,14 @@ export function usePeerChat(options: {
   async function resend(thread: ChatThreadItem, messageId: string) {
     const failed = thread.messages.find((m) => m.id === messageId);
     if (!failed) return;
+    const unsent = failed.error?.unsent;
+    if (unsent?.length) {
+      // The others already have it: only those it missed are sent it again.
+      const event = { id: failed.id, expiresIn: thread.timer, text: failed.text, media: failed.media, replyTo: failed.replyTo, forwarded: failed.forwarded, mart: failed.mart && { ...failed.mart, products: failed.products ?? [] } };
+      const still = await sendTo(thread, event, false, unsent).catch(() => unsent);
+      patchMessage(thread.id, messageId, (m) => ({ ...m, error: partly(failed.text, still) }));
+      return;
+    }
     update(thread.id, (t) => ({ ...t, messages: t.messages.filter((m) => m.id !== messageId) }));
     await deliver(thread, { text: failed.text, media: failed.media, replyTo: failed.replyTo, forwarded: failed.forwarded, mart: failed.mart, products: failed.products });
   }
@@ -285,7 +316,7 @@ export function usePeerChat(options: {
     if (!activeThread || !isPeople(activeThread)) return;
     eraseFromBackup(secure.userKey, { threadId: activeThread.id, messageId: message.id });
     if (everyone) {
-      signal(activeThread, { kind: "delete", targetId: message.id, author: secure.myId });
+      void sendChange(activeThread, { kind: "delete", targetId: message.id, author: secure.myId }, message, "The message was not deleted for everyone.");
       patchMessage(activeThread.id, message.id, (m) => ({
         id: m.id,
         sender: m.sender,
@@ -372,7 +403,7 @@ export function usePeerChat(options: {
       setEditing({ threadId: activeThread.id, id: message.id });
     },
     cancelEdit: () => setEditing(null),
-    uploadNote: uploadNote || (martNote && martNote.threadId === activeThread?.id ? martNote.text : ""),
+    uploadNote: [note, martNote].find((item) => item && item.threadId === activeThread?.id)?.text ?? "",
     statusLine: groupLine ?? (typing ? "typing..." : (presence?.peerId === peerId && presence?.text) || "End-to-end encrypted"),
     typing,
   };

@@ -12,6 +12,22 @@ import { Message, small } from "./ui";
 const STATE = { pending: "Waiting for MsgMart", approved: "Received", rejected: "Not accepted" } as const;
 const STATE_CLASS = { pending: "text-amber-300", approved: "text-emerald-300", rejected: "text-rose-300" } as const;
 
+/** A receipt made small enough to send (phone photos are often over the 4 MB limit), still readable. */
+async function toReceiptPhoto(file: Blob): Promise<Blob> {
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error("That file is not a photo we can use. Try a JPG or PNG.");
+  });
+  const scale = Math.min(1, 2000 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const draw = canvas.getContext("2d")!;
+  draw.fillStyle = "#fff";
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("The photo could not be read."))), "image/jpeg", 0.85));
+}
+
 export function Settle({ onPaid }: { onPaid?: () => void }) {
   const [data, setData] = useState<Settlements | null>(null);
   const [error, setError] = useState("");
@@ -28,7 +44,8 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
   const load = useCallback(() => {
     sellerApi<Settlements>("settlements").then((next) => {
       setData(next);
-      setAmount((old) => old || (next.dues.toPay - next.dues.pending > 0 ? String(next.dues.toPay - next.dues.pending) : ""));
+      // toPay already leaves out the payments being checked.
+      setAmount((old) => old || (next.dues.toPay > 0 ? String(next.dues.toPay) : ""));
     }, (problem: Error) => setError(problem.message));
   }, []);
   useEffect(load, [load]);
@@ -40,14 +57,37 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
     if (!photo) return setError("Add the photo or screenshot of your receipt.");
     setBusy(true);
     try {
+      const small = await toReceiptPhoto(photo);
       const row = await sellerApi<{ id: number }>("settlements", { amount: Number(amount), method, reference: reference.trim(), account: account.trim(), advance });
-      await uploadReceipt(row.id, photo);
+      await uploadReceipt(row.id, small).catch((problem: Error) => {
+        // The payment is saved: show it, so its receipt can be added from the list.
+        load();
+        throw new Error(`${problem.message} Your payment is saved: tap "Add receipt" beside it below.`);
+      });
       setSent("Sent. MsgMart checks your receipt and you get a notification.");
       setAmount("");
       setReference("");
       setAccount("");
       setAdvance(false);
       setPhoto(null);
+      load();
+      onPaid?.();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addReceipt(id: number, file: File) {
+    setError("");
+    setSent("");
+    setBusy(true);
+    try {
+      await uploadReceipt(id, await toReceiptPhoto(file));
+      setSent("Sent. MsgMart checks your receipt and you get a notification.");
+      setPhoto(null);
+      setAmount("");
       load();
       onPaid?.();
     } catch (problem) {
@@ -66,7 +106,7 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
   }
 
   const dues = data?.dues;
-  const left = dues ? dues.toPay - dues.pending : 0;
+  const left = dues?.toPay ?? 0;
   return (
     <Card icon={Receipt} title="Pay MsgMart's commission" description="Pay each day's commission before midnight and send the receipt. If a day stays unpaid, your shop closes until you pay.">
       <Message error={error} />
@@ -142,10 +182,26 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
                 <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span className="text-shade-200">
                     {new Date(row.createdAt).toLocaleDateString()} · {row.advance ? "Advance · " : ""}{row.method} {row.reference}
-                    <span className={`ml-1 ${STATE_CLASS[row.state]}`}>· {STATE[row.state]}</span>
+                    <span className={`ml-1 ${STATE_CLASS[row.state]}`}>· {row.state === "pending" && !row.hasReceipt ? "Receipt missing: not counted yet" : STATE[row.state]}</span>
                     {row.state === "rejected" && row.note && <span className="block text-xs text-rose-300">{row.note}</span>}
                   </span>
                   <span className="flex items-center gap-2">
+                    {row.state === "pending" && !row.hasReceipt && (
+                      <label className="cursor-pointer rounded-lg bg-brand-600 px-2 py-1 text-xs text-white">
+                        Add receipt
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="sr-only"
+                          disabled={busy}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            event.target.value = "";
+                            if (file) void addReceipt(row.id, file);
+                          }}
+                        />
+                      </label>
+                    )}
                     {row.hasReceipt && <button type="button" onClick={() => void show(row.id)} className="text-xs text-brand-300 underline">Receipt</button>}
                     <span className="text-white">{money(row.amount)}</span>
                   </span>

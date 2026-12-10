@@ -6,6 +6,8 @@ import { useCallback, useSyncExternalStore } from "react";
  */
 const listeners = new Set<() => void>();
 const cache = new Map<string, { raw: string | null; value: unknown }>();
+/** Values that did not fit in storage. They live here until a later write succeeds. */
+const unsaved = new Map<string, unknown>();
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -25,6 +27,7 @@ function subscribe(listener: () => void) {
 
 export function readStored<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
+  if (unsaved.has(key)) return unsaved.get(key) as T;
   let raw: string | null;
   try {
     raw = window.localStorage.getItem(key);
@@ -45,17 +48,22 @@ export function readStored<T>(key: string, fallback: T): T {
   return value;
 }
 
-export function writeStored<T>(key: string, value: T) {
+/** False when the value could not be saved and is only held in memory. */
+export function writeStored<T>(key: string, value: T): boolean {
   try {
     const raw = JSON.stringify(value);
     window.localStorage.setItem(key, raw);
     cache.set(key, { raw, value });
+    unsaved.delete(key);
   } catch {
     // Storage full or unavailable: keep the in-memory value for this session.
-    cache.set(key, { raw: null, value });
+    unsaved.set(key, value);
   }
   emit();
+  return !unsaved.has(key);
 }
+
+export const isSaved = (key: string) => !unsaved.has(key);
 
 export function removeStored(key: string) {
   try {
@@ -64,6 +72,7 @@ export function removeStored(key: string) {
     // ignore
   }
   cache.delete(key);
+  unsaved.delete(key);
   emit();
 }
 

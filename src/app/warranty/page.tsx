@@ -15,12 +15,15 @@ import { daysLeft, expiresOn, NO_WARRANTIES, receiptKey, REMIND_DAYS, uploadRece
 
 const field = "h-10 border-shade-700 bg-shade-950/60 text-sm text-white placeholder:text-shade-500";
 const EMPTY = { name: "", seller: "", price: "", boughtOn: "", months: "12" };
+// The most the account keeps.
+const MAX_WARRANTIES = 200;
+const MAX_PRICE = 10_000_000_000;
 
 export default function WarrantyPage() {
   const session = useSession();
   const userKey = userKeyOf(session);
   const signedIn = Boolean(session?.accessToken);
-  const { items, setItems, state, retry } = useSyncedList<Warranty>("warranties", NO_WARRANTIES);
+  const { items, setItems, state, error: refused, retry } = useSyncedList<Warranty>("warranties", NO_WARRANTIES);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [receipt, setReceipt] = useState<File | null>(null);
@@ -55,7 +58,14 @@ export default function WarrantyPage() {
   }, [waiting, userKey, setItems]);
 
   const months = Math.min(120, Math.floor(Number(form.months)) || 0);
-  const ready = Boolean(form.name.trim() && form.boughtOn && months > 0);
+  const price = Number(form.price) || 0;
+  const problem =
+    items.length >= MAX_WARRANTIES
+      ? `You can keep up to ${MAX_WARRANTIES} warranties. Delete one to add another.`
+      : price < 0 || price > MAX_PRICE
+        ? `Enter a price from 0 to ${MAX_PRICE.toLocaleString("en-US")}.`
+        : "";
+  const ready = Boolean(!problem && form.name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(form.boughtOn) && months > 0);
 
   async function add(event: React.FormEvent) {
     event.preventDefault();
@@ -77,7 +87,7 @@ export default function WarrantyPage() {
     } finally {
       setBusy(false);
     }
-    setItems((prev) => [...prev, { id, name: form.name.trim(), seller: form.seller.trim(), price: Number(form.price) || 0, boughtOn: form.boughtOn, months, hasReceipt: Boolean(receipt), receiptUrl }]);
+    setItems((prev) => [...prev, { id, name: form.name.trim(), seller: form.seller.trim(), price, boughtOn: form.boughtOn, months, hasReceipt: Boolean(receipt), receiptUrl }]);
     setForm({ ...EMPTY, boughtOn: form.boughtOn });
     setReceipt(null);
   }
@@ -103,8 +113,8 @@ export default function WarrantyPage() {
           <Input value={form.name} maxLength={120} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="What did you buy?" aria-label="Product" className={field} />
           <div className="grid grid-cols-2 gap-2.5">
             <Input value={form.seller} maxLength={60} onChange={(event) => setForm({ ...form, seller: event.target.value })} placeholder="Shop" aria-label="Shop" className={field} />
-            <Input type="number" min={0} value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Price (PKR)" aria-label="Price" className={field} />
-            <label className="text-xs text-shade-400">Bought on<Input type="date" value={form.boughtOn} onChange={(event) => setForm({ ...form, boughtOn: event.target.value })} className={field} /></label>
+            <Input type="number" min={0} max={MAX_PRICE} step="any" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Price (PKR)" aria-label="Price" className={field} />
+            <label className="text-xs text-shade-400">Bought on<Input type="date" max="9999-12-31" value={form.boughtOn} onChange={(event) => setForm({ ...form, boughtOn: event.target.value })} className={field} /></label>
             <label className="text-xs text-shade-400">Warranty (months)<Input type="number" min={1} max={120} value={form.months} onChange={(event) => setForm({ ...form, months: event.target.value })} className={field} /></label>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-brand-300">
@@ -112,13 +122,13 @@ export default function WarrantyPage() {
             <input type="file" accept="image/*" className="sr-only" onChange={(event) => setReceipt(event.target.files?.[0] ?? null)} />
           </label>
           <Button type="submit" disabled={!ready || busy} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">{busy ? "Saving..." : "Save"}</Button>
-          {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
+          {(problem || error) && <p role="alert" className="text-xs text-rose-300">{problem || error}</p>}
         </form>
       </Card>
 
       {state === "failed" && (
         <p role="alert" className="text-center text-xs text-amber-300">
-          Not saved to your account yet. <button type="button" onClick={retry} className="underline">Try again</button>
+          Not saved to your account yet. {refused && `${refused} `}<button type="button" onClick={retry} className="underline">Try again</button>
         </p>
       )}
 

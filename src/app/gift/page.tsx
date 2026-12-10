@@ -9,6 +9,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { aiTool } from "@/lib/ai-tool";
 import { cn } from "@/lib/utils";
 
+const MAX_BUDGET = 10_000_000;
+
 interface Idea {
   name: string;
   why: string;
@@ -45,7 +47,8 @@ export default function GiftPage() {
             <input value={who} onChange={(event) => setWho(event.target.value)} maxLength={60} placeholder="Ami, dost, 8 saal ka bhanja..." aria-label="Who it is for" className={field} />
             <input value={budget} onChange={(event) => setBudget(digits(event.target.value))} inputMode="numeric" placeholder="Budget (PKR)" aria-label="Budget" className={field} />
             <input value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={200} placeholder="What do they like? (optional)" aria-label="Likes" className={field} />
-            <Button type="submit" disabled={busy || !who.trim() || Number(budget) < 100} className={primary}>
+            {Number(budget) > MAX_BUDGET && <p role="alert" className="text-xs text-amber-300">The budget can be at most {money(MAX_BUDGET)}.</p>}
+            <Button type="submit" disabled={busy || !who.trim() || Number(budget) < 100 || Number(budget) > MAX_BUDGET} className={primary}>
               {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
               {busy ? "Thinking..." : "Suggest gifts"}
             </Button>

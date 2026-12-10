@@ -51,7 +51,8 @@ export function LiveViewer({ first, onClose }: { first: number; onClose: () => v
       }}
       // A mouse wheel does the same on a computer, once per turn.
       onWheel={(event) => {
-        if ((event.target as HTMLElement).closest("ul") || Math.abs(event.deltaY) < 30 || event.timeStamp - turned.current < 800) return;
+        // Not while scrolling the comments, or over the report box.
+        if ((event.target as HTMLElement).closest("ul, [role=dialog]") || Math.abs(event.deltaY) < 30 || event.timeStamp - turned.current < 800) return;
         turned.current = event.timeStamp;
         move(event.deltaY > 0 ? 1 : -1);
       }}

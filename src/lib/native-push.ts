@@ -100,4 +100,9 @@ export async function registerNativePush(): Promise<boolean> {
 export async function stopNativePush() {
   const token = localStorage.getItem(TOKEN_KEY);
   if (token && getAccessToken()) await send("DELETE", token).catch(() => undefined);
+  // Firebase forgets this phone's token too, which also works when the session has already ended.
+  const { PushNotifications } = await import("@capacitor/push-notifications");
+  await PushNotifications.unregister().catch(() => undefined);
+  localStorage.removeItem(TOKEN_KEY);
+  return token ?? undefined;
 }

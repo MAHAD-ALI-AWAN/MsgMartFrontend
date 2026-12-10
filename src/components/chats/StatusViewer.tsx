@@ -25,6 +25,10 @@ export function StatusViewer({ title, items, own, onClose, onReply }: {
   const [progress, setProgress] = useState(0);
   const [reply, setReply] = useState("");
   const status = items[Math.min(index, items.length - 1)];
+  /** A video stays for its own length, which is known once it has loaded. */
+  const [video, setVideo] = useState<{ id: string; ms: number } | null>(null);
+  const isVideo = Boolean(status.media?.mime.startsWith("video/"));
+  const showMs = !isVideo ? SHOW_MS : video && video.id === String(status.id) ? video.ms : 60_000;
 
   const go = (next: number) => {
     setProgress(0);
@@ -48,9 +52,9 @@ export function StatusViewer({ title, items, own, onClose, onReply }: {
   const paused = Boolean(reply);
   useEffect(() => {
     if (paused) return;
-    const timer = setInterval(() => setProgress((value) => value + TICK_MS / SHOW_MS), TICK_MS);
+    const timer = setInterval(() => setProgress((value) => value + TICK_MS / showMs), TICK_MS);
     return () => clearInterval(timer);
-  }, [index, paused]);
+  }, [index, paused, showMs]);
   if (progress >= 1) go(index + 1);
 
   const viewers = (status.viewers ?? []).map((id) => contacts.find((thread) => thread.peerId === id)?.title ?? "Someone");
@@ -93,7 +97,13 @@ export function StatusViewer({ title, items, own, onClose, onReply }: {
         <button type="button" aria-label="Previous status" className="absolute inset-y-0 left-0 w-1/4" onClick={() => go(index - 1)} />
         <button type="button" aria-label="Next status" className="absolute inset-y-0 right-0 w-1/4" onClick={() => go(index + 1)} />
         {status.media && (
-          <div className="w-full max-w-md">
+          <div
+            className="w-full max-w-md"
+            onLoadedMetadata={(event) => {
+              const seconds = (event.target as HTMLVideoElement).duration;
+              if (Number.isFinite(seconds) && seconds > 0) setVideo({ id: String(status.id), ms: seconds * 1000 });
+            }}
+          >
             <MediaMessage key={status.media.mediaId} media={status.media} />
           </div>
         )}

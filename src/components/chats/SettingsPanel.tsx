@@ -10,8 +10,8 @@ import { ThemePicker } from "@/components/messaging/ThemePicker";
 import { ProfileForm } from "@/components/messaging/ProfileForm";
 import { Button } from "@/components/ui/button";
 import { preview } from "@/lib/e2ee/apply";
-import { stopPush } from "@/lib/push";
-import { clearSession, useSession } from "@/lib/session";
+import { signOut } from "@/lib/push";
+import { useSession } from "@/lib/session";
 import { DeleteAccount } from "./DeleteAccount";
 import { Panel } from "./Panel";
 
@@ -137,15 +137,7 @@ export function SettingsPanel({ onOpen, start = null }: {
         </Link>
       ))}
       {session && (
-        <button
-          type="button"
-          className={row}
-          onClick={() => {
-            // Reads the token before the session is cleared.
-            void stopPush().catch(() => undefined);
-            clearSession();
-          }}
-        >
+        <button type="button" className={row} onClick={signOut}>
           <LogOut className="size-4 text-shade-400" />
           Logout
         </button>

@@ -21,6 +21,15 @@ export interface CallView {
 }
 
 export const RING_MS = 45 * 1000;
+
+// How far this device's clock is from the server's, which stamps every message.
+let clockOffset = 0;
+export function noteServerTime(iso: string | undefined) {
+  const server = Date.parse(iso ?? "");
+  if (server) clockOffset = server - Date.now();
+}
+/** How long ago the server received something, whatever this device's clock says. */
+export const ageOf = (sentAt: string) => Date.now() + clockOffset - Date.parse(sentAt);
 const ICE_WAIT_MS = 4000;
 
 // STUN lets two devices find each other. Strict networks also need a TURN relay.
@@ -149,8 +158,13 @@ export function useCall(options: {
       await gathered(connection);
       if (active.current !== current) return;
       await latest.current.send(peerId, { action: "offer", callId: current.callId, video, sdp: connection.localDescription!.sdp }, false);
-      current.timer = setTimeout(() => hangUp("no answer"), RING_MS);
+      // Cancelled or answered while the offer was on its way: no timer is wanted.
+      if (active.current !== current || connection.signalingState !== "have-local-offer") return;
+      current.timer = setTimeout(() => {
+        if (active.current === current) hangUp("no answer");
+      }, RING_MS);
     } catch (problem) {
+      if (active.current !== current) return;
       if (problem instanceof DOMException) blocked();
       else setError("The call could not be started.");
       finish("failed");
@@ -174,6 +188,7 @@ export function useCall(options: {
       if (active.current !== current) return;
       await latest.current.send(current.peerId, { action: "answer", callId: current.callId, sdp: connection.localDescription!.sdp }, true);
     } catch (problem) {
+      if (active.current !== current) return;
       if (problem instanceof DOMException) blocked();
       else setError("The call could not be answered.");
       hangUp("failed");
@@ -206,9 +221,7 @@ export function useCall(options: {
   function receive(peerId: number, name: string, sentAt: string, value: CallSignal) {
     const current = active.current;
     if (value.action === "offer") {
-      // A signal handler, run when a message arrives, never while rendering.
-      // eslint-disable-next-line react-hooks/purity
-      if (Date.now() - Date.parse(sentAt) > RING_MS) {
+      if (ageOf(sentAt) > RING_MS) {
         latest.current.log(peerId, `Missed ${value.video ? "video" : "voice"} call`, { video: Boolean(value.video), outgoing: false, missed: true });
       } else if (current) {
         void signal(peerId, { action: "busy", callId: value.callId });

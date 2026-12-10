@@ -44,6 +44,12 @@ const STATUS_LABEL: Record<string, string> = { placed: "New", packed: "Packed", 
 const NEXT_LABEL: Record<string, string> = { packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel order" };
 
 
+/** "1,000" is 1000 and empty is 0; anything that is not whole rupees (or a whole count) is null. */
+function whole(text: string) {
+  const clean = text.replace(/[,\s]/g, "");
+  return /^\d*(\.0*)?$/.test(clean) ? Number.parseInt(clean || "0", 10) || 0 : null;
+}
+
 /** Opening the shop, or changing its details. */
 function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) => void }) {
   const [form, setForm] = useState({
@@ -61,11 +67,14 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setError("");
     setSaved(false);
+    const deliveryFee = whole(form.deliveryFee);
+    const freeDeliveryFrom = whole(form.freeDeliveryFrom);
+    if (deliveryFee === null || freeDeliveryFrom === null) return setError("Write delivery amounts in whole rupees, for example 200.");
+    setBusy(true);
     try {
-      const { shop: next } = await sellerApi<{ shop: Shop }>("shop", { ...form, deliveryFee: Number(form.deliveryFee) || 0, freeDeliveryFrom: Number(form.freeDeliveryFrom) || 0 }, "PUT");
+      const { shop: next } = await sellerApi<{ shop: Shop }>("shop", { ...form, deliveryFee, freeDeliveryFrom }, "PUT");
       setSaved(true);
       onSaved(next);
     } catch (problem) {
@@ -109,6 +118,10 @@ function ProductEditor({ product, categories, onDone }: { product: SellerProduct
       : { ...EMPTY_PRODUCT, categoryId: categories[0]?.id ?? "" },
   );
   const [specs, setSpecs] = useState(form.specs.join("\n"));
+  /** The numbers as typed, so "99.50" is not silently read as 9950. */
+  const [typed, setTyped] = useState({ price: String(form.price || ""), oldPrice: String(form.oldPrice || ""), stock: String(form.stock) });
+  /** Set once the product exists, so saving again after a failed photo changes it instead of adding another. */
+  const [savedId, setSavedId] = useState(product?.id ?? 0);
   /** A new photo picked here, made small; sent once the product is saved. */
   const [photo, setPhoto] = useState<{ file: Blob; url: string } | null>(null);
   /** The saved photo is to be taken off. */
@@ -116,16 +129,21 @@ function ProductEditor({ product, categories, onDone }: { product: SellerProduct
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const text = (key: "brand" | "name" | "emoji" | "description" | "categoryId") => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm((old) => ({ ...old, [key]: event.target.value }));
-  const number = (key: "price" | "oldPrice" | "stock") => (event: React.ChangeEvent<HTMLInputElement>) => setForm((old) => ({ ...old, [key]: Number(event.target.value.replace(/\D/g, "").slice(0, 8)) || 0 }));
+  const number = (key: "price" | "oldPrice" | "stock") => (event: React.ChangeEvent<HTMLInputElement>) => setTyped((old) => ({ ...old, [key]: event.target.value.replace(/[^\d.,]/g, "").slice(0, 12) }));
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setError("");
+    const variants = form.variants.filter((variant) => variant.label.trim());
+    const price = whole(typed.price);
+    const oldPrice = whole(typed.oldPrice);
+    const stock = variants.length ? variants.reduce((sum, variant) => sum + variant.stock, 0) : whole(typed.stock);
+    if (price === null || oldPrice === null || stock === null) return setError("Write prices in whole rupees and stock as a whole number, for example 100.");
+    setBusy(true);
     try {
-      const variants = form.variants.filter((variant) => variant.label.trim());
-      const body = { ...form, variants, stock: variants.length ? variants.reduce((sum, variant) => sum + variant.stock, 0) : form.stock, specs: specs.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 8) };
-      const saved = await sellerApi<{ id: number }>(product ? `products/${product.id}` : "products", body, product ? "PUT" : "POST");
+      const body = { ...form, price, oldPrice, variants, stock, specs: specs.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 8) };
+      const saved = await sellerApi<{ id: number }>(savedId ? `products/${savedId}` : "products", body, savedId ? "PUT" : "POST");
+      setSavedId(saved.id);
       if (photo) await uploadProductPhoto(saved.id, photo.file);
       else if (dropPhoto && product?.image) await sellerApi(`products/${saved.id}/image`, undefined, "DELETE");
       onDone();
@@ -197,8 +215,8 @@ function ProductEditor({ product, categories, onDone }: { product: SellerProduct
               emoji: written.emoji,
               description: written.description,
               categoryId: written.categoryId || old.categoryId,
-              price: old.price || written.price,
             }));
+            setTyped((old) => ({ ...old, price: old.price || String(written.price || "") }));
             if (written.specs.length) setSpecs(written.specs.join("\n"));
           }}
         />
@@ -216,11 +234,11 @@ function ProductEditor({ product, categories, onDone }: { product: SellerProduct
           </label>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <label className="text-xs text-shade-400">Price<input className={field} inputMode="numeric" value={form.price || ""} onChange={number("price")} required /></label>
-          <label className="text-xs text-shade-400">Old price<input className={field} inputMode="numeric" value={form.oldPrice || ""} onChange={number("oldPrice")} placeholder="none" /></label>
+          <label className="text-xs text-shade-400">Price<input className={field} inputMode="numeric" value={typed.price} onChange={number("price")} required /></label>
+          <label className="text-xs text-shade-400">Old price<input className={field} inputMode="numeric" value={typed.oldPrice} onChange={number("oldPrice")} placeholder="none" /></label>
           <label className="text-xs text-shade-400">
             In stock
-            <input className={field} inputMode="numeric" value={form.variants.length ? String(form.variants.reduce((sum, variant) => sum + variant.stock, 0)) : String(form.stock)} onChange={number("stock")} disabled={form.variants.length > 0} title={form.variants.length ? "The sum of the sizes below" : undefined} />
+            <input className={field} inputMode="numeric" value={form.variants.length ? String(form.variants.reduce((sum, variant) => sum + variant.stock, 0)) : typed.stock} onChange={number("stock")} disabled={form.variants.length > 0} title={form.variants.length ? "The sum of the sizes below" : undefined} />
           </label>
         </div>
         <Variants value={form.variants} onChange={(variants) => setForm((old) => ({ ...old, variants }))} />
@@ -331,8 +349,8 @@ function Products() {
   async function putOnSale(product: SellerProduct) {
     setError("");
     try {
-      const { categoryId, brand, name, price, oldPrice, stock, emoji, description, specs } = product;
-      await sellerApi(`products/${product.id}`, { categoryId, brand, name, price, oldPrice: oldPrice ?? 0, stock, emoji, description, specs, active: true }, "PUT");
+      const { categoryId, brand, name, price, oldPrice, stock, emoji, description, specs, variants } = product;
+      await sellerApi(`products/${product.id}`, { categoryId, brand, name, price, oldPrice: oldPrice ?? 0, stock, emoji, description, specs, variants: variants ?? [], active: true }, "PUT");
       await load();
     } catch (problem) {
       setError((problem as Error).message);

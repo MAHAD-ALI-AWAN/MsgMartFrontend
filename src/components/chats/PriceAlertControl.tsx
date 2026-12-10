@@ -13,7 +13,8 @@ export function PriceAlertControl({ product }: { product: ChatProductCard }) {
   const [editing, setEditing] = useState(false);
   const [target, setTarget] = useState("");
   const alert = alerts.find((item) => item.sourceUrl === product.sourceUrl);
-  const amount = Number(target.replace(/[^\d]/g, ""));
+  // "45,000.50" is 45000: commas and spaces group digits, a point starts the paisa.
+  const amount = Math.floor(Number(target.replace(/[,\s]/g, "").match(/\d+(\.\d+)?/)?.[0] ?? 0));
 
   function open() {
     // Suggest a target a little under today's price.
@@ -69,7 +70,7 @@ export function PriceAlertControl({ product }: { product: ChatProductCard }) {
           <Input
             value={target}
             onChange={(event) => setTarget(event.target.value)}
-            inputMode="numeric"
+            inputMode="decimal"
             aria-label="Target price"
             className="h-7 min-w-0 border-shade-700 bg-shade-950 text-xs"
           />

@@ -9,7 +9,7 @@ import {
   ArrowRight,
   CheckCircle2,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,7 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { LOGIN_DUMMY_DATA, requestLoginOtp } from "@/data/login";
+import { fullPhoneOf, LOGIN_DUMMY_DATA, requestLoginOtp } from "@/data/login";
 import { cn } from "@/lib/utils";
 
 export default function LoginPage() {
@@ -28,7 +28,7 @@ export default function LoginPage() {
   const [countryCode, setCountryCode] = useState<string>(
     LOGIN_DUMMY_DATA.defaultCountryCode
   );
-  const [phone, setPhone] = useState<string>(LOGIN_DUMMY_DATA.demoPhone);
+  const [phone, setPhone] = useState<string>("");
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [isError, setIsError] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -37,12 +37,10 @@ export default function LoginPage() {
     LOGIN_DUMMY_DATA.countries.find((c) => c.code === countryCode) ??
     LOGIN_DUMMY_DATA.countries[0];
 
-  const formattedFullPhone = `${selectedCountry.dialCode} ${phone.trim()}`;
-
   async function handleSendCode(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const cleanPhone = phone.replace(/\D/g, "");
-    if (cleanPhone.length < 7) {
+    const fullPhone = fullPhoneOf(selectedCountry.dialCode, phone);
+    if (!fullPhone) {
       setIsError(true);
       setStatusMessage("Please enter a valid mobile number.");
       return;
@@ -50,7 +48,7 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     setIsError(false);
-    const result = await requestLoginOtp(formattedFullPhone);
+    const result = await requestLoginOtp(fullPhone);
     setIsSubmitting(false);
 
     if (!result.sent) {
@@ -60,7 +58,7 @@ export default function LoginPage() {
     }
 
     router.push(
-      `/verify-otp?phone=${encodeURIComponent(formattedFullPhone)}${
+      `/verify-otp?phone=${encodeURIComponent(fullPhone)}${
         result.developmentOtp ? `&otp=${result.developmentOtp}` : ""
       }`
     );
@@ -122,7 +120,7 @@ export default function LoginPage() {
                   <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shade-500" />
                   <Input
                     type="tel"
-                    inputMode="numeric"
+                    inputMode="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="300 1234567"
@@ -165,18 +163,6 @@ export default function LoginPage() {
             ))}
           </CardFooter>
         </Card>
-
-        <div className="flex items-center justify-center">
-          <Link
-            href="/"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "text-xs text-shade-400 hover:bg-shade-900 hover:text-white"
-            )}
-          >
-            Back to Home
-          </Link>
-        </div>
       </div>
     </div>
   );

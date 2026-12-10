@@ -33,6 +33,21 @@ export function Profile(props: Props) {
   const [earnings, setEarnings] = useState(false);
   const [open, setOpen] = useState<ProfileReel | null>(null);
   const [error, setError] = useState("");
+  /** Shown over the opened reel, where the Delete button is. */
+  const [deleteError, setDeleteError] = useState("");
+
+  // The phone's back button first closes the reel or the earnings opened here.
+  useEffect(() => {
+    if (!open && !earnings) return;
+    const back = (event: Event) => {
+      event.preventDefault();
+      setOpen(null);
+      setEarnings(false);
+    };
+    // Capture, so this runs before the page's own back handling.
+    window.addEventListener("msgmart:back", back, true);
+    return () => window.removeEventListener("msgmart:back", back, true);
+  }, [open, earnings]);
 
   const load = useCallback(
     () =>
@@ -51,13 +66,14 @@ export function Profile(props: Props) {
 
   async function remove(reel: ProfileReel) {
     if (!window.confirm("Delete this reel?")) return;
+    setDeleteError("");
     try {
       await deleteMyReel(reel.id);
       setOpen(null);
       if (props.creatorId === undefined) props.onDeleted(reel.id);
       await load();
     } catch (problem) {
-      setError((problem as Error).message);
+      setDeleteError((problem as Error).message);
     }
   }
 
@@ -145,7 +161,10 @@ export function Profile(props: Props) {
             <ul className="grid grid-cols-3 gap-0.5">
               {data.reels.map((reel) => (
                 <li key={reel.id}>
-                  <button type="button" onClick={() => setOpen(reel)} aria-label={reel.caption || "Open reel"} className="relative block aspect-[9/16] w-full bg-neutral-900">
+                  <button type="button" onClick={() => {
+                    setDeleteError("");
+                    setOpen(reel);
+                  }} aria-label={reel.caption || "Open reel"} className="relative block aspect-[9/16] w-full bg-neutral-900">
                     <Thumb src={`${reelUrl(reel.video)}#t=0.5`} />
                     <span className="absolute bottom-1 left-1 flex items-center gap-1 text-xs font-semibold drop-shadow">
                       <Play className="size-3.5" /> {count(reel.views)}
@@ -177,6 +196,7 @@ export function Profile(props: Props) {
               </button>
             )}
           </div>
+          {deleteError && <p role="alert" className="shrink-0 px-3 pb-2 text-sm text-rose-300">{deleteError}</p>}
           <video src={reelUrl(open.video)} poster={BLANK_POSTER} autoPlay loop playsInline controls className="min-h-0 flex-1 object-contain" />
           <div className="shrink-0 space-y-1 p-3 text-sm">
             <p className="flex items-center gap-4">

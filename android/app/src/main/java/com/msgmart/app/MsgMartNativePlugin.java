@@ -19,6 +19,8 @@ public class MsgMartNativePlugin extends Plugin {
     static final String EXTRA_DECLINE = "msgmart_decline";
     static final String EXTRA_FROM = "msgmart_from";
     static final String EXTRA_GROUP = "msgmart_group";
+    /** The chat notification a reply was typed into. */
+    static final String EXTRA_REPLIED_TAG = "msgmart_replied_tag";
 
     private static MsgMartNativePlugin instance;
     private static String pendingUrl;

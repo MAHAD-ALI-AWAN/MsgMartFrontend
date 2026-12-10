@@ -25,7 +25,7 @@ public class MsgMartMessagingService extends FirebaseMessagingService {
             if (MainActivity.visible) return;
             if ("call".equals(type)) {
                 String name = data.get("name");
-                NativeNotifications.showCall(this, name != null ? name : data.get("title"));
+                NativeNotifications.showCall(this, name != null ? name : data.get("title"), data.get("peer"));
             } else {
                 String body = data.get("body");
                 if (NativeNotifications.previewOn(this)) {

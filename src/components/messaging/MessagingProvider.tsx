@@ -26,7 +26,8 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { notifyPermission, showNotification } from "@/lib/notify";
 import { findDrops } from "@/lib/price-drop";
 import { daysLeft, NO_WARRANTIES, REMIND_DAYS, type Warranty } from "@/lib/warranty";
-import { clearSession, storeKey } from "@/lib/session";
+import { signOut } from "@/lib/push";
+import { storeKey } from "@/lib/session";
 import { nowTime } from "@/lib/time";
 
 const GROUPS_MS = 30 * 1000;
@@ -64,7 +65,7 @@ function useMessagingValue() {
     indexedDB.deleteDatabase(`msgmart-media-${userKey}`);
     indexedDB.deleteDatabase(`msgmart-backup-${userKey}`);
     setLock(null);
-    clearSession();
+    signOut();
   }
   const latestThreads = useRef<ChatThreadItem[]>(threads);
 

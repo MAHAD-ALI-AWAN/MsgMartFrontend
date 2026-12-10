@@ -158,7 +158,7 @@ export function Composer({ catalog, cartCount, onAsk, onQuestion, onPhoto, onOpe
       </div>
 
       {voiceError && <p role="alert" className="px-4 pt-1.5 text-[11px] text-rose-400">{voiceError}</p>}
-      <form onSubmit={send} className="flex items-center gap-2 p-3 pt-2">
+      <form onSubmit={send} className="flex items-center gap-1 p-2 sm:gap-2 sm:p-3 sm:pt-2">
         <Button type="button" variant="ghost" size="icon" aria-label="Shortcuts" aria-expanded={open} disabled={!catalog} onClick={() => (open ? done() : setMenu(true))} className="size-10 shrink-0 rounded-full border border-shade-700 text-brand-300 hover:bg-shade-800">
           {open ? <X className="size-4" /> : <LayoutGrid className="size-4" />}
         </Button>
@@ -170,9 +170,9 @@ export function Composer({ catalog, cartCount, onAsk, onQuestion, onPhoto, onOpe
           }}
           onKeyDown={(event) => event.key === "Escape" && done()}
           maxLength={300}
-          placeholder={listening ? "Listening..." : "Search, or say your rashan list"}
+          placeholder={listening ? "Listening..." : "Search or ask"}
           aria-label="Search the store"
-          className="h-10 rounded-full border-shade-700 bg-shade-950 px-4 text-sm text-white placeholder:text-shade-500"
+          className="h-10 rounded-full border-shade-700 bg-shade-950 px-3 text-sm sm:px-4 text-white placeholder:text-shade-500"
         />
         {onPhoto && (
           <>

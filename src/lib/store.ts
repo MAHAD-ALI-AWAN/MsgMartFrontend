@@ -165,6 +165,8 @@ export interface GroupCart {
   hostId: number | null;
   items: Array<{ userId: number; productId: number; qty: number }>;
   last: Pick<StoreOrder, "id" | "total" | "status" | "lines"> & { split: Share[] } | null;
+  /** Items left out because the store no longer sells them. */
+  unavailable?: number;
 }
 
 /** `id` is the product's, as text: synced lists are keyed by a text id. */
@@ -253,6 +255,10 @@ export interface AssistantAnswer {
   quickReplies: string[];
 }
 
+/** The assistant would not answer (a banned item, too many questions): the buyer is told why. */
+export class AssistantRefusal extends Error {}
+const refusal = (status: number | undefined, message: string) => (status === 400 || status === 429 ? new AssistantRefusal(message) : new Error(message));
+
 /**
  * Asks the store assistant, with onText getting its reply as it is written.
  * Throws when it cannot answer, so the caller can fall back.
@@ -265,7 +271,7 @@ export async function askStore(body: { text: string; image?: string; history: Ar
   });
   if (!response.ok || !response.body) {
     const data = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    throw new Error((Array.isArray(data.message) ? data.message[0] : data.message) ?? "The store assistant is unavailable.");
+    throw refusal(response.status, (Array.isArray(data.message) ? data.message[0] : data.message) ?? "The store assistant is unavailable.");
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let pending = "";
@@ -277,9 +283,9 @@ export async function askStore(body: { text: string; image?: string; history: Ar
     pending = events.pop() ?? "";
     for (const event of events) {
       if (!event.startsWith("data:")) continue;
-      const data = JSON.parse(event.slice(5)) as ({ type: "text"; text: string } | ({ type: "done" } & AssistantAnswer) | { type: "error"; message: string });
+      const data = JSON.parse(event.slice(5)) as ({ type: "text"; text: string } | ({ type: "done" } & AssistantAnswer) | { type: "error"; message: string; status?: number });
       if (data.type === "text") onText(data.text);
-      else if (data.type === "error") throw new Error(data.message);
+      else if (data.type === "error") throw refusal(data.status, data.message);
       else return data;
     }
   }

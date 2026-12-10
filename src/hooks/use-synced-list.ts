@@ -23,6 +23,9 @@ const remoteOf = (name: string): Remote =>
 /** A wishlist holds plain ids; every other list holds things with an id. */
 const idOf = (item: unknown) => (typeof item === "string" ? item : (item as { id: string }).id);
 
+/** The server would not take the list; its message says why. */
+class Refused extends Error {}
+
 async function sync(name: string, userKey: string) {
   const { path, field } = remoteOf(name);
   const key = storeKey(userKey, name);
@@ -35,7 +38,11 @@ async function sync(name: string, userKey: string) {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
       body: list && JSON.stringify({ [field]: list }),
     });
-    if (!response.ok) throw new Error(`Saving ${name} failed: ${response.status}`);
+    if (!response.ok) {
+      const { message } = (await response.json().catch(() => ({}))) as { message?: unknown };
+      if (response.status === 400 || response.status === 413) throw new Refused([message].flat().filter(Boolean).join(". "));
+      throw new Error(`Saving ${name} failed: ${response.status}`);
+    }
     return ((await response.json()) as Record<string, unknown[] | null>)[field];
   };
   const push = async () => {
@@ -45,20 +52,25 @@ async function sync(name: string, userKey: string) {
     if (local() === sent) writeStored(dirtyKey, false);
   };
 
-  // Changes not yet saved are sent; otherwise the database is the truth.
-  if (readStored(dirtyKey, false)) await push();
+  // Changes not yet saved are sent; otherwise the database is the truth. Before
+  // this browser's first sync nothing is sent until the account's list is read,
+  // or it would be overwritten.
+  const dirty = () => readStored(dirtyKey, false);
+  const synced = () => readStored(syncedKey, false);
+  if (dirty() && synced()) await push();
   else {
     const remote = await call("GET");
-    const first = !readStored(syncedKey, false);
     const mine = local() ?? [];
-    if (readStored(dirtyKey, false)) await push();
-    else if (first && mine.length) {
+    if (!synced() && (mine.length || dirty())) {
       // What was made before this browser first synced is added to the account.
       const known = new Set(mine.map(idOf));
       writeStored(key, [...mine, ...(remote ?? []).filter((item) => !known.has(idOf(item)))]);
       writeStored(dirtyKey, true);
+      // Merged once: something deleted after this must not come back.
+      writeStored(syncedKey, true);
       await push();
-    } else if (JSON.stringify(mine) !== JSON.stringify(remote ?? [])) writeStored(key, remote ?? []);
+    } else if (dirty()) await push();
+    else if (JSON.stringify(mine) !== JSON.stringify(remote ?? [])) writeStored(key, remote ?? []);
   }
   writeStored(syncedKey, true);
 }
@@ -66,6 +78,8 @@ async function sync(name: string, userKey: string) {
 // One of these per list, however many components show it.
 interface Channel {
   state: SyncState;
+  /** Why the server refused the last save, if it did. */
+  error: string;
   watchers: Set<() => void>;
   queued: boolean;
   chain: Promise<unknown>;
@@ -77,12 +91,14 @@ function channelOf(name: string, userKey: string): Channel {
   const id = `${userKey}:${name}`;
   let channel = channels.get(id);
   if (!channel) {
-    const set = (state: SyncState) => {
+    const set = (state: SyncState, error = "") => {
       channel!.state = state;
+      channel!.error = error;
       channel!.watchers.forEach((watcher) => watcher());
     };
     channel = {
       state: "saved",
+      error: "",
       watchers: new Set(),
       queued: false,
       chain: Promise.resolve(),
@@ -94,7 +110,7 @@ function channelOf(name: string, userKey: string): Channel {
           this.queued = false;
           return sync(name, userKey).then(
             () => set("saved"),
-            () => set("failed")
+            (problem) => set("failed", problem instanceof Refused ? problem.message : "")
           );
         });
       },
@@ -118,6 +134,7 @@ export function useSyncedList<T>(name: string, empty: T[]) {
     [channel]
   );
   const state = useSyncExternalStore(subscribe, () => channel.state, () => "saved" as const);
+  const error = useSyncExternalStore(subscribe, () => channel.error, () => "");
 
   useEffect(() => {
     if (!signedIn) return;
@@ -146,5 +163,5 @@ export function useSyncedList<T>(name: string, empty: T[]) {
 
   const retry = useCallback(() => channel.refresh(), [channel]);
 
-  return { items, setItems, state: signedIn ? state : ("local" as const), retry };
+  return { items, setItems, state: signedIn ? state : ("local" as const), error: signedIn ? error : "", retry };
 }

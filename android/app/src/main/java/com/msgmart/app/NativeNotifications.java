@@ -96,7 +96,7 @@ final class NativeNotifications {
             .setContentIntent(openApp(context, code, open, false));
 
         // Reply: the app opens for a moment and sends it, as only the app can encrypt.
-        Intent reply = appIntent(context, "/chats/");
+        Intent reply = appIntent(context, "/chats/").putExtra(MsgMartNativePlugin.EXTRA_REPLIED_TAG, tag);
         if (from != null) reply.putExtra(MsgMartNativePlugin.EXTRA_FROM, from);
         if (group != null) reply.putExtra(MsgMartNativePlugin.EXTRA_GROUP, group);
         RemoteInput input = new RemoteInput.Builder(REPLY_KEY).setLabel("Reply").build();
@@ -107,9 +107,10 @@ final class NativeNotifications {
         manager.notify(tag, 1, builder.build());
     }
 
-    static void showCall(Context context, String name) {
+    /** from is the caller's id; a group call has none. */
+    static void showCall(Context context, String name, String from) {
         channels(context);
-        prefs(context).edit().putLong("ringingAt", System.currentTimeMillis()).apply();
+        prefs(context).edit().putLong("ringingAt", System.currentTimeMillis()).putString("ringingFrom", from == null ? "" : from).apply();
         PendingIntent screen = PendingIntent.getActivity(
             context, CALL_ID, new Intent(context, IncomingCallActivity.class).putExtra("name", name).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -132,7 +133,7 @@ final class NativeNotifications {
     }
 
     static void dismissCall(Context context) {
-        prefs(context).edit().remove("ringingAt").apply();
+        prefs(context).edit().remove("ringingAt").remove("ringingFrom").apply();
         context.getSystemService(NotificationManager.class).cancel(CALL_ID);
     }
 
@@ -140,8 +141,11 @@ final class NativeNotifications {
     static void callEnded(Context context, String name, String from) {
         long since = System.currentTimeMillis() - prefs(context).getLong("ringingAt", 0);
         if (since < 0 || since > 60_000) return;
-        dismissCall(context);
-        IncomingCallActivity.close();
+        // Someone else's call may be the one ringing now: that one goes on.
+        if (from == null || from.equals(prefs(context).getString("ringingFrom", ""))) {
+            dismissCall(context);
+            IncomingCallActivity.close();
+        }
         channels(context);
         Notification notification = new NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_stat_msgmart)

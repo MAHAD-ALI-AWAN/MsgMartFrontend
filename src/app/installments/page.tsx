@@ -7,7 +7,7 @@ import { Card, PageShell } from "@/components/PageShell";
 import { digits, field, money, primary, SignInGate } from "@/components/ToolFields";
 import { Button } from "@/components/ui/button";
 import { aiTool } from "@/lib/ai-tool";
-import { monthlyPayment } from "@/lib/money-plans";
+import { monthlyPayment, totalCost } from "@/lib/money-plans";
 import { cn } from "@/lib/utils";
 
 interface Plan {
@@ -56,6 +56,7 @@ function InstallmentsContent() {
   }
 
   const monthly = Number(price) > 0 && rate !== "" ? monthlyPayment(Number(price), Number(rate), months) : 0;
+  const total = totalCost(Number(price), Number(rate), months);
 
   return (
     <PageShell title="Installment Calculator" subtitle="What it costs each month" icon={Calculator}>
@@ -74,7 +75,7 @@ function InstallmentsContent() {
           <div className="mt-4 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4">
             <p className="text-xs text-shade-300">Each month</p>
             <p className="text-xl font-semibold text-white">{money(monthly)}</p>
-            <p className="mt-1 text-xs text-shade-300">Total {money(monthly * months)} · extra {money(Math.max(0, monthly * months - Number(price)))}</p>
+            <p className="mt-1 text-xs text-shade-300">Total {money(total)} · extra {money(Math.max(0, total - Number(price)))}</p>
           </div>
         )}
       </Card>

@@ -119,6 +119,11 @@ function ChatsHubContent() {
   return (
     <ChatActionsProvider value={chats.actions}>
       <div className="flex flex-1 flex-col overflow-x-hidden text-shade-100">
+        {peer.secure.storageFull && (
+          <p role="alert" className="bg-amber-500/15 px-4 py-2 text-center text-xs text-amber-200">
+            This device is out of storage, so new messages are not being saved. Delete some chats to free space.
+          </p>
+        )}
         <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 px-0 py-0 sm:px-6 sm:py-5">
           <div className="flex h-[calc(100dvh-0rem)] min-h-[520px] w-full min-w-0 overflow-hidden border-shade-800/90 bg-shade-900/60 sm:h-[calc(100dvh-2.5rem)] sm:rounded-2xl sm:border sm:shadow-2xl">
             <div className={cn("min-h-0 w-full min-w-0 flex-col-reverse md:w-auto md:shrink-0 md:flex-row", chats.mobileShowChat ? "hidden md:flex" : "flex")}>
@@ -168,7 +173,7 @@ function ChatsHubContent() {
               onSelectThread={chats.selectThread}
               onResetActiveChat={resetActiveChat}
               onNewChat={() => setCompose("chat")}
-              onNewGroup={() => setCompose(ready && peer.contacts.length ? "members" : "chat")}
+              onNewGroup={() => setCompose(ready ? "members" : "chat")}
             />}
             </div>
 
@@ -204,10 +209,10 @@ function ChatsHubContent() {
                       onGroupOrder: activeThread.groupId && !activeThread.left ? () => setOrderFor(activeThread.id) : undefined,
                       onDeleteGroup: activeThread.groupId ? () => setDeletingId(activeThread.id) : undefined,
                       onTimer: (seconds) => peer.setTimer(activeThread, seconds),
-                      onBlock: person ? () => void chats.decideRequest(activeThread, "block") : undefined,
+                      onBlock: person && !activeThread.blocked ? () => void chats.decideRequest(activeThread, "block") : undefined,
                       onFile: (file) => void peer.sendFile(activeThread, file),
                       onCall:
-                        ready && !activeThread.request && !activeThread.left
+                        ready && !activeThread.request && !activeThread.left && !activeThread.blocked
                           ? (video) => peer.startCall(activeThread, video)
                           : undefined,
                     }

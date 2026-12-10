@@ -67,6 +67,7 @@ function Compose({ open, onClose }: { open: boolean; onClose: () => void }) {
               Share
             </Button>
           </div>
+          {secure.status !== "ready" && <p className="text-xs text-amber-300">Secure messaging is not ready on this device yet. Check Settings, and close MsgMart in other tabs.</p>}
           {note && <p className="text-xs text-shade-300" role="status">{note}</p>}
         </form>
       </DialogContent>

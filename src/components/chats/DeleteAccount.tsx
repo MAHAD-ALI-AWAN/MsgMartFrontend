@@ -5,8 +5,35 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/api";
+import { readStored, removeStored } from "@/lib/local-store";
 import { stopPush } from "@/lib/push";
-import { clearSession, getSession } from "@/lib/session";
+import { clearSession, getSession, storeKey, userKeyOf } from "@/lib/session";
+
+/** Removes everything this account kept on this device: chats, settings, files and keys. */
+async function wipeDevice(userKey: string) {
+  const chatKeys = `msgmart-e2ee-${userKey}-`;
+  const device = readStored<string>(storeKey(userKey, "device"), "");
+  const names = new Set([`msgmart-media-${userKey}`, `msgmart-backup-${userKey}`]);
+  // For a browser that cannot list its databases.
+  if (device) for (const part of ["matrix-sdk-crypto", "matrix-sdk-crypto-meta"]) names.add(`${chatKeys}${device}::${part}`);
+  for (const { name } of (await indexedDB.databases?.().catch(() => [])) ?? []) {
+    if (name?.startsWith(chatKeys)) names.add(name);
+  }
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(storeKey(userKey, ""))) removeStored(key);
+  }
+  await Promise.all(
+    [...names].map(
+      (name) =>
+        new Promise<void>((resolve) => {
+          const request = indexedDB.deleteDatabase(name);
+          request.onsuccess = request.onerror = () => resolve();
+          // One still open is deleted as soon as the page reloads.
+          setTimeout(resolve, 2000);
+        })
+    )
+  );
+}
 
 export function DeleteAccount() {
   const [open, setOpen] = useState(false);
@@ -31,9 +58,12 @@ export function DeleteAccount() {
     setBusy(true);
     setError("");
     try {
+      const userKey = userKeyOf(getSession());
       await apiClient.delete("/account", { confirm: "DELETE" }, token());
       void stopPush().catch(() => undefined);
+      // Signed out first, so nothing writes the data back while it is being removed.
       clearSession();
+      await wipeDevice(userKey).catch(() => undefined);
       window.location.assign("/login");
     } catch (problem) {
       setError((problem as Error).message);

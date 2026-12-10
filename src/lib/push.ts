@@ -1,8 +1,9 @@
 // Keeps the server's copy of the alerts, so drops are pushed while the app is closed.
 import type { PriceAlert } from "@/data/chats";
+import { apiClient } from "@/lib/api";
 import { notifyPermission } from "@/lib/notify";
 import { isNativeApp, registerNativePush, stopNativePush } from "@/lib/native-push";
-import { getAccessToken } from "@/lib/session";
+import { clearSession, getAccessToken } from "@/lib/session";
 
 function call(path: string, method: string, token: string, body?: unknown) {
   return fetch(`/api/push/${path}`, {
@@ -48,13 +49,29 @@ export async function syncPush(alerts: PriceAlert[]): Promise<{ url: string; pri
   return ((await res.json()) as { dropped: { url: string; price: number }[] }).dropped;
 }
 
-/** Called on logout, so this device stops getting that buyer's alerts. */
-export async function stopPush() {
-  if (isNativeApp()) return stopNativePush();
+/**
+ * Called when signing out, so this device stops getting that buyer's alerts. The device's own
+ * subscription is dropped even when the session has already ended. Returns what the server knows
+ * this device by.
+ */
+export async function stopPush(): Promise<{ pushToken?: string; pushEndpoint?: string }> {
+  // Both read the session token before their first wait, so the caller may clear it right away.
+  if (isNativeApp()) return { pushToken: await stopNativePush() };
   const token = getAccessToken();
   const registration = await navigator.serviceWorker?.getRegistration();
   const subscription = await registration?.pushManager?.getSubscription();
-  if (!subscription) return;
-  if (token) await call("subscribe", "DELETE", token, { endpoint: subscription.endpoint }).catch(() => undefined);
+  if (!subscription) return {};
+  const { endpoint } = subscription;
+  if (token) await call("subscribe", "DELETE", token, { endpoint }).catch(() => undefined);
   await subscription.unsubscribe();
+  return { pushEndpoint: endpoint };
+}
+
+/** Signs out here and on the server. */
+export function signOut() {
+  const token = getAccessToken();
+  const stopped = stopPush().catch(() => ({}));
+  clearSession();
+  // The session is ended last, as stopping push needs it.
+  if (token) void stopped.then((device) => apiClient.post("/auth/logout", device, token)).catch(() => undefined);
 }
