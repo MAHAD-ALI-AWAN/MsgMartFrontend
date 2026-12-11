@@ -2,7 +2,8 @@
 
 // The comments under one reel, with quick emoji reactions and a box to write one.
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Flag, Trash2 } from "lucide-react";
+import { ReportDialog } from "@/components/ReportDialog";
 import { addComment, loadComments, removeComment, type Reel, type ReelComment } from "@/lib/reels";
 import { CommentsSkeleton } from "./Skeleton";
 import { Avatar, Sheet } from "./ui";
@@ -25,6 +26,7 @@ export function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () =
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reporting, setReporting] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -98,6 +100,11 @@ export function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () =
               </span>
               <span className="mt-0.5 block text-sm break-words">{comment.text}</span>
             </span>
+            {!comment.mine && (
+              <button type="button" onClick={() => setReporting(comment.id)} aria-label="Report comment" className="p-1 text-neutral-500">
+                <Flag className="size-4" />
+              </button>
+            )}
             {comment.canDelete && (
               <button type="button" onClick={() => void drop(comment)} aria-label="Delete comment" className="p-1 text-neutral-500">
                 <Trash2 className="size-4" />
@@ -137,6 +144,7 @@ export function Comments({ reel, onClose, onCount }: { reel: Reel; onClose: () =
           )}
         </div>
       </form>
+      {reporting !== null && <ReportDialog kind="comment" targetId={reporting} onClose={() => setReporting(null)} />}
     </Sheet>
   );
 }

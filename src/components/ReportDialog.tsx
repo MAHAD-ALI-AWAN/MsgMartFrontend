@@ -1,13 +1,13 @@
 "use client";
 
-// "Report" for a shop, product, review, person or live video. MsgMart's owner reads these.
+// "Report" for a shop, product, review, person, live video, reel or comment. MsgMart's owner reads these.
 import { useState } from "react";
 import { Flag } from "lucide-react";
 import { storeApi } from "@/lib/store";
 
-export type ReportKind = "shop" | "product" | "review" | "user" | "live";
+export type ReportKind = "shop" | "product" | "review" | "user" | "live" | "reel" | "comment";
 
-const NAMES: Record<ReportKind, string> = { shop: "shop", product: "product", review: "review", user: "person", live: "live video" };
+const NAMES: Record<ReportKind, string> = { shop: "shop", product: "product", review: "review", user: "person", live: "live video", reel: "reel", comment: "comment" };
 
 const REASONS = [
   ["fake", "Fake or counterfeit"],
@@ -37,12 +37,12 @@ export function ReportDialog({ kind, targetId, onClose }: { kind: ReportKind; ta
   }
 
   return (
-    <div role="dialog" aria-label="Report" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" onClick={onClose}>
+    <div role="dialog" aria-label="Report" className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4" onClick={onClose}>
       <form onSubmit={send} onClick={(event) => event.stopPropagation()} className="w-full max-w-sm space-y-3 rounded-2xl border border-shade-700 bg-shade-900 p-4 text-sm text-shade-100">
         <p className="flex items-center gap-2 font-semibold text-white"><Flag className="size-4 text-rose-300" /> Report this {NAMES[kind]}</p>
         {state === "done" ? (
           <>
-            <p className="text-xs text-shade-300">Thank you. MsgMart will look at it. {kind === "live" ? "The host" : `The ${NAMES[kind]}`} is not told who reported it.</p>
+            <p className="text-xs text-shade-300">Thank you. MsgMart will look at it. {kind === "live" ? "The host" : kind === "comment" ? "The writer" : kind === "reel" ? "The creator" : `The ${NAMES[kind]}`} is not told who reported it.</p>
             <button type="button" onClick={onClose} className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white">Close</button>
           </>
         ) : (

@@ -2,9 +2,9 @@
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const GROUP = "groups\\/[a-f0-9]{32}\\/";
 const REELS: Record<string, RegExp> = {
-  GET: /^reels(\/(mine|products|earnings|\d+\/(comments|insights)|creators\/\d+))?$/,
+  GET: /^reels(\/(mine|blocked|products|earnings|\d+\/(comments|insights)|creators\/\d+))?$/,
   POST: /^reels(\/\d+\/(like|comments|view|watched|report|product-click))?$/,
-  PUT: /^reels\/creators\/\d+\/follow$/,
+  PUT: /^reels\/creators\/\d+\/(follow|block)$/,
   DELETE: /^reels\/(\d+(\/like)?|comments\/\d+)$/,
 };
 const LIVE: Record<string, RegExp> = {

@@ -3,7 +3,8 @@
 // A profile like Instagram's: reels in a grid of three. Yours, or another creator's with a Follow button.
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Clapperboard, Heart, MessageCircle, Play, Trash2, X } from "lucide-react";
-import { deleteMyReel, followCreator, loadCreator, loadMyProfile, reelUrl, type ProfileData, type ProfileReel } from "@/lib/reels";
+import { ReportDialog } from "@/components/ReportDialog";
+import { blockCreator, deleteMyReel, followCreator, loadCreator, loadMyProfile, reelUrl, type ProfileData, type ProfileReel } from "@/lib/reels";
 import { cn } from "@/lib/utils";
 import { Earnings } from "./Earnings";
 import { Offline } from "./Offline";
@@ -28,7 +29,8 @@ type Props =
 
 export function Profile(props: Props) {
   const { creatorId } = props;
-  const [data, setData] = useState<(ProfileData & { following?: boolean; mine?: boolean }) | null>(null);
+  const [data, setData] = useState<(ProfileData & { following?: boolean; mine?: boolean; blocked?: boolean }) | null>(null);
+  const [reporting, setReporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [earnings, setEarnings] = useState(false);
   const [open, setOpen] = useState<ProfileReel | null>(null);
@@ -52,7 +54,7 @@ export function Profile(props: Props) {
   const load = useCallback(
     () =>
       (creatorId ? loadCreator(creatorId) : loadMyProfile()).then(
-        (found: ProfileData & { following?: boolean; mine?: boolean }) => {
+        (found: ProfileData & { following?: boolean; mine?: boolean; blocked?: boolean }) => {
           setData(found);
           setError("");
         },
@@ -89,6 +91,19 @@ export function Profile(props: Props) {
       setError((problem as Error).message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function block() {
+    if (props.creatorId === undefined || !data) return;
+    if (!data.blocked && !window.confirm(`Block ${data.name}? You will no longer see their reels or comments.`)) return;
+    try {
+      const result = await blockCreator(props.creatorId, !data.blocked);
+      // The feed is loaded again, without them.
+      if (result.blocked) window.location.reload();
+      else setData({ ...data, blocked: false });
+    } catch (problem) {
+      setError((problem as Error).message);
     }
   }
 
@@ -146,6 +161,14 @@ export function Profile(props: Props) {
                 <button type="button" onClick={() => void follow()} disabled={saving} aria-pressed={data.following} className={cn("w-full rounded-lg py-2 text-sm font-semibold disabled:opacity-60", data.following ? "bg-neutral-800" : "bg-[#0095f6]")}>
                   {data.following ? "Following" : "Follow"}
                 </button>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" onClick={() => setReporting(true)} className="flex-1 rounded-lg bg-neutral-800 py-2 text-sm font-semibold">
+                    Report
+                  </button>
+                  <button type="button" onClick={() => void block()} className="flex-1 rounded-lg bg-neutral-800 py-2 text-sm font-semibold text-rose-400">
+                    {data.blocked ? "Unblock" : "Block"}
+                  </button>
+                </div>
               </div>
             )
           )}
@@ -177,6 +200,8 @@ export function Profile(props: Props) {
           )}
         </>
       )}
+
+      {reporting && creatorId && <ReportDialog kind="user" targetId={creatorId} onClose={() => setReporting(false)} />}
 
       {earnings && (
         <div className="fixed inset-0 z-50 mx-auto max-w-[480px]">

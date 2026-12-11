@@ -12,7 +12,27 @@ export default function TermsPage() {
         <ul>
           <li>You must be at least 18, or have a parent or guardian&apos;s permission, and give a phone number that is yours.</li>
           <li>Do not harass or threaten people, send spam, share illegal content, or try to break into the app or other people&apos;s accounts.</li>
-          <li>You can report a shop, product, review or person from inside the app. We may remove content or close accounts that break these terms.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>What you may not post</h2>
+        <p>This covers reels, live video, comments, reviews, status updates, messages, profiles and shops. Do not post:</p>
+        <ul>
+          <li>Anything that sexually exploits or endangers a child. We have zero tolerance for this: the account is removed and it is reported to the authorities.</li>
+          <li>Nudity or sexual content, violence or gore, or content that encourages self-harm or dangerous acts.</li>
+          <li>Hate speech, harassment, bullying or threats.</li>
+          <li>Scams, spam, fake or illegal goods, or pretending to be someone else.</li>
+          <li>Other people&apos;s private information, or videos and music you have no right to share.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Reporting and blocking</h2>
+        <ul>
+          <li>You can report a reel, comment, live video, status, person, shop, product or review from inside the app, and block a person so you no longer see them.</li>
+          <li>We review reports. We may hide or remove content and suspend or close accounts that break these terms.</li>
+          <li>To report a child safety concern, use Report in the app or email {contactLine}. See our <a href="/child-safety" className="underline">Child Safety Standards</a>.</li>
         </ul>
       </section>
 

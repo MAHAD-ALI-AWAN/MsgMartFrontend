@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <ul>
           <li><b>Sellers</b> see the name, phone number and address on orders placed from their shop, to deliver them. They cannot see your other activity.</li>
           <li><b>MsgMart staff</b> can see orders, shops, reviews and reports to run the marketplace. They cannot read your private chats.</li>
-          <li><b>Service providers:</b> an SMS provider sends sign-in codes; an AI provider receives what you type to the shopping assistant and the text of products and reviews so they can be written or checked; a video service carries live video; Google, Apple or Mozilla deliver notifications.</li>
+          <li><b>Service providers:</b> an SMS provider sends sign-in codes; an AI provider receives what you give the AI tools (text, photos, voice notes, and recent chat messages when you ask @mart in a chat) and the text of products and reviews so they can be answered, written or checked; a video service carries live video; Google, Apple or Mozilla deliver notifications.</li>
           <li>We do not sell your data and do not show advertising.</li>
         </ul>
       </section>
@@ -37,6 +37,7 @@ export default function PrivacyPage() {
         <h2>Keeping and deleting your data</h2>
         <ul>
           <li>You can delete your account in the app: <b>Settings → Delete my account</b>. This removes your chats, contacts, devices, reels, comments, likes, reviews, lists, goals, warranties, saved AI conversations and sign-in.</li>
+          <li>If you cannot open the app, email {contactLine} from any address, give your phone number and ask us to delete your account. We will confirm it is yours first.</li>
           <li>Orders you placed stay in the seller&apos;s and MsgMart&apos;s records, because they are needed for accounts and disputes, but your name, phone number and address are removed from them.</li>
           <li>A shop you own is closed and its products come off sale. Its order and payment records stay.</li>
           <li>Reports, and the records of commission payments, are kept for as long as MsgMart needs them to run the marketplace fairly.</li>

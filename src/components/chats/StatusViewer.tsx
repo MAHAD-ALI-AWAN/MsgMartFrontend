@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Eye, Send, Trash2, X } from "lucide-react";
+import { Eye, Flag, Send, Trash2, X } from "lucide-react";
+import { ReportDialog } from "@/components/ReportDialog";
 import { useMessaging } from "@/components/messaging/MessagingProvider";
 import { Input } from "@/components/ui/input";
 import type { Status } from "@/lib/e2ee/statuses";
@@ -48,8 +49,9 @@ export function StatusViewer({ title, items, own, onClose, onReply }: {
     see.current(status);
   }, [status]);
 
-  // Writing a reply pauses the timer.
-  const paused = Boolean(reply);
+  const [reporting, setReporting] = useState(false);
+  // Writing a reply or a report pauses the timer.
+  const paused = Boolean(reply) || reporting;
   useEffect(() => {
     if (paused) return;
     const timer = setInterval(() => setProgress((value) => value + TICK_MS / showMs), TICK_MS);
@@ -84,6 +86,11 @@ export function StatusViewer({ title, items, own, onClose, onReply }: {
               }}
             >
               <Trash2 className="size-5" />
+            </button>
+          )}
+          {!own && (
+            <button type="button" aria-label="Report status" onClick={() => setReporting(true)}>
+              <Flag className="size-5" />
             </button>
           )}
           <button type="button" onClick={onClose} aria-label="Close status">
@@ -129,6 +136,7 @@ export function StatusViewer({ title, items, own, onClose, onReply }: {
           </button>
         </form>
       )}
+      {reporting && <ReportDialog kind="user" targetId={status.authorId} onClose={() => setReporting(false)} />}
     </div>
   );
 }

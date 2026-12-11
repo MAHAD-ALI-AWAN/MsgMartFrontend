@@ -139,12 +139,22 @@ export async function loadMyProfile() {
 }
 
 export async function loadCreator(creatorId: number) {
-  return answer<ProfileData & { following: boolean; mine: boolean }>(await fetch(`/api/store/reels/creators/${creatorId}`, { headers: auth() }), "This profile could not be loaded.");
+  return answer<ProfileData & { following: boolean; mine: boolean; blocked: boolean }>(await fetch(`/api/store/reels/creators/${creatorId}`, { headers: auth() }), "This profile could not be loaded.");
 }
 
 export async function followCreator(creatorId: number, on: boolean) {
   const response = await fetch(`/api/store/reels/creators/${creatorId}/follow`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
   return answer<{ following: boolean; followers: number }>(response, "That did not work.");
+}
+
+/** Blocking hides that person's reels and comments from you. */
+export async function blockCreator(creatorId: number, on: boolean) {
+  const response = await fetch(`/api/store/reels/creators/${creatorId}/block`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  return answer<{ blocked: boolean }>(response, "That did not work.");
+}
+
+export async function blockedCreators() {
+  return answer<{ creatorId: number; name: string }[]>(await fetch("/api/store/reels/blocked", { headers: auth() }), "The list could not be loaded.");
 }
 
 /** How long one viewing lasted, so its creator can see an average. */

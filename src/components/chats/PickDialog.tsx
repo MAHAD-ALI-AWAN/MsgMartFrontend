@@ -1,6 +1,7 @@
 "use client";
 
 // Small dialogs that choose people or chats: forwarding and groups.
+import { ReportDialog } from "@/components/ReportDialog";
 import { useState } from "react";
 import { Camera, LogOut, Pencil, Trash2, UserPlus } from "lucide-react";
 import type { GroupAction } from "@/components/messaging/MessagingProvider";
@@ -55,6 +56,8 @@ export function GroupInfo({ open, onClose, thread, myId, contacts, onChange, onD
   const [renaming, setRenaming] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  /** The member being reported; this dialog steps aside meanwhile. */
+  const [reporting, setReporting] = useState<number | null>(null);
   const admin = thread.adminId === myId && !thread.left;
   const members = thread.members ?? [];
   const addable = contacts.filter((contact) => !members.some((member) => member.userId === contact.peerId));
@@ -62,6 +65,8 @@ export function GroupInfo({ open, onClose, thread, myId, contacts, onChange, onD
     setError("");
     onChange(...args).catch((problem: Error) => setError(problem.message));
   };
+
+  if (open && reporting !== null) return <ReportDialog kind="user" targetId={reporting} onClose={() => setReporting(null)} />;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -138,6 +143,9 @@ export function GroupInfo({ open, onClose, thread, myId, contacts, onChange, onD
               <ThreadAvatar className="size-8" initials={member.name ? member.name.slice(0, 2).toUpperCase() : member.phone.slice(-2)} />
               <span className="min-w-0 flex-1 truncate">{member.userId === myId ? "You" : member.name || member.phone}</span>
               {member.userId === thread.adminId && <span className="rounded bg-brand-500/15 px-1.5 py-0.5 text-[10px] text-brand-300">Group admin</span>}
+              {member.userId !== myId && (
+                <Button type="button" variant="ghost" size="xs" className="text-shade-400" onClick={() => setReporting(member.userId)}>Report</Button>
+              )}
               {admin && member.userId !== myId && (
                 <Button type="button" variant="ghost" size="xs" className="text-rose-300" onClick={() => run("remove", { userId: member.userId })}>Remove</Button>
               )}

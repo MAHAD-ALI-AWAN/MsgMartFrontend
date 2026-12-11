@@ -11,6 +11,7 @@ import { ProfileForm } from "@/components/messaging/ProfileForm";
 import { Button } from "@/components/ui/button";
 import { preview } from "@/lib/e2ee/apply";
 import { signOut } from "@/lib/push";
+import { blockCreator, blockedCreators } from "@/lib/reels";
 import { useSession } from "@/lib/session";
 import { DeleteAccount } from "./DeleteAccount";
 import { Panel } from "./Panel";
@@ -54,8 +55,20 @@ function Blocked() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, version]);
 
-  if (!people?.length) return <p className={note}>{people ? "Nobody is blocked." : "Loading..."}</p>;
-  return people.map((person) => (
+  // Reel creators are blocked separately and shown by name, never by number.
+  const [creators, setCreators] = useState<Array<{ creatorId: number; name: string }>>([]);
+  useEffect(() => {
+    let active = true;
+    blockedCreators()
+      .then((rows) => active && setCreators(rows))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [version]);
+
+  if (!people?.length && !creators.length) return <p className={note}>{people ? "Nobody is blocked." : "Loading..."}</p>;
+  const contacts = (people ?? []).map((person) => (
     <div key={person.userId} className="flex items-center justify-between gap-2 px-4 py-3">
       <span className="text-sm text-white">{person.phone}</span>
       <Button type="button" size="xs" variant="ghost" className="text-brand-300" onClick={() => void secure.decide(person.userId, "unblock").then(() => setVersion((v) => v + 1))}>
@@ -63,6 +76,19 @@ function Blocked() {
       </Button>
     </div>
   ));
+  return (
+    <>
+      {contacts}
+      {creators.map((creator) => (
+        <div key={`reel-${creator.creatorId}`} className="flex items-center justify-between gap-2 px-4 py-3">
+          <span className="text-sm text-white">{creator.name} <span className="text-xs text-shade-500">· Reels</span></span>
+          <Button type="button" size="xs" variant="ghost" className="text-brand-300" onClick={() => void blockCreator(creator.creatorId, false).then(() => setVersion((v) => v + 1))}>
+            Unblock
+          </Button>
+        </div>
+      ))}
+    </>
+  );
 }
 
 export function SettingsPanel({ onOpen, start = null }: {
