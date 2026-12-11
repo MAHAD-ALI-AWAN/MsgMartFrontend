@@ -152,6 +152,14 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /*
+   * A hidden file input is positioned absolutely. Without a box of its own around it, it sits
+   * outside the scrolling list it is in, so the page grows tall and, when the phone gives the
+   * input focus again after choosing a file, scrolls the whole chat out of view.
+   */
+  label:has(> input.sr-only) {
+    position: relative;
+  }
   body {
     @apply bg-background text-foreground;
   }

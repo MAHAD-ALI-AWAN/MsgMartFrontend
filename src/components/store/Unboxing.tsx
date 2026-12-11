@@ -99,7 +99,7 @@ export function Unboxing({ order, savedAt, onSaved, keep, onBusy }: { order: Sto
     const percent = progress && progress.total ? Math.min(100, Math.round((progress.sent / progress.total) * 100)) : 0;
     return (
       <div className="space-y-1.5">
-        <label className={`flex h-9 items-center justify-center gap-1.5 rounded-full border border-brand-500/50 text-xs text-brand-200 focus-within:ring-1 focus-within:ring-brand-400 ${busy ? "cursor-wait opacity-80" : "cursor-pointer"}`}>
+        <label className={`relative flex h-9 items-center justify-center gap-1.5 rounded-full border border-brand-500/50 text-xs text-brand-200 focus-within:ring-1 focus-within:ring-brand-400 ${busy ? "cursor-wait opacity-80" : "cursor-pointer"}`}>
           {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Video className="size-3.5" />}
           {busy ? `Uploading video… ${percent}%` : "Add parcel opening video"}
           <input
