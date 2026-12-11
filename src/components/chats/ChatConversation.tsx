@@ -163,7 +163,7 @@ export function ChatConversation({
           onPhoto={thread.isAi ? onPhotoSearch : undefined}
           placeholder={
             thread.isAi
-              ? "Ask for a product..."
+              ? "Ask anything"
               : thread.groupId
                 ? "Message, or @mart to ask AI"
                 : `Message ${thread.title}`

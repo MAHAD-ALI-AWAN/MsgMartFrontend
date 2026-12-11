@@ -139,9 +139,10 @@ function ProductEditor({ product, categories, onDone }: { product: SellerProduct
     const oldPrice = whole(typed.oldPrice);
     const stock = variants.length ? variants.reduce((sum, variant) => sum + variant.stock, 0) : whole(typed.stock);
     if (price === null || oldPrice === null || stock === null) return setError("Write prices in whole rupees and stock as a whole number, for example 100.");
+    if (oldPrice && oldPrice <= price) return setError("Old price must be higher than the price. Leave it empty if there is no discount.");
     setBusy(true);
     try {
-      const body = { ...form, price, oldPrice, variants, stock, specs: specs.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 8) };
+      const body = { ...form, brand: form.brand.trim() || "Generic", price, oldPrice, variants, stock, specs: specs.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 8) };
       const saved = await sellerApi<{ id: number }>(savedId ? `products/${savedId}` : "products", body, savedId ? "PUT" : "POST");
       setSavedId(saved.id);
       if (photo) await uploadProductPhoto(saved.id, photo.file);
@@ -225,7 +226,7 @@ function ProductEditor({ product, categories, onDone }: { product: SellerProduct
           <label className="text-xs text-shade-400">Name<input className={field} value={form.name} onChange={text("name")} minLength={2} maxLength={120} required /></label>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs text-shade-400">Brand<input className={field} value={form.brand} onChange={text("brand")} maxLength={64} required /></label>
+          <label className="text-xs text-shade-400">Brand (optional)<input className={field} value={form.brand} onChange={text("brand")} maxLength={64} placeholder="Generic" /></label>
           <label className="text-xs text-shade-400">
             Category
             <select className={field} value={form.categoryId} onChange={text("categoryId")}>

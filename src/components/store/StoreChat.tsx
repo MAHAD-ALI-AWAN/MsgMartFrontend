@@ -140,7 +140,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
         ([next, all]) => {
           // Each shop's chat shows only the orders from that shop.
           const mine = { orders: all.orders.filter((order) => (order.shopId ?? 0) === shopId) };
-          setCatalog(next);
+          // Buyers are not shown a category with nothing in it.
+          setCatalog({ ...next, categories: next.categories.filter((category) => next.products.some((product) => product.categoryId === category.id)) });
           setOrders(mine.orders);
           setError("");
           // An order the staff moved on since the buyer last looked gets a line in the chat.

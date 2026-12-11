@@ -12,6 +12,6 @@ export function LegalPage({ title, updated, children }: { title: string; updated
   );
 }
 
-/** Where people reach MsgMart; set NEXT_PUBLIC_SUPPORT_EMAIL for the live app. */
-export const SUPPORT = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "";
-export const contactLine = SUPPORT ? SUPPORT : "the support contact shown on MsgMart's Google Play page";
+/** Where people reach MsgMart; NEXT_PUBLIC_SUPPORT_EMAIL can replace it. */
+export const SUPPORT = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "msgmart3@gmail.com";
+export const contactLine = SUPPORT;

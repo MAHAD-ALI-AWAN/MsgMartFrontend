@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CloudUpload, Laptop, LogOut, Palette, ShieldCheck, Star } from "lucide-react";
+import { CircleHelp, CloudUpload, Laptop, LogOut, Palette, ShieldCheck, Star } from "lucide-react";
 import { useMessaging } from "@/components/messaging/MessagingProvider";
 import { LinkedDevices } from "@/components/messaging/LinkedDevices";
 import { PrivacySettings } from "@/components/messaging/PrivacySettings";
@@ -110,7 +110,10 @@ export function SettingsPanel({ onOpen, start = null }: {
     { id: "privacy", label: "Privacy", icon: ShieldCheck },
     { id: "theme", label: "Theme", icon: Palette },
   ] as const;
-  const links = [{ href: "/backup", label: "Chat backup", icon: CloudUpload }];
+  const links = [
+    { href: "/backup", label: "Chat backup", icon: CloudUpload },
+    { href: "/help", label: "Help & Support", icon: CircleHelp },
+  ];
 
   return (
     <Panel hidden title="Settings">
