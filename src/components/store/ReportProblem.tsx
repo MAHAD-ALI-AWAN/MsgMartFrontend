@@ -18,10 +18,12 @@ const REASONS: Array<[ReturnReason, string]> = [
 ];
 const STATE_TEXT = { open: "Waiting for the store", approved: "Approved", rejected: "Not approved" };
 
-export function ReportProblem({ order, hasVideo, video, onReported, onOpenChange }: {
+export function ReportProblem({ order, hasVideo, uploading = false, video, onReported, onOpenChange }: {
   order: StoreOrder;
   hasVideo: boolean;
-  /** The parcel video upload, shown inside the report while there is no video yet. */
+  /** The video is still going up: the report cannot be sent yet. */
+  uploading?: boolean;
+  /** The parcel video: its upload button (with progress) while there is none, and the saved one after. */
   video: ReactNode;
   onReported: () => void;
   onOpenChange?: (open: boolean) => void;
@@ -79,12 +81,9 @@ export function ReportProblem({ order, hasVideo, video, onReported, onOpenChange
     <form onSubmit={send} className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2">
       {/* The video is the proof the store goes by, so it comes first. */}
       <p className="text-[11px] font-semibold text-amber-100">1. Video of opening the parcel</p>
-      {hasVideo ? <p className="text-[11px] text-emerald-300">Added. It is sent with your report as proof.</p> : (
-        <>
-          <p className="text-[11px] text-shade-300">The store needs it to check the problem. Add the video you made while opening it.</p>
-          {video}
-        </>
-      )}
+      {!hasVideo && !uploading && <p className="text-[11px] text-shade-300">The store needs it to check the problem. Add the video you made while opening it.</p>}
+      {video}
+      {hasVideo && <p className="text-[11px] text-emerald-300">It is sent with your report as proof.</p>}
       <p className="pt-1 text-[11px] font-semibold text-amber-100">2. What went wrong?</p>
       <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Problem">
         {REASONS.map(([value, label]) => (
@@ -96,9 +95,9 @@ export function ReportProblem({ order, hasVideo, video, onReported, onOpenChange
       <textarea required minLength={5} maxLength={500} rows={2} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Tell the store what happened" aria-label="What happened" className="w-full rounded-xl border border-shade-700 bg-shade-950 px-3 py-2 text-xs text-white placeholder:text-shade-500" />
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
       <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={() => setOpen(false)} className="h-8 flex-1 rounded-full border-shade-700 bg-transparent text-xs text-shade-300">Back</Button>
-        <Button type="submit" disabled={busy || !hasVideo || note.trim().length < 5} className="h-8 flex-1 rounded-full bg-amber-600 text-xs text-white hover:bg-amber-500">
-          {busy && <Loader2 className="mr-1 size-3.5 animate-spin" />} {hasVideo ? "Send report" : "Add the video first"}
+        <Button type="button" variant="outline" disabled={uploading} onClick={() => setOpen(false)} className="h-8 flex-1 rounded-full border-shade-700 bg-transparent text-xs text-shade-300">Back</Button>
+        <Button type="submit" disabled={busy || uploading || !hasVideo || note.trim().length < 5} className="h-8 flex-1 rounded-full bg-amber-600 text-xs text-white hover:bg-amber-500">
+          {busy && <Loader2 className="mr-1 size-3.5 animate-spin" />} {uploading ? "Uploading video…" : hasVideo ? "Send report" : "Add the video first"}
         </Button>
       </div>
     </form>

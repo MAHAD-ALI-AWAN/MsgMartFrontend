@@ -23,6 +23,8 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
   const reported = justReported || Boolean(order.returnRequest);
   /** The report form is open; without a video yet, the upload moves into it. */
   const [reporting, setReporting] = useState(false);
+  /** The parcel video is being sent: the report waits for it. */
+  const [uploading, setUploading] = useState(false);
   const step = STEPS.indexOf(order.status);
   const cancellable = order.status === "placed" || order.status === "packed";
 
@@ -84,14 +86,14 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           {order.trackingNo && <span className="w-full text-shade-400">Track it on {order.courier}&apos;s website or app with this number.</span>}
         </p>
       )}
-      {/* A parcel can be filmed only once it is coming; a saved video always shows. */}
-      {/* A parcel can be filmed only once it is coming; a saved video always shows. While reporting without one, the upload sits inside the report. */}
-      {order.status !== "cancelled" && (videoAt || order.status === "shipped" || order.status === "delivered") && !(reporting && !videoAt) && <Unboxing order={order} savedAt={videoAt} onSaved={setVideoAt} keep={reported} />}
+      {/* The video is added inside "Report a problem". Out here only a saved one shows, to watch or delete, and not while the report form (which then holds it) is open. */}
+      {order.status !== "cancelled" && videoAt && !reporting && <Unboxing order={order} savedAt={videoAt} onSaved={setVideoAt} keep={reported} />}
       {(order.status === "delivered" || order.returnRequest) && (
         <ReportProblem
           order={order}
           hasVideo={Boolean(videoAt)}
-          video={<Unboxing order={order} savedAt={videoAt} onSaved={setVideoAt} keep={reported} />}
+          uploading={uploading}
+          video={<Unboxing order={order} savedAt={videoAt} onSaved={setVideoAt} keep={reported} onBusy={setUploading} />}
           onReported={() => setReported(true)}
           onOpenChange={setReporting}
         />
