@@ -24,6 +24,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (blocked) router.replace("/login");
   }, [blocked, router]);
 
+  // Signed in already: the sign-in pages (reached with the back button) lead on to the app, not to a login screen that looks like being signed out.
+  const onSignIn = pathname === "/login" || pathname === "/verify-login-code";
+  useEffect(() => {
+    if (isClient && token && onSignIn) router.replace("/chats");
+  }, [isClient, token, onSignIn, router]);
+
   // A session that expired or was signed out elsewhere is dropped.
   useEffect(() => {
     if (!token) return;

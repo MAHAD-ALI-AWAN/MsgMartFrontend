@@ -59,7 +59,7 @@ function VerifyLoginCodeContent() {
       email: res.user.email,
       phoneSet: res.user.phoneSet,
     });
-    window.setTimeout(() => router.push("/chats"), 400);
+    window.setTimeout(() => router.replace("/chats"), 400);
   }
 
   if (!username) return null;
