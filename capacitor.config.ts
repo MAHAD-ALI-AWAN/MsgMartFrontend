@@ -10,8 +10,6 @@ const config: CapacitorConfig = {
   // Without this a notification that arrives while the app is open is not shown at all.
   plugins: {
     PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
-    // The chat camera shows the latest pictures of the whole phone, like WhatsApp.
-    Media: { androidGalleryMode: true },
   },
 };
 

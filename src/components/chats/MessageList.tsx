@@ -5,7 +5,22 @@ import { useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ChatThreadItem } from "@/data/chats";
+import { batchOf } from "@/lib/album";
+import { mediaKind } from "@/lib/e2ee/crypto-files";
+import { isStickerName } from "@/lib/stickers";
+import type { ChatMessageItem } from "@/data/chats";
+import { AlbumBubble } from "./AlbumBubble";
 import { MessageBubble } from "./MessageBubble";
+
+/** A plain picture on its own: no words, no reply, not a sticker. Pictures sent as one batch are an album. */
+const plainPicture = (msg: ChatMessageItem) =>
+  Boolean(msg.media && mediaKind(msg.media.mime) === "image" && !isStickerName(msg.media.name) && !msg.text && !msg.deleted && !msg.mart && !msg.replyTo);
+
+/** Pictures chosen together carry the same batch mark; only those are one album. */
+function together(a: ChatMessageItem, b: ChatMessageItem) {
+  const batch = batchOf(a.media?.name);
+  return Boolean(batch) && batch === batchOf(b.media?.name) && a.sender === b.sender && a.from === b.from;
+}
 
 interface MessageListProps {
   thread: ChatThreadItem;
@@ -14,6 +29,17 @@ interface MessageListProps {
   onSendText: (text: string) => void;
   /** Only messages containing this are shown. */
   search?: string;
+}
+
+/** The messages as they are shown: albums of pictures as one, everything else alone. */
+function blocks(messages: ChatMessageItem[]): ChatMessageItem[][] {
+  const out: ChatMessageItem[][] = [];
+  for (const msg of messages) {
+    const run = out[out.length - 1];
+    if (run && plainPicture(msg) && plainPicture(run[0]) && together(run[run.length - 1], msg)) run.push(msg);
+    else out.push([msg]);
+  }
+  return out;
 }
 
 export function MessageList({
@@ -59,7 +85,9 @@ export function MessageList({
 
         {query && shown.length === 0 && <p className="text-center text-xs text-shade-500">No messages found.</p>}
 
-        {shown.map((msg) => (
+        {blocks(shown).map((block) => block.length > 1 ? (
+          <AlbumBubble key={block[0].id} messages={block} senderName={thread.groupId && block[0].sender === "other" ? nameOf(block[0].from) : undefined} />
+        ) : block.map((msg) => (
           <MessageBubble
             key={msg.id}
             senderName={thread.groupId && msg.sender === "other" ? nameOf(msg.from) : undefined}
@@ -71,7 +99,7 @@ export function MessageList({
             isSyncingProducts={Boolean(syncingMessageIds[msg.id])}
             onSendText={onSendText}
           />
-        ))}
+        )))}
 
         {thread.isAi && isAiTyping && (
           <div className="flex max-w-md flex-col gap-2">
