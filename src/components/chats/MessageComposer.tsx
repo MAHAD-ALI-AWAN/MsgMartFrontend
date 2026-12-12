@@ -5,7 +5,6 @@ import { Mic, MicOff, Send, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Attachments } from "./Attachments";
 import { EmojiPicker } from "./EmojiPicker";
-import { Input } from "@/components/ui/input";
 import { useIsClient } from "@/lib/local-store";
 import { getRecognitionCtor, transcriptOf, VOICE_LANGS, type SpeechRecognitionLike } from "@/lib/speech";
 import { cn } from "@/lib/utils";
@@ -42,6 +41,15 @@ export function MessageComposer({
   );
   const [voiceError, setVoiceError] = useState("");
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+
+  // The box grows with what is typed, up to about five lines, then scrolls: like WhatsApp.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 128)}px`;
+  }, [value]);
 
   useEffect(() => {
     return () => recognitionRef.current?.stop();
@@ -83,9 +91,7 @@ export function MessageComposer({
           {voiceError}
         </p>
       )}
-      <div className="relative flex items-center gap-2">
-        {onFile && <EmojiPicker onPick={(emoji) => onChange(value + emoji)} />}
-        {onFile && <Attachments onFile={onFile} />}
+      <div className="relative flex items-end gap-2">
         {onPhoto && (
           <label title="Search by photo" className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-shade-400 focus-within:ring-1 focus-within:ring-brand-500 hover:bg-shade-800 hover:text-white">
             <ImagePlus className="size-5" />
@@ -102,14 +108,27 @@ export function MessageComposer({
             />
           </label>
         )}
-        <Input
-          type="text"
-          value={value}
-          maxLength={onFile ? 2000 : 500}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={listening ? "Listening..." : placeholder}
-          className="h-10 min-w-0 flex-1 rounded-full border-shade-800 bg-shade-950 px-4 text-base text-white placeholder:text-shade-500 focus-visible:border-brand-500/50 focus-visible:ring-0 sm:text-sm"
-        />
+        <div className="flex min-w-0 flex-1 items-end rounded-3xl border border-shade-800 bg-shade-950 focus-within:border-brand-500/50">
+          {onFile && <EmojiPicker onPick={(emoji) => onChange(value + emoji)} />}
+          <textarea
+            ref={boxRef}
+            rows={1}
+            value={value}
+            maxLength={onFile ? 2000 : 500}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(event) => {
+              // On a computer Enter sends and Shift+Enter starts a new line; on a phone Enter starts a new line and the arrow sends.
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              if (window.matchMedia("(pointer: coarse)").matches) return;
+              event.preventDefault();
+              if (hasText) event.currentTarget.form?.requestSubmit();
+            }}
+            placeholder={listening ? "Listening..." : placeholder}
+            enterKeyHint="enter"
+            className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-5 text-white outline-none placeholder:text-shade-500 sm:text-sm"
+          />
+          {onFile && <Attachments onFile={onFile} />}
+        </div>
 
         {voiceSupported && (
           <>
