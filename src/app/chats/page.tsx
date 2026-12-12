@@ -15,6 +15,7 @@ import { ToolsPanel } from "@/components/chats/ToolsPanel";
 import { GroupOrder, GroupPicker } from "@/components/store/GroupOrder";
 import { StoreChat, storeChatKey } from "@/components/store/StoreChat";
 import { useMessaging } from "@/components/messaging/MessagingProvider";
+import { ChatLockGate, hasChatPin } from "@/components/chats/ChatLockGate";
 import { ContactInfo } from "@/components/chats/ContactInfo";
 import { DeleteGroupDialog, ForwardDialog, GroupInfo } from "@/components/chats/PickDialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,6 +51,9 @@ function ChatsHubContent() {
   // The search belongs to the chat it was opened in.
   const [search, setSearch] = useState<{ id: string; text: string } | null>(null);
   const [deletingId, setDeletingId] = useState("");
+  // Locked chats: the PIN box (with what to do once opened), and whether they are showing now.
+  const [gate, setGate] = useState<(() => void) | null>(null);
+  const [lockedView, setLockedView] = useState(false);
   /** The group whose shared cart is open, or the choice of one. */
   const [orderFor, setOrderFor] = useState("");
   const [pickingGroup, setPickingGroup] = useState(false);
@@ -113,8 +117,34 @@ function ChatsHubContent() {
       ? resetStore()
       : chats.activeThread.left ? setDeletingId(chats.activeThread.id) : chats.resetThread(chats.activeThread.id);
 
+  // Locked chats close again when the app goes out of sight.
+  useEffect(() => {
+    const watch = () => document.hidden && setLockedView(false);
+    document.addEventListener("visibilitychange", watch);
+    return () => document.removeEventListener("visibilitychange", watch);
+  }, []);
+
+  /** Locking a chat needs a PIN to exist; the first time it is set here. */
+  function toggleWithLock(id: string, key: "pinned" | "archived" | "locked") {
+    const target = chats.threads.find((thread) => thread.id === id);
+    if (key === "locked" && target && !target.locked && !hasChatPin(messaging.userKey)) {
+      setGate(() => () => chats.toggleThread(id, "locked"));
+      return;
+    }
+    chats.toggleThread(id, key);
+  }
+
+  function closeLocked() {
+    setLockedView(false);
+    // A locked chat must not stay open once they are hidden again.
+    if (chats.activeThread.locked) {
+      chats.selectThread("ai-shopper");
+      chats.setMobileShowChat(false);
+    }
+  }
+
   const badges = {
-    chats: chats.threads.filter((thread) => isPeople(thread) && thread.unreadCount > 0).length,
+    chats: chats.threads.filter((thread) => isPeople(thread) && !thread.locked && thread.unreadCount > 0).length,
     status: liveStatuses(messaging.statuses, now).filter((status) => status.authorId !== 0 && !status.seen).length,
     // This device waiting to be linked shows as one thing to do.
     settings: peer.secure.status === "pending" || peer.secure.status === "removed" ? 1 : messaging.devices.filter((device) => !device.approved).length,
@@ -176,6 +206,11 @@ function ChatsHubContent() {
               onFilterChange={chats.setActiveFilter}
               onSelectThread={chats.selectThread}
               onResetActiveChat={resetActiveChat}
+              onToggleThread={toggleWithLock}
+              lockedView={lockedView}
+              onOpenLocked={() => setGate(() => () => setLockedView(true))}
+              onCloseLocked={closeLocked}
+              onDeleteThread={chats.resetThread}
               onStartChat={chats.startPeerChat}
               onNewChat={() => setCompose("chat")}
               onNewGroup={() => setCompose(ready ? "members" : "chat")}
@@ -259,9 +294,14 @@ function ChatsHubContent() {
               setSearch({ id: activeThread.id, text: "" });
             }}
             onToggle={(key) => chats.toggleThread(activeThread.id, key)}
+            onLock={() => { setInfoFor(""); toggleWithLock(activeThread.id, "locked"); }}
             onTimer={(seconds) => peer.setTimer(activeThread, seconds)}
             onBlock={() => void chats.decideRequest(activeThread, "block")}
             onUnblock={() => void chats.decideRequest(activeThread, "unblock")}
+            onClear={() => {
+              setInfoFor("");
+              chats.clearThread(activeThread.id);
+            }}
             onReset={() => {
               setInfoFor("");
               chats.resetThread(activeThread.id);
@@ -314,6 +354,8 @@ function ChatsHubContent() {
             }}
           />
         )}
+
+        <ChatLockGate open={gate !== null} userKey={messaging.userKey} onClose={() => setGate(null)} onOpen={() => { const next = gate; setGate(null); next?.(); }} />
 
         <CheckoutDialog
           target={chats.checkoutTarget}

@@ -77,6 +77,7 @@
 
     <!-- Permissions -->
 
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 13 and later ask the person before any notification is shown -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

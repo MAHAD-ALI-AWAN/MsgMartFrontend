@@ -2,9 +2,10 @@
 
 // Contact info for a chat with one person, like WhatsApp's: photo, name, number, shared media and settings.
 import { useEffect, useState, type ReactNode } from "react";
-import { Archive, ArrowLeft, Ban, BellOff, ChevronRight, Download, FileText, Flag, Loader2, Lock, Phone, Pin, Play, RotateCcw, Search, ShoppingCart, Timer, Video, X } from "lucide-react";
+import { Archive, ArrowLeft, Lock as LockIcon, Ban, BellOff, ChevronRight, Download, FileText, Flag, Loader2, Lock, Phone, Pin, Play, RotateCcw, Search, Trash2, ShoppingCart, Timer, Video, X } from "lucide-react";
 import { ReportDialog } from "@/components/ReportDialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ChatThreadItem } from "@/data/chats";
 import { mediaKind } from "@/lib/e2ee/crypto-files";
 import type { MediaInfo } from "@/lib/e2ee/engine";
@@ -154,15 +155,20 @@ function TimerSheet({ value, onPick, onClose }: { value: number; onPick: (second
   );
 }
 
-export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBlock, onUnblock, onReset, onCall, onGroupOrder, group, loadSecurityCode }: {
+export function ContactInfo({ thread, onClose, onSearch, onToggle, onLock, onTimer, onBlock, onUnblock, onClear, onReset, onCall, onGroupOrder, group, loadSecurityCode }: {
   thread: ChatThreadItem;
   onClose: () => void;
   onSearch: () => void;
   onToggle: (key: "pinned" | "muted" | "archived") => void;
+  /** Hides the chat in "Locked chats", or brings it back. */
+  onLock: () => void;
   /** Seconds new messages should last; 0 keeps them. */
   onTimer: (seconds: number) => void;
   onBlock: () => void;
   onUnblock: () => void;
+  /** Removes the messages; the chat stays. */
+  onClear: () => void;
+  /** Removes the chat from the list, here and from the backup. */
   onReset: () => void;
   onCall?: (video: boolean) => void;
   onGroupOrder?: () => void;
@@ -174,6 +180,7 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
   const [reporting, setReporting] = useState(false);
   const [allMedia, setAllMedia] = useState(false);
   const [timerSheet, setTimerSheet] = useState(false);
+  const [asking, setAsking] = useState<"clear" | "delete" | null>(null);
   const [viewing, setViewing] = useState<{ media: MediaInfo; url: string } | null>(null);
   const open: Open = (media, url) => setViewing({ media, url });
 
@@ -250,6 +257,9 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
           <button type="button" className={row} onClick={() => onToggle("muted")}>
             <BellOff className="size-4" /> {thread.muted ? "Unmute notifications" : "Mute notifications"}
           </button>
+          <button type="button" className={row} onClick={onLock}>
+            <LockIcon className="size-4" /> {thread.locked ? "Unlock chat" : "Lock chat"}
+          </button>
           <button type="button" className={row} onClick={() => onToggle("archived")}>
             <Archive className="size-4" /> {thread.archived ? "Unarchive chat" : "Archive chat"}
           </button>
@@ -269,9 +279,15 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
         </section>
 
         <section className="border-t border-shade-800 py-1">
-          <button type="button" className={row} onClick={() => window.confirm("Delete this chat from this device? The other person keeps their copy.") && onReset()}>
-            <RotateCcw className="size-4" /> Reset chat
+          <button type="button" className={row} onClick={() => setAsking("clear")}>
+            <RotateCcw className="size-4" /> Clear chat
           </button>
+          {/* A group you are still in cannot be deleted from here: you leave it first. */}
+          {!(thread.groupId && !thread.left) && (
+            <button type="button" className={`${row} text-rose-300`} onClick={() => setAsking("delete")}>
+              <Trash2 className="size-4" /> Delete chat
+            </button>
+          )}
           {thread.peerId && !group && (
             <>
               <button type="button" className={`${row} text-rose-300`} onClick={() => setReporting(true)}>
@@ -288,6 +304,24 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
       {allMedia && <AllMedia visual={visual} files={files} onOpen={open} onClose={() => setAllMedia(false)} />}
       {timerSheet && <TimerSheet value={thread.timer ?? 0} onPick={onTimer} onClose={() => setTimerSheet(false)} />}
       {viewing && <Viewer media={viewing.media} url={viewing.url} onClose={() => setViewing(null)} />}
+      <Dialog open={asking !== null} onOpenChange={(value) => !value && setAsking(null)}>
+        <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">
+          <DialogHeader>
+            <DialogTitle className="text-base text-white">{asking === "delete" ? "Delete this chat?" : "Clear this chat?"}</DialogTitle>
+            <DialogDescription className="text-sm text-shade-400">
+              {asking === "delete"
+                ? "The chat goes from your list, from this phone and from your backup. The other person keeps their copy. This cannot be undone."
+                : "All messages go from this phone and from your backup, but the chat stays in your list. Others keep their copy. This cannot be undone."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button type="button" variant="outline" className="border-shade-700 bg-shade-900 text-shade-200 hover:bg-shade-800" onClick={() => setAsking(null)}>Cancel</Button>
+            <Button type="button" className="bg-rose-600 text-white hover:bg-rose-500" onClick={() => { const what = asking; setAsking(null); if (what === "delete") onReset(); else onClear(); }}>
+              {asking === "delete" ? "Delete chat" : "Clear chat"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {code && <SecurityCode key={thread.id} load={loadSecurityCode} name={thread.title} onClose={() => setCode(false)} />}
       {reporting && thread.peerId && <ReportDialog kind="user" targetId={thread.peerId} onClose={() => setReporting(false)} />}
     </div>

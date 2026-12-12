@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MsgMartNativePlugin.class);
         registerPlugin(ReelStudioPlugin.class);
         registerPlugin(GalleryPlugin.class);
+        registerPlugin(BiometricPlugin.class);
         super.onCreate(state);
         // Made now, so a notification that arrives while the app is closed can use it.
         NativeNotifications.channels(this);
@@ -23,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         clearReplied(getIntent());
         MsgMartNativePlugin.remember(getIntent());
         handleBack();
+        BiometricPlugin.askAtStart(this, getBridge().getWebView());
     }
 
     /**

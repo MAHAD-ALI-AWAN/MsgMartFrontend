@@ -6,6 +6,7 @@ import { AuthGate } from "@/components/AuthGate";
 import { MessagingProvider } from "@/components/messaging/MessagingProvider";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { DirectApi } from "@/components/DirectApi";
+import { OnboardingTour } from "@/components/OnboardingTour";
 import { ClickTracker } from "@/components/ClickTracker";
 import { CountryGate } from "@/components/CountryGate";
 import { themeScript } from "@/lib/theme";
@@ -58,6 +59,7 @@ export default function RootLayout({
         </div>
         <ServiceWorker />
         <ClickTracker />
+        <OnboardingTour />
       </body>
     </html>
   );

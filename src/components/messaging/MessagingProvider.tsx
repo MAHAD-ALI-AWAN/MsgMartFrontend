@@ -13,6 +13,7 @@ import { useSecureChat, type LinkedDevice } from "@/hooks/use-secure-chat";
 import { useThreadsStore } from "@/hooks/use-user-data";
 import { messagesApi } from "@/lib/e2ee/api";
 import type { Lock } from "@/lib/e2ee/app-lock";
+import { setFingerprintSetting } from "@/lib/biometric";
 import { dropExpired, groupThreadId, MAX_KEPT, peerThreadId } from "@/lib/e2ee/apply";
 import { backUpIfDue } from "@/lib/e2ee/auto-backup";
 import type { CallSignal, SecureText } from "@/lib/e2ee/engine";
@@ -323,6 +324,8 @@ function useMessagingValue() {
     setLock: (next: Lock | null) => {
       // Setting a PIN does not lock the person out straight away.
       setUnlocked(next?.hash ?? "");
+      // Without the app lock there is nothing for a fingerprint to open.
+      if (!next) void setFingerprintSetting(false);
       setLock(next);
     },
     wipeAndSignOut,

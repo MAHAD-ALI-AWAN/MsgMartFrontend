@@ -3,7 +3,7 @@
 // Settings › Privacy, laid out like WhatsApp's. Every choice here really applies:
 // last seen and photo are enforced by the server, the rest on this device.
 import { useEffect, useState } from "react";
-import { Ban, ChevronRight, Clock, Eye, ImageIcon, KeyRound, LockKeyhole, ShieldCheck, Timer } from "lucide-react";
+import { Fingerprint, Ban, ChevronRight, Clock, Eye, ImageIcon, KeyRound, LockKeyhole, ShieldCheck, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { messagesApi } from "@/lib/e2ee/api";
 import { isNativeApp } from "@/lib/native-push";
 import { MsgMartNativePlugin } from "@/lib/notify-key";
 import { makeLock, opens } from "@/lib/e2ee/app-lock";
+import { fingerprintAvailable, fingerprintSetting, setFingerprintSetting } from "@/lib/biometric";
 import { TIMER_CHOICES, type Privacy, type Visibility } from "@/lib/e2ee/settings";
 import { cn } from "@/lib/utils";
 import { useMessaging } from "./MessagingProvider";
@@ -170,6 +171,22 @@ function LockDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+export function FingerprintRow() {
+  const [state, setState] = useState<{ available: boolean; on: boolean }>({ available: false, on: false });
+  useEffect(() => {
+    void Promise.all([fingerprintAvailable(), fingerprintSetting()]).then(([available, setting]) => setState({ available, on: setting.enabled }));
+  }, []);
+  if (!state.available) return null;
+  return (
+    <Row
+      icon={Fingerprint}
+      title="Unlock with fingerprint"
+      detail={state.on ? "On. The phone asks for your fingerprint before MsgMart opens." : "Ask for your fingerprint before MsgMart opens."}
+      end={<Switch label="Unlock with fingerprint" checked={state.on} onChange={() => { void setFingerprintSetting(!state.on); setState({ ...state, on: !state.on }); }} />}
+    />
+  );
+}
+
 export function PrivacySettings({ onBlocked }: { onBlocked: () => void }) {
   const { settings, setSettings, lock, secure } = useMessaging();
   const [privacy, setPrivacy] = useState<Privacy | null>(null);
@@ -249,6 +266,7 @@ export function PrivacySettings({ onBlocked }: { onBlocked: () => void }) {
         detail={lock ? "On. A PIN is asked when MsgMart opens." : "Ask for a PIN when MsgMart opens."}
         end={<Switch label="App lock" checked={Boolean(lock)} onChange={() => setLocking(true)} />}
       />
+      {lock && <FingerprintRow />}
       <Row icon={Ban} title="Blocked contacts" detail={blocked === null ? undefined : blocked === 0 ? "None" : String(blocked)} onClick={onBlocked} />
 
       <p className="px-4 pt-4 text-[11px] leading-relaxed text-shade-500">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreVertical, Search, SquarePen, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ArrowLeft, Lock, MoreVertical, Search, SquarePen, Trash2, UserPlus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,6 +31,12 @@ interface ChatSidebarProps {
   onFilterChange: (filter: FilterTab) => void;
   onSelectThread: (threadId: string) => void;
   onResetActiveChat: () => void;
+  onToggleThread: (threadId: string, key: "pinned" | "archived" | "locked") => void;
+  /** Showing the locked chats instead of the list. */
+  lockedView: boolean;
+  onOpenLocked: () => void;
+  onCloseLocked: () => void;
+  onDeleteThread: (threadId: string) => void;
   onNewChat: () => void;
   onNewGroup: () => void;
   /** Opens a chat with someone typed as @username. Resolves with a reason when it cannot. */
@@ -48,6 +54,11 @@ export function ChatSidebar({
   onFilterChange,
   onSelectThread,
   onResetActiveChat,
+  onToggleThread,
+  lockedView,
+  onOpenLocked,
+  onCloseLocked,
+  onDeleteThread,
   onNewChat,
   onNewGroup,
   onStartChat,
@@ -58,6 +69,9 @@ export function ChatSidebar({
   const typedUsername = /^@[A-Za-z0-9._]{3,24}$/.test(searchQuery.trim()) ? searchQuery.trim().toLowerCase() : "";
   const [menuOpen, setMenuOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState("");
+  const lockedCount = threads.filter((thread) => thread.locked).length;
+  const shownThreads = threads.filter((thread) => thread.locked).sort((a, b) => (b.lastAt ?? 0) - (a.lastAt ?? 0));
   const session = useSession();
   const activeThread = threads.find((thread) => thread.id === activeThreadId);
 
@@ -181,6 +195,19 @@ export function ChatSidebar({
         </DialogContent>
       </Dialog>
 
+      <Dialog open={Boolean(deleteId)} onOpenChange={(value) => !value && setDeleteId("")}>
+        <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">
+          <DialogHeader>
+            <DialogTitle className="text-base text-white">Delete this chat?</DialogTitle>
+            <DialogDescription className="text-sm text-shade-400">The chat goes from your list, from this phone and from your backup. The other person keeps their copy. This cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button type="button" variant="outline" className="border-shade-700 bg-shade-900 text-shade-200 hover:bg-shade-800" onClick={() => setDeleteId("")}>Cancel</Button>
+            <Button type="button" className="bg-rose-600 text-white hover:bg-rose-500" onClick={() => { const id = deleteId; setDeleteId(""); onDeleteThread(id); }}>Delete chat</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <div className="shrink-0 space-y-2 border-b border-shade-800/60 px-3 pb-2.5">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-shade-500" />
@@ -242,15 +269,50 @@ export function ChatSidebar({
             {startNote && <p role="alert" className="px-4 pb-3 text-xs text-rose-300">{startNote}</p>}
           </div>
         )}
-        {filteredThreads.length === 0 ? (
-          <div className="px-4 py-10 text-center text-xs text-shade-500">No chats match your filter.</div>
-        ) : (
-          filteredThreads.map((thread, index) => (
-            <div key={thread.id}>
-              {index > 0 && <Separator className="bg-shade-900" />}
-              <ThreadListItem thread={thread} isActive={thread.id === activeThreadId} onSelect={onSelectThread} />
+        {lockedView ? (
+          <>
+            <div className="flex items-center gap-2 border-b border-shade-800/60 px-3 py-2">
+              <Button type="button" variant="ghost" size="icon" onClick={onCloseLocked} aria-label="Back to chats" className="size-8 text-shade-300"><ArrowLeft className="size-4" /></Button>
+              <span className="text-sm font-medium text-white">Locked chats</span>
             </div>
-          ))
+            {shownThreads.length === 0 ? (
+              <div className="px-4 py-10 text-center text-xs text-shade-500">No locked chats. Swipe a chat and tap Lock.</div>
+            ) : (
+              shownThreads.map((thread, index) => (
+                <div key={thread.id}>
+                  {index > 0 && <Separator className="bg-shade-900" />}
+                  <ThreadListItem thread={thread} isActive={thread.id === activeThreadId} onSelect={onSelectThread} onToggle={onToggleThread} onDelete={(thread.peerId && !thread.groupId) || (thread.groupId && thread.left) ? setDeleteId : undefined} />
+                </div>
+              ))
+            )}
+          </>
+        ) : (
+          <>
+            {lockedCount > 0 && !searchQuery && (
+              <button type="button" onClick={onOpenLocked} className="flex w-full items-center gap-3 border-b border-shade-800/60 px-3.5 py-3 text-left hover:bg-shade-900">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-shade-800 text-brand-400"><Lock className="size-5" /></span>
+                <span className="text-sm font-medium text-white">Locked chats</span>
+                <span className="ml-auto text-xs text-shade-500">{lockedCount}</span>
+              </button>
+            )}
+        {filteredThreads.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs text-shade-500">No chats match your filter.</div>
+          ) : (
+            filteredThreads.map((thread, index) => (
+              <div key={thread.id}>
+                {index > 0 && <Separator className="bg-shade-900" />}
+                <ThreadListItem
+                  thread={thread}
+                  isActive={thread.id === activeThreadId}
+                  onSelect={onSelectThread}
+                  onToggle={thread.isAi || thread.isStore ? undefined : onToggleThread}
+                  // A group you are still in is left first, so only chats with one person and groups left can go.
+                  onDelete={(thread.peerId && !thread.groupId) || (thread.groupId && thread.left) ? setDeleteId : undefined}
+                />
+              </div>
+            ))
+          )}
+          </>
         )}
       </ScrollArea>
     </aside>

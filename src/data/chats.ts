@@ -276,6 +276,8 @@ export interface ChatThreadItem {
   pinned?: boolean;
   muted?: boolean;
   archived?: boolean;
+  /** Hidden from the list; opened from "Locked chats" with a PIN or fingerprint. */
+  locked?: boolean;
   /** Milliseconds of the newest message, for ordering the list. */
   lastAt?: number;
   tag: string;

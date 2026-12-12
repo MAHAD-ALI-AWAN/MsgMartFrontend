@@ -166,6 +166,8 @@ export function useChats(initialQuery: string) {
       (q.length > 1 && thread.messages.some((message) => message.text.toLowerCase().includes(q)));
 
     if (!matchesSearch) return false;
+    // Locked chats are only in "Locked chats", never in the list or in a search.
+    if (thread.locked) return false;
     // Archived chats stay out of the way unless asked for.
     if (activeFilter === "archived") return Boolean(thread.archived);
     if (thread.archived && !q) return false;
@@ -592,6 +594,12 @@ export function useChats(initialQuery: string) {
     if (text) void peer.sendText(thread, text);
   });
 
+  /** Empties a chat of its messages here and in the backup; the chat stays in the list. */
+  function clearThread(threadId: string) {
+    eraseFromBackup(userKey, { threadId });
+    updateThread(threadId, (t) => ({ ...t, messages: [], lastMessage: "", unreadCount: 0 }));
+  }
+
   function resetThread(threadId: string) {
     // Others keep their copy; mine goes from this device and from my backup.
     const target = threads.find((t) => t.id === threadId);
@@ -877,8 +885,13 @@ export function useChats(initialQuery: string) {
   };
 
   /** Pin, mute or archive. */
-  function toggleThread(threadId: string, key: "pinned" | "muted" | "archived") {
+  function toggleThread(threadId: string, key: "pinned" | "muted" | "archived" | "locked") {
     updateThread(threadId, (t) => ({ ...t, [key]: !t[key] }));
+    // A chat that was just locked must not stay open on screen.
+    if (key === "locked" && threadId === activeThreadId) {
+      setActiveThreadId(AI_THREAD_ID);
+      setMobileShowChat(false);
+    }
   }
 
   return {
@@ -909,6 +922,7 @@ export function useChats(initialQuery: string) {
     searchByPhoto,
     selectThread,
     resetThread,
+    clearThread,
     checkoutTarget,
     closeCheckout: () => setCheckoutTarget(null),
     placeOrder,
