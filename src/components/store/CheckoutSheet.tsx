@@ -147,6 +147,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             {payment === "card" && cardOk && <div className="flex justify-between"><dt>Card charges</dt><dd>{cardChecking ? "…" : money(cardFee)}</dd></div>}
             <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total + cardFee)}</dd></div>
           </dl>
+          {payment === "card" && cardOk && <p className="px-1 text-[11px] leading-snug text-shade-500">Card charges are the payment company&apos;s fee for taking your card payment. They are added only when you pay by card; cash on delivery has none.</p>}
           {cardOk ? (
             <div role="radiogroup" aria-label="How you pay" className="grid grid-cols-2 gap-2">
               {([["cod", "Cash on delivery", Banknote], ["card", "Pay by card", CreditCard]] as const).map(([value, label, Icon]) => (
