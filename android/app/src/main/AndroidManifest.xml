@@ -22,6 +22,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- The payment page's "Open MsgMart" link brings the app back after a card payment. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="msgmart" android:host="pay" />
+            </intent-filter>
+
         </activity>
 
         <!-- Shown over the lock screen when a call comes in. -->

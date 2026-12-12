@@ -51,7 +51,7 @@ export default function TermsPage() {
           <li>Sellers may list only products they may legally sell. Counterfeit, stolen, adult, drug, weapon and gambling items are not allowed. MsgMart may hold or remove a listing, including after an automatic check.</li>
           <li><b>Commission.</b> MsgMart takes a percentage of the goods value of each delivered order, shown in the seller console and set by MsgMart. It is not charged on delivery fees or on cancelled orders.</li>
           <li><b>Monthly payment.</b> Commission for the orders delivered in a month must be paid to MsgMart by midnight (Pakistan time) on the last day of that month, with the transfer&apos;s receipt. A shop with unpaid commission from an earlier month is closed until it is paid. Late months lower the shop&apos;s score.</li>
-          <li><b>Card payments.</b> When a buyer pays by card, the money is paid to MsgMart. MsgMart keeps its commission and sends the shop the rest after the month, with a monthly statement. It is counted against any commission the shop owes for cash orders.</li>
+          <li><b>Card payments.</b> When a buyer pays by card, the money is paid to MsgMart. MsgMart keeps its commission plus a 5% card fee on the shop&apos;s price (the buyer pays no extra), and sends the shop the rest after the month, with a monthly statement. It is counted against any commission the shop owes for cash orders.</li>
           <li>Shops are ranked by a score from reviews, deliveries, problem orders, replies and on-time payment. New shops have limits until they have a record.</li>
           <li>Do not open another shop to avoid a closure or unpaid commission. MsgMart may close such shops.</li>
         </ul>
