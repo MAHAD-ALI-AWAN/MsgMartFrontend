@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useState } from "react";
 import { Copy, ImagePlus, Loader2, Share2, Sparkles, Tag } from "lucide-react";
 import { Card, PageShell } from "@/components/PageShell";
@@ -82,7 +83,7 @@ export default function SellPage() {
           <Card title="Your ad" description="Check every line before you post it.">
             <input value={ad.title} onChange={(event) => setAd({ ...ad, title: event.target.value })} aria-label="Title" className={field} />
             <textarea value={ad.description} onChange={(event) => setAd({ ...ad, description: event.target.value })} rows={6} aria-label="Description" className={cn(field, "mt-2 h-auto py-3")} />
-            <input value={price} onChange={(event) => setPrice(digits(event.target.value))} inputMode="numeric" placeholder="Your price (PKR)" aria-label="Your price" className={cn(field, "mt-2")} />
+            <input value={price} onChange={(event) => setPrice(digits(event.target.value))} inputMode="numeric" placeholder={`Your price (${getCountry().currency})`} aria-label="Your price" className={cn(field, "mt-2")} />
             <p className="mt-2 text-xs text-shade-400">
               {range && ad.newPrice
                 ? `Rough used price: ${money(range.low)} – ${range.high.toLocaleString("en-US")} (new from ${money(ad.newPrice.price)}: ${ad.newPrice.name})`

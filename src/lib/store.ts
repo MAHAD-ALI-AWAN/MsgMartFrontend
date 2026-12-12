@@ -237,7 +237,7 @@ export const tintOf = (category: string) => TINTS[category] ?? "from-brand-500/3
 export async function storeApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
   const response = await fetch(`/api/store/${path}`, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`, "X-Country": getCountry().code },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await response.json().catch(() => ({}))) as { message?: string | string[] };
@@ -272,7 +272,7 @@ const refusal = (status: number | undefined, message: string) => (status === 400
 export async function askStore(body: { text: string; image?: string; history: Array<{ from: string; text: string }>; cart: Array<{ productId: number; qty: number }> }, onText: (text: string) => void): Promise<AssistantAnswer> {
   const response = await fetch("/api/store/assistant/stream", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`, "X-Country": getCountry().code },
     body: JSON.stringify(body),
   });
   if (!response.ok || !response.body) {

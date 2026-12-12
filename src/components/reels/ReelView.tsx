@@ -1,6 +1,7 @@
 "use client";
 
 // One reel filling the screen: tap to mute, hold to pause, double tap to like, drag the bar to seek.
+import { getCountry } from "@/lib/country";
 import { useEffect, useRef, useState } from "react";
 import { Heart, Loader2, MessageCircle, MoreHorizontal, Music2, RotateCw, Send, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { useOnline } from "@/hooks/use-online";
@@ -11,7 +12,7 @@ import { BLANK_POSTER, Bone } from "./Skeleton";
 import { Avatar, count, Tick } from "./ui";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
+const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 const shadow = "drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]";
 
 interface Props {

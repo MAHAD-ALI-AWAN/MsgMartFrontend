@@ -1,4 +1,5 @@
 // Watches the price of what a group chose and tells the group when it falls.
+import { getCountry } from "@/lib/country";
 import type { ChatMessageItem, ChatThreadItem } from "@/data/chats";
 import { getAccessToken } from "@/lib/session";
 
@@ -50,7 +51,7 @@ export async function findDrops(threads: ChatThreadItem[], checked: Record<strin
     return [{
       thread,
       id: `msg-drop-${message.id}-${price}`,
-      text: `📉 Price gir gayi: ${product.name} ab PKR ${price.toLocaleString("en-US")} (pehle PKR ${known.toLocaleString("en-US")}).`,
+      text: `📉 Price gir gayi: ${product.name} ab ${getCountry().currency} ${price.toLocaleString("en-US")} (pehle ${getCountry().currency} ${known.toLocaleString("en-US")}).`,
       mart: { summary: message.mart!.summary, read: 0, drop: message.id },
       products: [{ ...product, price, originalPrice: known }],
     }];

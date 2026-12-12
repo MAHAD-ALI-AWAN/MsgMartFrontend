@@ -240,7 +240,7 @@ export function ProductCard({ messageId, product, onCompare, vote }: ProductCard
               </p>
             )}
             {product.seller === "OLX" && (
-              <Link href={`/shield?ad=${encodeURIComponent(`${product.name} - PKR ${product.price} - ${product.specSummary}`)}`} className="mr-3 inline-flex items-center gap-1 text-[11px] text-amber-300 hover:text-amber-200">
+              <Link href={`/shield?ad=${encodeURIComponent(`${product.name} - ${product.currency} ${product.price} - ${product.specSummary}`)}`} className="mr-3 inline-flex items-center gap-1 text-[11px] text-amber-300 hover:text-amber-200">
                 <ShieldCheck className="size-3" />
                 Scam check
               </Link>

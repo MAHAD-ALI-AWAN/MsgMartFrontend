@@ -12,6 +12,8 @@ export interface Country {
   timezones: string[];
   codEnabled: boolean;
   cardEnabled: boolean;
+  /** The price-search, scam-check, used-item and installment tools, which look at Pakistani shops and pages. */
+  marketTools: boolean;
   isDefault: boolean;
 }
 
@@ -25,6 +27,7 @@ export const PAKISTAN: Country = {
   timezones: ["Asia/Karachi"],
   codEnabled: true,
   cardEnabled: true,
+  marketTools: true,
   isDefault: true,
 };
 

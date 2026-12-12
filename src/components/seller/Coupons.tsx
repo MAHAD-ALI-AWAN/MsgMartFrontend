@@ -1,6 +1,7 @@
 "use client";
 
 // The shop's own coupon codes, like MsgMart's, good only in this shop.
+import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Plus, TicketPercent, Trash2 } from "lucide-react";
 import { Card } from "@/components/PageShell";
@@ -64,9 +65,9 @@ function Editor({ start, onDone }: { start: SellerCoupon; onDone: (list?: Seller
             <label className="text-xs text-shade-400">{form.kind === "percent" ? "Percent off" : "Rupees off"}<input className={field} inputMode="numeric" value={form.value || ""} onChange={number("value")} required /></label>
           )}
           {form.kind === "percent" && (
-            <label className="text-xs text-shade-400">At most (PKR, 0 = no limit)<input className={field} inputMode="numeric" value={String(form.maxDiscount)} onChange={number("maxDiscount")} /></label>
+            <label className="text-xs text-shade-400">At most ({getCountry().currency}, 0 = no limit)<input className={field} inputMode="numeric" value={String(form.maxDiscount)} onChange={number("maxDiscount")} /></label>
           )}
-          <label className="text-xs text-shade-400">Order of at least (PKR)<input className={field} inputMode="numeric" value={String(form.minimum)} onChange={number("minimum")} /></label>
+          <label className="text-xs text-shade-400">Order of at least ({getCountry().currency})<input className={field} inputMode="numeric" value={String(form.minimum)} onChange={number("minimum")} /></label>
         </div>
         <label className="flex items-center gap-2 text-sm text-shade-200">
           <input type="checkbox" checked={form.firstOrderOnly} onChange={(event) => setForm((old) => ({ ...old, firstOrderOnly: event.target.checked }))} />

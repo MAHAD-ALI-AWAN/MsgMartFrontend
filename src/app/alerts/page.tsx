@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import Link from "next/link";
 import { Bell, BellRing, Clock, ExternalLink, MessageSquare, PartyPopper, Trash2, TrendingDown } from "lucide-react";
 import { EmptyState, PageShell } from "@/components/PageShell";
@@ -12,7 +13,7 @@ import { useAlerts } from "@/hooks/use-user-data";
 import { useIsClient } from "@/lib/local-store";
 import { cn } from "@/lib/utils";
 
-const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
+const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 function hostOf(url: string): string {

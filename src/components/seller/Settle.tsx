@@ -2,6 +2,7 @@
 
 // Paying MsgMart's commission: each month's delivered orders are paid for by midnight on the month's last day,
 // with the transfer's receipt. MsgMart checks the receipt; an unpaid day closes the shop.
+import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Receipt } from "lucide-react";
 import { Card } from "@/components/PageShell";
@@ -144,7 +145,7 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
 
           {left > 0 || advance ? (
             <form onSubmit={send} className="mt-3 grid gap-2 sm:grid-cols-2">
-              <label className="text-xs text-shade-400">Amount (PKR)
+              <label className="text-xs text-shade-400">Amount ({getCountry().currency})
                 <input className={`${small} mt-1 w-full`} type="number" min={advance ? data.advance.min : 1} max={advance ? data.advance.max : left} required value={amount} onChange={(event) => setAmount(event.target.value)} />
               </label>
               <label className="text-xs text-shade-400">Paid by

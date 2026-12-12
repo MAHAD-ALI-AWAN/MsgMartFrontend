@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Bell, Bookmark, Clapperboard, Calculator, ClipboardCheck, Gift, Radio, Wallet, ReceiptText, ShieldAlert, Tag, Store } from "lucide-react";
+import { useCountry } from "@/lib/country";
 import { Panel } from "./Panel";
 
 const GROUPS = [
@@ -8,15 +9,15 @@ const GROUPS = [
     tools: [
       { href: "/reels", label: "Reels", about: "Watch and share short videos", icon: Clapperboard },
       { href: "/live", label: "Live", about: "Watch and sell live", icon: Radio },
-      { href: "/shield", label: "Scam Shield", about: "Check an ad for scam signs", icon: ShieldAlert },
-      { href: "/used", label: "Used item check", about: "PTA, checklist, fair price", icon: ClipboardCheck },
-      { href: "/gift", label: "Gift finder", about: "Ideas within your budget", icon: Gift },
+      { href: "/shield", local: true, label: "Scam Shield", about: "Check an ad for scam signs", icon: ShieldAlert },
+      { href: "/used", local: true, label: "Used item check", about: "PTA, checklist, fair price", icon: ClipboardCheck },
+      { href: "/gift", local: true, label: "Gift finder", about: "Ideas within your budget", icon: Gift },
     ],
   },
   {
     title: "Money",
     tools: [
-      { href: "/installments", label: "Installments", about: "Monthly cost and bank rates", icon: Calculator },
+      { href: "/installments", local: true, label: "Installments", about: "Monthly cost and bank rates", icon: Calculator },
       { href: "/goals", label: "Savings goals", about: "Save up for something", icon: Wallet },
       { href: "/alerts", label: "Price alerts", about: "Know when a price falls", icon: Bell },
     ],
@@ -24,7 +25,7 @@ const GROUPS = [
   {
     title: "Your things",
     tools: [
-      { href: "/sell", label: "Sell my item", about: "Photo to ready ad", icon: Tag },
+      { href: "/sell", local: true, label: "Sell my item", about: "Photo to ready ad", icon: Tag },
       { href: "/seller", label: "My shop", about: "Run your own store", icon: Store },
       { href: "/warranty", label: "Warranty locker", about: "Receipts and end dates", icon: ReceiptText },
       { href: "/saved", label: "Saved products", about: "Kept for later", icon: Bookmark },
@@ -33,9 +34,11 @@ const GROUPS = [
 ];
 
 export function ToolsPanel() {
+  // Price search, scam checks and bank rates look at Pakistani shops and pages: shown only where the country has them.
+  const { marketTools } = useCountry();
   return (
     <Panel title="Tools">
-      {GROUPS.map((group) => (
+      {GROUPS.map((group) => ({ ...group, tools: group.tools.filter((tool) => marketTools || !("local" in tool)) })).filter((group) => group.tools.length).map((group) => (
         <section key={group.title} className="px-3 pt-4 last:pb-4">
           <h3 className="mb-2 px-1 text-[11px] font-semibold tracking-wide text-shade-500 uppercase">{group.title}</h3>
           <div className="grid grid-cols-2 gap-2">

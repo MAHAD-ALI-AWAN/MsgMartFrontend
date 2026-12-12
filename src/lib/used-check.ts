@@ -1,3 +1,4 @@
+import { getCountry } from "@/lib/country";
 // Checking a used phone or laptop: what to look at, and what it should cost.
 
 export type Kind = "phone" | "laptop";
@@ -43,7 +44,7 @@ export function fairRange(newPrice: number, condition: Condition) {
 }
 
 export const bargainMessage = (item: string, range: { low: number; high: number }) =>
-  `Assalam o alaikum, ${item} mein interest hai. Condition dekh kar PKR ${range.low.toLocaleString("en-US")} se ${range.high.toLocaleString("en-US")} theek lagta hai. Kya aap is mein de saktay hain?`;
+  `Assalam o alaikum, ${item} mein interest hai. Condition dekh kar ${getCountry().currency} ${range.low.toLocaleString("en-US")} se ${range.high.toLocaleString("en-US")} theek lagta hai. Kya aap is mein de saktay hain?`;
 
 /** 15 digits with a correct Luhn check digit. */
 export function validImei(imei: string) {

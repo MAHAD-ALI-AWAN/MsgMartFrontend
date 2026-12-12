@@ -17,7 +17,7 @@ async function forward(request: Request, { params }: Context) {
   try {
     const response = await fetch(`${BACKEND_URL}/seller/${path}${new URL(request.url).search}`, {
       method: request.method,
-      headers: { "Content-Type": photo ? (request.headers.get("content-type") ?? "application/octet-stream") : "application/json", ...(authorization ? { Authorization: authorization } : {}) },
+      headers: { "Content-Type": photo ? (request.headers.get("content-type") ?? "application/octet-stream") : "application/json", ...(authorization ? { Authorization: authorization } : {}), ...(request.headers.get("x-country") ? { "X-Country": request.headers.get("x-country")! } : {}) },
       // A photo goes on as bytes; everything else is JSON.
       body: request.method === "GET" || request.method === "DELETE" ? undefined : photo ? await request.arrayBuffer() : (await request.text()) || undefined,
       cache: "no-store",

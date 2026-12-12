@@ -1,6 +1,7 @@
 "use client";
 
 // How the store assistant's words and coupon answers look in the store chat.
+import { getCountry } from "@/lib/country";
 import { useState } from "react";
 import { Check, Copy, Sparkles, TicketPercent } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * looks for stand out in a sentence.
  */
 export function AssistantText({ text, codes }: { text: string; codes: string[] }) {
-  const pattern = new RegExp(`(PKR\\s?[\\d,]+|\\d+%(?:\\s?off)?${codes.length ? `|\\b(?:${codes.map(escape).join("|")})\\b` : ""})`, "g");
+  const pattern = new RegExp(`(${getCountry().currency}\\s?[\\d,]+|\\d+%(?:\\s?off)?${codes.length ? `|\\b(?:${codes.map(escape).join("|")})\\b` : ""})`, "g");
   const known = new Set(codes);
   return (
     <>

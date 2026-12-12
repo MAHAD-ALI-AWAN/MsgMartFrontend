@@ -121,8 +121,8 @@ export function validateCheckout(
 
   const errors: CheckoutFieldErrors = {};
   if (name.length < 2) errors.name = "Enter your full name.";
-  if (!/^(\+92|0)?3\d{9}$/.test(phoneRaw)) {
-    errors.phone = "Enter a valid Pakistani mobile number, e.g. 0300 1234567.";
+  if (!/^\+?\d{7,15}$/.test(phoneRaw)) {
+    errors.phone = "Enter a valid mobile number, with the country code if it is not local.";
   }
   if (address.length < 8) errors.address = "Enter your full delivery address.";
   if (city.length < 2) errors.city = "Enter your city.";

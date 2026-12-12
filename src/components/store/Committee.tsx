@@ -1,6 +1,7 @@
 "use client";
 
 // A group's committee (BC): whose turn each month, and who has paid.
+import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Dices, Loader2, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,7 @@ export function CommitteePanel({ thread, canTell, onTell }: {
           void change("", { amount: monthly, members: picked, draw });
         }}
       >
-        <Input required inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value.replace(/\D/g, "").slice(0, 7))} placeholder="Monthly amount per person (PKR)" aria-label="Monthly amount per person" className="h-10 border-shade-700 bg-shade-900 text-sm text-white placeholder:text-shade-500" />
+        <Input required inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value.replace(/\D/g, "").slice(0, 7))} placeholder={`Monthly amount per person (${getCountry().currency})`} aria-label="Monthly amount per person" className="h-10 border-shade-700 bg-shade-900 text-sm text-white placeholder:text-shade-500" />
         <fieldset className="space-y-1">
           <legend className="pb-1 text-xs text-shade-400">{draw ? "Who is in" : "Who is in: tap in the order of turns"}</legend>
           {thread.members?.map((member) => {

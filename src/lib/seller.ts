@@ -1,4 +1,5 @@
 // The seller console's calls: a buyer's own shop inside MsgMart.
+import { getCountry } from "@/lib/country";
 import { getAccessToken } from "@/lib/session";
 import type { OrderStatus, StoreCategory, StoreFront, StoreOrder, StoreProduct } from "@/lib/store";
 
@@ -148,7 +149,7 @@ export type { StoreCategory };
 export async function sellerApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
   const response = await fetch(`/api/seller/${path}`, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`, "X-Country": getCountry().code },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await response.json().catch(() => ({}))) as { message?: string | string[] };

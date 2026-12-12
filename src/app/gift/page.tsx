@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import Link from "next/link";
 import { useState } from "react";
 import { Gift, Loader2, Search } from "lucide-react";
@@ -45,7 +46,7 @@ export default function GiftPage() {
         <Card icon={Gift} title="Who is it for?">
           <form onSubmit={suggest} className="space-y-2">
             <input value={who} onChange={(event) => setWho(event.target.value)} maxLength={60} placeholder="Ami, dost, 8 saal ka bhanja..." aria-label="Who it is for" className={field} />
-            <input value={budget} onChange={(event) => setBudget(digits(event.target.value))} inputMode="numeric" placeholder="Budget (PKR)" aria-label="Budget" className={field} />
+            <input value={budget} onChange={(event) => setBudget(digits(event.target.value))} inputMode="numeric" placeholder={`Budget (${getCountry().currency})`} aria-label="Budget" className={field} />
             <input value={likes} onChange={(event) => setLikes(event.target.value)} maxLength={200} placeholder="What do they like? (optional)" aria-label="Likes" className={field} />
             {Number(budget) > MAX_BUDGET && <p role="alert" className="text-xs text-amber-300">The budget can be at most {money(MAX_BUDGET)}.</p>}
             <Button type="submit" disabled={busy || !who.trim() || Number(budget) < 100 || Number(budget) > MAX_BUDGET} className={primary}>

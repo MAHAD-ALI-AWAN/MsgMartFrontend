@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ImagePlus, Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -113,8 +114,8 @@ export default function ShieldPage() {
               {report.newPrice && (
                 <Card title="New one, for comparison" description={report.newPrice.name}>
                   <p className="text-sm text-white">
-                    From PKR {report.newPrice.price.toLocaleString()}
-                    {report.askingPrice > 0 && ` · seller asks PKR ${report.askingPrice.toLocaleString()}`}
+                    From {getCountry().currency} {report.newPrice.price.toLocaleString()}
+                    {report.askingPrice > 0 && ` · seller asks ${getCountry().currency} ${report.askingPrice.toLocaleString()}`}
                   </p>
                   {report.newPrice.sourceUrl?.startsWith("https://") && (
                     <a href={report.newPrice.sourceUrl} target="_blank" rel="noreferrer" className="text-xs text-brand-300 hover:underline">Open store page</a>

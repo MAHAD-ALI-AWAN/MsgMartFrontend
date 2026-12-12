@@ -1,3 +1,4 @@
+import { getCountry } from "@/lib/country";
 import { useEffect, useRef } from "react";
 import type { PriceAlert } from "@/data/chats";
 import { useNotifications, useSettings } from "@/hooks/use-social";
@@ -11,7 +12,7 @@ const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
 const LOOK_EVERY_MS = 60 * 60 * 1000;
 
 const dropText = (alert: PriceAlert, price: number) =>
-  `Price alert: ${alert.productName} is now PKR ${price.toLocaleString("en-US")}, within your PKR ${alert.targetPrice.toLocaleString("en-US")} target. ${alert.sourceUrl}`;
+  `Price alert: ${alert.productName} is now ${getCountry().currency} ${price.toLocaleString("en-US")}, within your ${getCountry().currency} ${alert.targetPrice.toLocaleString("en-US")} target. ${alert.sourceUrl}`;
 
 export interface PriceDrop {
   alertId: string;

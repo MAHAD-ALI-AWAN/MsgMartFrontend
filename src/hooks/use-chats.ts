@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useEffect, useRef, useState } from "react";
 import {
   CHATS_DUMMY_DATA,
@@ -85,9 +86,9 @@ function freshThread(threadId: string): ChatThreadItem | undefined {
     lastMessageFromBuyer: false,
     updatedAt: nowTime(),
     quickReplies: [
-      "Find a phone under PKR 50000",
-      "Compare laptops under PKR 150000",
-      "Show earbud deals under PKR 10000",
+      `Find a phone under ${getCountry().currency} 50000`,
+      `Compare laptops under ${getCountry().currency} 150000`,
+      `Show earbud deals under ${getCountry().currency} 10000`,
       "Help me choose a product",
     ],
     messages: [greeting],
@@ -758,7 +759,7 @@ export function useChats(initialQuery: string) {
         const messages: ChatMessageItem[] = data.triggered.map((t) => ({
           id: newId("alert"),
           sender: "other",
-          text: `Price alert: ${t.productName} is now PKR ${t.currentPrice.toLocaleString("en-US")} at ${t.seller}, at or below your PKR ${t.targetPrice.toLocaleString("en-US")} target.`,
+          text: `Price alert: ${t.productName} is now ${getCountry().currency} ${t.currentPrice.toLocaleString("en-US")} at ${t.seller}, at or below your ${getCountry().currency} ${t.targetPrice.toLocaleString("en-US")} target.`,
           timestamp: nowTime(),
         }));
         updateThread(AI_THREAD_ID, (thread) =>

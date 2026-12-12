@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import Link from "next/link";
 import { createElement, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Bookmark, ExternalLink, GitCompareArrows, MessageSquare, RefreshCw, Share2, Store, Trash2 } from "lucide-react";
@@ -15,7 +16,7 @@ import { getAccessToken } from "@/lib/session";
 import { whatsAppLink } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
-const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
+const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 // The most pages one price check reads.
 const CHECK_LIMIT = 20;
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -139,7 +140,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
 
     const budgetNum = Number(phone.budget.replace(/[^\d]/g, ""));
     const budgetLabel = Number.isFinite(budgetNum) && budgetNum > 0
-      ? `PKR ${budgetNum.toLocaleString("en-US")}`
+      ? `${getCountry().currency} ${budgetNum.toLocaleString("en-US")}`
       : phone.budget.trim();
 
     const preferences = {
@@ -175,7 +176,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
       .filter((field) => specs[field.key]?.trim())
       .map((field) => `${field.label}: ${specs[field.key].trim()}.`);
     const prompt = [
-      `Find me the best ${formatCategory(form.category)} options under PKR ${phone.budget.trim()}.`,
+      `Find me the best ${formatCategory(form.category)} options under ${getCountry().currency} ${phone.budget.trim()}.`,
       form.query ? `Request: ${form.query}.` : "",
       ...details,
     ]
@@ -203,7 +204,7 @@ export function SpecIntakeCard({ form }: SpecIntakeCardProps) {
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="mb-1 block text-[11px] font-medium tracking-wide text-shade-400 uppercase">
-            Budget (PKR)
+            Budget ({getCountry().currency})
           </label>
           <Input
             value={phone.budget}

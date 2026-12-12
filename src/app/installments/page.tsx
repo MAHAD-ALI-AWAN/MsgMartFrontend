@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Calculator, ExternalLink, Landmark, Loader2, Search } from "lucide-react";
@@ -61,7 +62,7 @@ function InstallmentsContent() {
   return (
     <PageShell title="Installment Calculator" subtitle="What it costs each month" icon={Calculator}>
       <Card icon={Calculator} title={name || "Price and time"}>
-        <input value={price} onChange={(event) => setPrice(digits(event.target.value))} inputMode="numeric" placeholder="Price (PKR)" aria-label="Price" className={field} />
+        <input value={price} onChange={(event) => setPrice(digits(event.target.value))} inputMode="numeric" placeholder={`Price (${getCountry().currency})`} aria-label="Price" className={field} />
         <div className="mt-3 flex gap-2" role="group" aria-label="Months">
           {TENURES.map((value) => (
             <button key={value} type="button" aria-pressed={months === value} onClick={() => setMonths(value)} className={cn("h-9 flex-1 rounded-full text-xs font-medium", months === value ? "bg-brand-600 text-white" : "bg-shade-800 text-shade-300")}>{value} mo</button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import Link from "next/link";
 import { useState } from "react";
 import { ClipboardCheck, Copy, ExternalLink, Loader2, MessageSquare, Scale, Share2, ShieldCheck, Smartphone } from "lucide-react";
@@ -13,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const field = "h-11 w-full rounded-2xl border border-shade-700 bg-shade-950/60 px-3 text-sm text-white placeholder:text-shade-500";
 const pill = (on: boolean) => cn("h-9 flex-1 rounded-full text-xs font-medium", on ? "bg-brand-600 text-white" : "bg-shade-800 text-shade-300 hover:bg-shade-700");
-const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
+const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 
 export default function UsedCheckPage() {
   const isClient = useIsClient();
@@ -40,7 +41,7 @@ export default function UsedCheckPage() {
     setNote("");
     try {
       const report = await aiTool<{ newPrice?: { name: string; price: number } }>("shield", {
-        text: `${item.trim()}${asking ? ` - PKR ${asking}` : ""}`,
+        text: `${item.trim()}${asking ? ` - ${getCountry().currency} ${asking}` : ""}`,
       });
       if (report.newPrice) {
         setNewPrice(String(report.newPrice.price));
@@ -112,8 +113,8 @@ export default function UsedCheckPage() {
       <Card icon={Scale} title="Fair price" description="A rough estimate from the price of a new one and the condition. It is not a market valuation.">
         <div className="space-y-2">
           <input value={item} onChange={(event) => setItem(event.target.value)} maxLength={120} placeholder={kind === "phone" ? "iPhone 12 128GB" : "HP EliteBook 840 G6"} aria-label="Model" className={field} />
-          <input value={asking} onChange={(event) => setAsking(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" placeholder="Seller asks (PKR)" aria-label="Asking price" className={field} />
-          <input value={newPrice} onChange={(event) => setNewPrice(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" placeholder="Price of a new one (PKR)" aria-label="New price" className={field} />
+          <input value={asking} onChange={(event) => setAsking(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" placeholder={`Seller asks (${getCountry().currency})`} aria-label="Asking price" className={field} />
+          <input value={newPrice} onChange={(event) => setNewPrice(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" placeholder={`Price of a new one (${getCountry().currency})`} aria-label="New price" className={field} />
           {isClient && signedIn ? (
             <Button type="button" variant="ghost" onClick={findNewPrice} disabled={busy || !item.trim()} className="h-9 w-full rounded-full text-xs text-brand-300">
               {busy && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}

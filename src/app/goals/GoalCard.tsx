@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useState } from "react";
 import { CalendarDays, ExternalLink, PartyPopper, Plus, RefreshCw, Trash2, TrendingDown, Undo2 } from "lucide-react";
 import { digits, field, money } from "@/components/ToolFields";
@@ -131,7 +132,7 @@ export function GoalCard({ goal, onChange, onRemove, onCheckPrice }: {
               }}
               className="flex gap-2"
             >
-              <input value={amount} onChange={(event) => setAmount(digits(event.target.value))} inputMode="numeric" placeholder="Amount (PKR)" aria-label={`Add money to ${goal.name}`} className={field} />
+              <input value={amount} onChange={(event) => setAmount(digits(event.target.value))} inputMode="numeric" placeholder={`Amount (${getCountry().currency})`} aria-label={`Add money to ${goal.name}`} className={field} />
               <Button type="submit" disabled={!(Number(amount) > 0)} className="h-11 shrink-0 rounded-2xl bg-brand-600 px-4 text-white hover:bg-brand-500">
                 <Plus className="mr-1 size-4" /> Add money
               </Button>

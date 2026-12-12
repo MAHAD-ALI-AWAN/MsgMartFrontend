@@ -34,7 +34,7 @@ async function forward(request: Request, { params }: Context) {
     const search = REELS[request.method]?.test(path) || LIVE[request.method]?.test(path) ? new URL(request.url).search : path === "catalog" ? new URL(request.url).search.replace(/[^?=&a-z0-9]/gi, "") : path === "search" ? `?q=${encodeURIComponent((query.get("q") ?? "").replace(/[^\p{L}\p{N} ]/gu, " ").slice(0, 80))}` : "";
     const response = await fetch(`${BACKEND_URL}/store/${path}${search}`, {
       method: request.method,
-      headers: { "Content-Type": (video && request.headers.get("content-type")) || "application/json", ...(authorization ? { Authorization: authorization } : {}) },
+      headers: { "Content-Type": (video && request.headers.get("content-type")) || "application/json", ...(authorization ? { Authorization: authorization } : {}), ...(request.headers.get("x-country") ? { "X-Country": request.headers.get("x-country")! } : {}) },
       body: request.method === "PUT" ? (await request.text()) || undefined : request.method !== "POST" ? undefined : video ? await request.arrayBuffer() : (await request.text()) || undefined,
       cache: "no-store",
     });

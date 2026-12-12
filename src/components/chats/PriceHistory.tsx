@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useEffect, useState } from "react";
 import { getAccessToken } from "@/lib/session";
 
@@ -12,7 +13,7 @@ const WIDTH = 280;
 const HEIGHT = 56;
 const PAD = 5;
 
-const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
+const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 const date = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Wallet, Plus, X } from "lucide-react";
@@ -110,7 +111,7 @@ function GoalsContent() {
               <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder="e.g. iPhone 13" className={`${field} mt-1`} />
             </label>
             <label className="block text-xs text-shade-400">
-              Price (PKR)
+              Price ({getCountry().currency})
               <input value={price} onChange={(event) => setPrice(digits(event.target.value))} inputMode="numeric" placeholder="150000" className={`${field} mt-1`} />
             </label>
             <div>

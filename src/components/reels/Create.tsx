@@ -1,6 +1,7 @@
 "use client";
 
 // "New reel": pick or record a video, watch it, write a caption, share.
+import { getCountry } from "@/lib/country";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Clapperboard, Images, Loader2, Video, X } from "lucide-react";
 import { BLANK_POSTER } from "@/components/reels/Skeleton";
@@ -131,7 +132,7 @@ export function Create({ onClose, onShared }: { onClose: () => void; onShared: (
                   <option value={0}>No product</option>
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
-                      {product.name} ({product.shop}) · earn PKR {product.earn.toLocaleString("en-US")}
+                      {product.name} ({product.shop}) · earn {getCountry().currency} {product.earn.toLocaleString("en-US")}
                     </option>
                   ))}
                 </select>

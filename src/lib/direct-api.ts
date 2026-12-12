@@ -1,5 +1,7 @@
 // The phone app has no Next.js server, so the app's own "/api/..." calls go to the
 // backend directly. Switched on by NEXT_PUBLIC_DIRECT_API=1 at build time.
+import { getCountry } from "@/lib/country";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 /** Where an "/api/..." call really goes, or null when it is answered in the app. */
@@ -37,7 +39,10 @@ export function installDirectApi() {
     }
     const target = backendPath(url, method);
     if (!target) return Response.json({ message: "Not found." }, { status: 404 });
-    return original(target, init);
+    // Which country the person is in travels with every call: shops, prices and money follow it.
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    headers.set("X-Country", getCountry().code);
+    return original(target, { ...init, headers });
   };
 }
 

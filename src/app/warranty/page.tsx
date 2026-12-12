@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useEffect, useState } from "react";
 import { ImagePlus, ReceiptText, ShieldCheck, Trash2 } from "lucide-react";
 import { Card, EmptyState, PageShell } from "@/components/PageShell";
@@ -113,7 +114,7 @@ export default function WarrantyPage() {
           <Input value={form.name} maxLength={120} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="What did you buy?" aria-label="Product" className={field} />
           <div className="grid grid-cols-2 gap-2.5">
             <Input value={form.seller} maxLength={60} onChange={(event) => setForm({ ...form, seller: event.target.value })} placeholder="Shop" aria-label="Shop" className={field} />
-            <Input type="number" min={0} max={MAX_PRICE} step="any" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder="Price (PKR)" aria-label="Price" className={field} />
+            <Input type="number" min={0} max={MAX_PRICE} step="any" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} placeholder={`Price (${getCountry().currency})`} aria-label="Price" className={field} />
             <label className="text-xs text-shade-400">Bought on<Input type="date" max="9999-12-31" value={form.boughtOn} onChange={(event) => setForm({ ...form, boughtOn: event.target.value })} className={field} /></label>
             <label className="text-xs text-shade-400">Warranty (months)<Input type="number" min={1} max={120} value={form.months} onChange={(event) => setForm({ ...form, months: event.target.value })} className={field} /></label>
           </div>
@@ -138,7 +139,7 @@ export default function WarrantyPage() {
         sorted.map((item) => {
           const left = daysLeft(item);
           return (
-            <Card key={item.id} title={item.name} description={[item.seller, item.price ? `PKR ${item.price.toLocaleString()}` : "", `bought ${item.boughtOn}`].filter(Boolean).join(" · ")}>
+            <Card key={item.id} title={item.name} description={[item.seller, item.price ? `${getCountry().currency} ${item.price.toLocaleString()}` : "", `bought ${item.boughtOn}`].filter(Boolean).join(" · ")}>
               <div className="flex items-center gap-3 text-sm">
                 <span className={cn(left < 0 ? "text-shade-500" : left <= REMIND_DAYS ? "text-amber-300" : "text-emerald-300")}>
                   {left < 0 ? "Warranty ended" : left === 0 ? "Ends today" : `${left} days left`} · {expiresOn(item).toLocaleDateString("en-US", { dateStyle: "medium" })}

@@ -1,5 +1,6 @@
 "use client";
 
+import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ImagePlus, Loader2, Package, Percent, Plus, Sparkles, Store, TicketPercent } from "lucide-react";
@@ -96,7 +97,7 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
       </label>
       <label className="block text-xs text-shade-400">City you ship from<input className={field} value={form.city} onChange={set("city")} maxLength={60} /></label>
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-shade-400">Delivery fee (PKR)<input className={field} inputMode="numeric" value={form.deliveryFee} onChange={set("deliveryFee")} /></label>
+        <label className="text-xs text-shade-400">Delivery fee ({getCountry().currency})<input className={field} inputMode="numeric" value={form.deliveryFee} onChange={set("deliveryFee")} /></label>
         <label className="text-xs text-shade-400">Free delivery from (0 = never)<input className={field} inputMode="numeric" value={form.freeDeliveryFrom} onChange={set("freeDeliveryFrom")} /></label>
       </div>
       <Message error={error} />

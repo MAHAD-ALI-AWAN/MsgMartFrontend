@@ -1,12 +1,13 @@
 "use client";
 
 // "My earnings": what a creator made from products sold through their reels.
+import { getCountry } from "@/lib/country";
 import { useEffect, useState } from "react";
 import { creatorEarnings, type CreatorEarnings } from "@/lib/reels";
 import { Bone } from "./Skeleton";
 import { Sheet } from "./ui";
 
-const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
+const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 const STATE = { pending: "Waiting (delivery and 7 day return time)", earned: "Earned", cancelled: "Cancelled or returned" } as const;
 
 export function Earnings({ onClose }: { onClose: () => void }) {
