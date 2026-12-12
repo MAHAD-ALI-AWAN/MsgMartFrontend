@@ -7,9 +7,11 @@ import { Phone, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addPhone } from "@/data/login";
+import { useCountry } from "@/lib/country";
 import { getSession, saveSession, type Session } from "@/lib/session";
 
 export function PhoneForm({ session }: { session: Session }) {
+  const country = useCountry();
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -56,7 +58,7 @@ export function PhoneForm({ session }: { session: Session }) {
             inputMode="tel"
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            placeholder="+92 300 1234567"
+            placeholder={country.phoneExample || country.dialCode}
             className="h-10 border-shade-800 bg-shade-950 pl-9 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
           />
         </div>

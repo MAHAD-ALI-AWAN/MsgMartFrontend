@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import type { ChatThreadItem } from "@/data/chats";
 import type { SecureStatus } from "@/hooks/use-secure-chat";
 import { toAvatar } from "@/lib/avatar";
+import { useCountry } from "@/lib/country";
 import { cn } from "@/lib/utils";
 import { Panel } from "./Panel";
 import { ThreadAvatar } from "./ThreadAvatar";
@@ -125,7 +126,8 @@ export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, 
 }) {
   const [query, setQuery] = useState("");
   const [numberOpen, setNumberOpen] = useState(false);
-  const [phone, setPhone] = useState("+92");
+  const country = useCountry();
+  const [phone, setPhone] = useState(country.dialCode);
   const [picked, setPicked] = useState<number[]>([]);
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState("");

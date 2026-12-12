@@ -1,4 +1,5 @@
 // The app's own demo store: what it sells, and how a typed request is read.
+import { getCountry } from "@/lib/country";
 import { getAccessToken } from "@/lib/session";
 
 export interface StoreCategory {
@@ -315,7 +316,7 @@ export const STATUS_NOTICE: Partial<Record<OrderStatus, (id: number) => string>>
   cancelled: (id) => `❌ Order #${id} was cancelled.`,
 };
 
-export const money = (value: number) => `PKR ${value.toLocaleString("en-US")}`;
+export const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 export const discountOf = (product: StoreProduct) =>
   product.oldPrice ? Math.round((1 - product.price / product.oldPrice) * 100) : 0;
 

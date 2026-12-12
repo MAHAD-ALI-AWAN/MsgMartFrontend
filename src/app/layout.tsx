@@ -7,6 +7,7 @@ import { MessagingProvider } from "@/components/messaging/MessagingProvider";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { DirectApi } from "@/components/DirectApi";
 import { ClickTracker } from "@/components/ClickTracker";
+import { CountryGate } from "@/components/CountryGate";
 import { themeScript } from "@/lib/theme";
 
 const geistSans = Geist({
@@ -47,11 +48,13 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col app-backdrop text-shade-100">
         <div className="flex-1 flex flex-col">
           <DirectApi />
-          <MessagingProvider>
-            <Suspense>
-              <AuthGate>{children}</AuthGate>
-            </Suspense>
-          </MessagingProvider>
+          <CountryGate>
+            <MessagingProvider>
+              <Suspense>
+                <AuthGate>{children}</AuthGate>
+              </Suspense>
+            </MessagingProvider>
+          </CountryGate>
         </div>
         <ServiceWorker />
         <ClickTracker />

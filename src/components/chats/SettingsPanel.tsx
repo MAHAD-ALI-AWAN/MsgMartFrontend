@@ -8,6 +8,7 @@ import { LinkedDevices } from "@/components/messaging/LinkedDevices";
 import { PrivacySettings } from "@/components/messaging/PrivacySettings";
 import { ThemePicker } from "@/components/messaging/ThemePicker";
 import { ProfileForm } from "@/components/messaging/ProfileForm";
+import { CountryPicker } from "./CountryPicker";
 import { Button } from "@/components/ui/button";
 import { preview } from "@/lib/e2ee/apply";
 import { signOut } from "@/lib/push";
@@ -149,6 +150,7 @@ export function SettingsPanel({ onOpen, start = null }: {
           <p className="px-4 pt-3 text-xs text-shade-500">@{session.username ?? session.phone}</p>
           <ProfileForm />
           <PhoneForm session={session} />
+          <CountryPicker />
           {sections.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" className={row} onClick={() => setSection(id)}>
               <Icon className="size-4 text-shade-400" />

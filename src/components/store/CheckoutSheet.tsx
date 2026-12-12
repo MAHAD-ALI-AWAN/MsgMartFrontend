@@ -5,6 +5,7 @@ import { Banknote, CreditCard, Loader2, TicketPercent, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useCountry } from "@/lib/country";
 import { money, storeApi, type Price } from "@/lib/store";
 
 export interface Delivery {
@@ -23,7 +24,7 @@ const FIELDS: Array<{ key: keyof Delivery; label: string; min: number; max: numb
 
 export type Payment = "cod" | "card";
 
-export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, cardOk, onClose, onPlace }: {
+export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, cardOk: cardAllowed, onClose, onPlace }: {
   subtotal: number;
   deliveryFee: number;
   coupons: Array<{ code: string; about: string }>;
@@ -38,6 +39,10 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   /** Throws with the reason when the order is refused. */
   onPlace: (delivery: Delivery, coupon: string, payment: Payment) => Promise<void>;
 }) {
+  // Card and cash are offered as the person's country allows.
+  const country = useCountry();
+  const cardOk = Boolean(cardAllowed) && country.cardEnabled;
+  const cashOk = country.codEnabled || !cardOk;
   const [code, setCode] = useState(startCode ?? "");
   /** The code in use, and what it was worth for the subtotal it was asked about. */
   const [applied, setApplied] = useState(startCode ?? "");
@@ -73,7 +78,8 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   const [form, setForm] = useState(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [payment, setPayment] = useState<Payment>("cod");
+  const [chosen, setPayment] = useState<Payment>("cod");
+  const payment: Payment = cashOk ? chosen : "card";
   /** The card company's charge for this total, asked of the server when the buyer picks card. */
   const [cardCharge, setCardCharge] = useState<{ total: number; fee: number }>();
   const cardFee = cardOk && payment === "card" && cardCharge?.total === total ? cardCharge.fee : 0;
@@ -81,7 +87,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   useEffect(() => {
     if (!cardOk || payment !== "card") return;
     let stale = false;
-    storeApi<{ cardFee: number }>("card-fee", { total }).then(
+    storeApi<{ cardFee: number }>("card-fee", { total, country: country.code }).then(
       (next) => {
         if (!stale) setCardCharge({ total, fee: next.cardFee });
       },
@@ -90,7 +96,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     return () => {
       stale = true;
     };
-  }, [cardOk, payment, total]);
+  }, [cardOk, payment, total, country.code]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -149,8 +155,8 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           </dl>
           {payment === "card" && cardOk && <p className="px-1 text-[11px] leading-snug text-shade-500">Card charges are the payment company&apos;s fee for taking your card payment. They are added only when you pay by card; cash on delivery has none.</p>}
           {cardOk ? (
-            <div role="radiogroup" aria-label="How you pay" className="grid grid-cols-2 gap-2">
-              {([["cod", "Cash on delivery", Banknote], ["card", "Pay by card", CreditCard]] as const).map(([value, label, Icon]) => (
+            <div role="radiogroup" aria-label="How you pay" className={`grid gap-2 ${cashOk ? "grid-cols-2" : "grid-cols-1"}`}>
+              {([["cod", "Cash on delivery", Banknote], ["card", "Pay by card", CreditCard]] as const).filter(([value]) => value === "card" || cashOk).map(([value, label, Icon]) => (
                 <button key={value} type="button" role="radio" aria-checked={payment === value} onClick={() => setPayment(value)} className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-sm ${payment === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300"}`}>
                   <Icon className="size-4 text-brand-300" /> {label}
                 </button>

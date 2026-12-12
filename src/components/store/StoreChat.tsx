@@ -1,6 +1,7 @@
 "use client";
 
 // The store as a chat: the buyer asks or taps, the store answers with cards.
+import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, BadgeCheck, Bell, BellPlus, BellRing, Flag, GitCompare, MessageCircleQuestion, RotateCcw, Search, ShoppingCart, Store, Users, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -429,7 +430,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     let order: StoreOrder;
     try {
       // The subtotal on screen, so a price changed since then is not charged unseen.
-      order = await storeApi<StoreOrder>("orders", { ...form, coupon, ...(payment === "card" ? { payment } : {}), subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
+      order = await storeApi<StoreOrder>("orders", { ...form, coupon, country: getCountry().code, ...(payment === "card" ? { payment } : {}), subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
     } catch (problem) {
       // Stock may have changed under the cart.
       void load();
