@@ -102,6 +102,8 @@ export interface StoreOrder {
   /** 'card' orders are paid online first and are packed once the payment is confirmed. */
   paymentMethod?: "cod" | "card";
   paid?: boolean;
+  /** The card company's charge inside the total (card orders only). */
+  cardFee?: number;
   /** Given by the seller when the parcel ships. */
   courier?: string;
   trackingNo?: string;

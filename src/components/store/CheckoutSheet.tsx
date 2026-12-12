@@ -74,6 +74,23 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [payment, setPayment] = useState<Payment>("cod");
+  /** The card company's charge for this total, asked of the server when the buyer picks card. */
+  const [cardCharge, setCardCharge] = useState<{ total: number; fee: number }>();
+  const cardFee = cardOk && payment === "card" && cardCharge?.total === total ? cardCharge.fee : 0;
+  const cardChecking = cardOk && payment === "card" && cardCharge?.total !== total;
+  useEffect(() => {
+    if (!cardOk || payment !== "card") return;
+    let stale = false;
+    storeApi<{ cardFee: number }>("card-fee", { total }).then(
+      (next) => {
+        if (!stale) setCardCharge({ total, fee: next.cardFee });
+      },
+      () => undefined
+    );
+    return () => {
+      stale = true;
+    };
+  }, [cardOk, payment, total]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -127,7 +144,8 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(subtotal)}</dd></div>
             {price && price.discount > 0 && <div className="flex justify-between text-emerald-300"><dt>Discount</dt><dd>- {money(price.discount)}</dd></div>}
             <div className="flex justify-between"><dt>Delivery</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
-            <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total)}</dd></div>
+            {payment === "card" && cardOk && <div className="flex justify-between"><dt>Card charges</dt><dd>{cardChecking ? "…" : money(cardFee)}</dd></div>}
+            <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total + cardFee)}</dd></div>
           </dl>
           {cardOk ? (
             <div role="radiogroup" aria-label="How you pay" className="grid grid-cols-2 gap-2">
@@ -143,9 +161,9 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             </p>
           )}
           {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
-          <Button type="submit" disabled={busy || checking} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
+          <Button type="submit" disabled={busy || checking || cardChecking} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
             {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-            {cardOk && payment === "card" ? "Pay by card" : "Place order"} · {money(total)}
+            {cardOk && payment === "card" ? "Pay by card" : "Place order"} · {money(total + cardFee)}
           </Button>
         </form>
       </DialogContent>

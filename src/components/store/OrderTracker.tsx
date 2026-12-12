@@ -105,7 +105,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
         </p>
       )}
       <p className="flex justify-between border-t border-shade-800 pt-2 text-sm font-bold text-white">
-        <span>Total{order.deliveryFee ? ` (delivery ${money(order.deliveryFee)})` : ""}</span>
+        <span>Total{order.deliveryFee || order.cardFee ? ` (${[order.deliveryFee ? `delivery ${money(order.deliveryFee)}` : "", order.cardFee ? `card charges ${money(order.cardFee)}` : ""].filter(Boolean).join(", ")})` : ""}</span>
         <span>{money(order.total)}</span>
       </p>
       {order.split && <p className="text-[11px] text-brand-200">Group order · split between {order.split.length} {order.split.length === 1 ? "person" : "people"}</p>}
