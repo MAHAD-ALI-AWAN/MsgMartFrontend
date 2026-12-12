@@ -20,7 +20,7 @@ export function Money() {
   const balance = data?.balance;
 
   return (
-    <Card icon={Wallet} title="Money" description={`Cash orders are paid to you on delivery; card orders are paid to MsgMart, which sends you the rest after the month. MsgMart's commission is ${balance?.percent ?? "a small"}% of the goods on each delivered order (not of delivery). Card orders carry an extra 5% card fee, taken from your price; the buyer pays nothing extra.`}>
+    <Card icon={Wallet} title="Money" description={`Cash orders are paid to you on delivery; card orders are paid to MsgMart, which sends you the rest after the month. MsgMart's commission is ${balance?.percent ?? "a small"}% of the goods on each delivered order (not of delivery).`}>
       <Message error={error} />
       {!balance ? <Loader2 className="size-5 animate-spin text-shade-400" /> : (
         <>
