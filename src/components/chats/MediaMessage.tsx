@@ -1,5 +1,6 @@
 "use client";
 
+import { dataUrlOf, isStickerName, keepSticker } from "@/lib/stickers";
 import { useEffect, useRef, useState } from "react";
 import { Download, FileText, Loader2, Pause, Play } from "lucide-react";
 import { mediaKind } from "@/lib/e2ee/crypto-files";
@@ -89,6 +90,24 @@ function VoiceNote({ url }: { url: string }) {
   );
 }
 
+/** A sticker: large, no frame, and a button to keep it with the person's own. */
+function Sticker({ url }: { url: string }) {
+  const [kept, setKept] = useState(false);
+  async function keep() {
+    setKept(keepSticker(await dataUrlOf(await (await fetch(url)).blob())));
+  }
+  return (
+    <div className="relative size-36">
+      {/* A local blob, which the Next image optimiser cannot read. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt="Sticker" className="size-full object-contain" />
+      <button type="button" onClick={() => void keep()} aria-label="Keep this sticker" className="absolute right-0 bottom-0 rounded-full bg-black/50 px-2 py-0.5 text-[10px] text-white">
+        {kept ? "Kept" : "+ Keep"}
+      </button>
+    </div>
+  );
+}
+
 /** A received or sent file, decrypted on this device. */
 export function MediaMessage({ media }: { media: MediaInfo }) {
   const userKey = userKeyOf(useSession());
@@ -125,6 +144,7 @@ export function MediaMessage({ media }: { media: MediaInfo }) {
   }
 
   const kind = mediaKind(media.mime);
+  if (kind === "image" && isStickerName(media.name)) return <Sticker url={url} />;
   if (kind === "image") {
     return (
       <a href={url} download={media.name} className="mb-1 block" aria-label={`Save ${media.name}`}>

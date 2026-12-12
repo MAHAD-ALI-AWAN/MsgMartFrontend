@@ -109,7 +109,7 @@ export function MessageComposer({
           </label>
         )}
         <div className="flex min-w-0 flex-1 items-end rounded-3xl border border-shade-800 bg-shade-950 focus-within:border-brand-500/50">
-          {onFile && <EmojiPicker onPick={(emoji) => onChange(value + emoji)} />}
+          {onFile && <EmojiPicker onPick={(emoji) => onChange(value + emoji)} onSticker={onFile} />}
           <textarea
             ref={boxRef}
             rows={1}

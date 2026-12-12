@@ -1,3 +1,4 @@
+import { isBigEmoji, isStickerName } from "@/lib/stickers";
 import { useEffect } from "react";
 import { Check, CheckCheck, RotateCcw, Sparkles, Star, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,10 @@ export function MessageBubble({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [complete]);
   const result = message.mart?.decides && !message.deleted ? parseVerdict(message.text) : null;
+  // A sticker, or a few emoji on their own, are shown large with no bubble.
+  const sticker = Boolean(message.media && isStickerName(message.media.name) && !message.text && !message.deleted);
+  const bigEmoji = !message.deleted && !message.media && !message.replyTo && !message.mart && isBigEmoji(message.text ?? "");
+  const loose = sticker || bigEmoji;
 
   return (
     <div className="min-w-0 space-y-2">
@@ -72,9 +77,11 @@ export function MessageBubble({
           className={cn(
             result && "w-full sm:max-w-md",
             "relative max-w-[86%] rounded-2xl px-3.5 py-2 text-[15px] break-words shadow-sm sm:max-w-[72%] sm:text-sm",
-            isBuyer
-              ? "rounded-br-md bg-gradient-to-br from-brand-600 to-brand-700 text-white"
-              : "rounded-bl-md border border-shade-800 bg-shade-900 text-shade-100"
+            loose
+              ? "bg-transparent px-1 shadow-none"
+              : isBuyer
+                ? "rounded-br-md bg-gradient-to-br from-brand-600 to-brand-700 text-white"
+                : "rounded-bl-md border border-shade-800 bg-shade-900 text-shade-100"
           )}
         >
           {message.mart && (
@@ -97,7 +104,7 @@ export function MessageBubble({
           ) : result ? (
             <VerdictCard verdict={result} winner={message.products?.[0]} />
           ) : (
-            message.text && <p className="leading-relaxed whitespace-pre-line">{message.text}</p>
+            message.text && <p className={bigEmoji ? "text-5xl leading-tight" : "leading-relaxed whitespace-pre-line"}>{message.text}</p>
           )}
           {message.error?.note && <p role="alert" className="mt-1 text-[11px] text-rose-200">{message.error.note}</p>}
           {message.error && (
