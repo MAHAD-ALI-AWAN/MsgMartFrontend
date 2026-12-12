@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Plus, Smile, Trash2 } from "lucide-react";
 import { useStoredState } from "@/lib/local-store";
 import { cn } from "@/lib/utils";
-import { dropSticker, EMOJI_GROUPS, keepSticker, MINE_STORAGE_KEY, rememberEmoji, STICKER_EMOJI, stickerFile, stickerFromEmoji, stickerFromImage } from "@/lib/stickers";
+import { dropSticker, EMOJI_GROUPS, keepSticker, MINE_STORAGE_KEY, PACKS, rememberEmoji, STICKER_EMOJI, stickerFile, stickerFromEmoji, stickerFromImage, stickerFromText } from "@/lib/stickers";
 
 const NONE: string[] = [];
 
@@ -18,6 +18,9 @@ export function EmojiPicker({ onPick, onSticker }: { onPick: (emoji: string) => 
   const [recent] = useStoredState<string[]>("msgmart:emoji-recent", NONE);
   const [mine] = useStoredState<string[]>(MINE_STORAGE_KEY, NONE);
   const picker = useRef<HTMLInputElement>(null);
+  const [pack, setPack] = useState(PACKS[0].id);
+  // The pack's pictures are drawn once, when its tab is first shown.
+  const drawn = useMemo(() => (open && tab === "stickers" ? PACKS.find((item) => item.id === pack)!.items.map(([emoji, text]) => ({ text, url: stickerFromText(emoji, text) })) : []), [open, tab, pack]);
 
   const shown = group === "recent" ? recent : (EMOJI_GROUPS.find((item) => item.id === group)?.emoji ?? []);
 
@@ -84,7 +87,7 @@ export function EmojiPicker({ onPick, onSticker }: { onPick: (emoji: string) => 
                 </div>
               </>
             ) : (
-              <div className="h-72 overflow-y-auto p-2">
+              <div className="h-80 overflow-y-auto p-2">
                 <div className="mb-1 flex items-center justify-between px-1">
                   <p className="text-[11px] font-semibold tracking-wide text-shade-500 uppercase">My stickers</p>
                   {mine.length > 0 && (
@@ -110,6 +113,22 @@ export function EmojiPicker({ onPick, onSticker }: { onPick: (emoji: string) => 
                 </div>
                 <input ref={picker} type="file" accept="image/*" className="hidden" onChange={(event) => { void add(event.target.files?.[0]); event.target.value = ""; }} />
                 {note && <p role="alert" className="mt-1 text-xs text-rose-400">{note}</p>}
+                <div className="mt-3 flex gap-1 overflow-x-auto pb-1">
+                  {PACKS.map((item) => (
+                    <button key={item.id} type="button" aria-pressed={pack === item.id} onClick={() => setPack(item.id)} className={cn("shrink-0 rounded-full px-3 py-1 text-xs font-semibold", pack === item.id ? "bg-brand-500 text-shade-950" : "bg-shade-800 text-shade-300")}>
+                      {item.icon} {item.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {drawn.map(({ text, url }) => (
+                    <button key={text} type="button" onClick={() => void send(url)} aria-label={`Send the sticker ${text}`} className="aspect-square rounded-xl hover:bg-shade-800">
+                      {/* Drawn on this phone. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={url} alt={text} className="size-full object-contain" />
+                    </button>
+                  ))}
+                </div>
                 <p className="mt-3 mb-1 px-1 text-[11px] font-semibold tracking-wide text-shade-500 uppercase">Big emoji</p>
                 <div className="grid grid-cols-4 gap-2">
                   {STICKER_EMOJI.map((emoji) => (

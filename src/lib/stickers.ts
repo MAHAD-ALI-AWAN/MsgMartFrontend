@@ -19,6 +19,38 @@ export const EMOJI_GROUPS: Array<{ id: string; icon: string; label: string; emoj
 /** Large, expressive emoji turned into stickers of their own. */
 export const STICKER_EMOJI = split("😂 🤣 😍 🥰 😘 😎 🥳 🤩 😭 😡 🤯 😱 🥺 😴 🤔 🙄 🤗 😇 🤪 😜 👍 👎 👏 🙏 💪 🤝 ✌️ 🤞 🫶 👋 🔥 ❤️ 💔 💯 ✨ 🎉 🎂 🎁 🌹 ☕ 🍕 🍔 🍫 🍦 🚀 ⚽ 🏆 💰 🛒 📦 ✅ ❌ ❓ 🙈 🙉 🙊 💀 👻 🤡 💩 🐶 🐱 🦁");
 
+/** Sticker packs drawn on the phone: a big emoji with a few words under it. */
+export const PACKS: Array<{ id: string; name: string; icon: string; items: Array<[emoji: string, text: string]> }> = [
+  { id: "urdu", name: "Roman Urdu", icon: "🗣️", items: [["🙏", "Shukriya!"], ["🤩", "Wah wah!"], ["👋", "Salam!"], ["👍", "Jee bilkul"], ["🙅", "Nahi yaar"], ["👌", "Theek hai"], ["😍", "Kya baat hai!"], ["✋", "Ruko zara"], ["🏃", "Aa raha hun"], ["🎉", "Mubarak ho!"], ["🥺", "Maaf karna"], ["🤝", "Pakka!"], ["😂", "Haha pagal"], ["🤔", "Pata nahi"], ["😴", "Neend aa rahi"], ["❤️", "Dil se"]] },
+  { id: "english", name: "English", icon: "💬", items: [["🙏", "Thanks!"], ["😱", "OMG"], ["😂", "LOL"], ["🌙", "Good night"], ["☀️", "Good morning"], ["😍", "Love it"], ["😔", "Sorry"], ["🚗", "On my way"], ["🤝", "Deal!"], ["🎊", "Congrats!"], ["👀", "Seen"], ["💯", "100%"], ["😎", "Cool"], ["🤷", "No idea"], ["🥳", "Party time"], ["😴", "So tired"]] },
+  { id: "shop", name: "Shopping", icon: "🛍️", items: [["🛒", "Order placed"], ["🔥", "Sale!"], ["✅", "Paid"], ["📦", "Delivered"], ["💸", "Price kam karo"], ["💵", "Cash on delivery"], ["❓", "Stock hai?"], ["🙏", "Thanks for order"], ["⭐", "5 stars"], ["🚚", "On the way"], ["🤝", "Final price?"], ["😍", "Mujhe pasand"]] },
+  { id: "eid", name: "Eid & Duas", icon: "🌙", items: [["🌙", "Eid Mubarak"], ["🕌", "Ramadan Mubarak"], ["🤲", "JazakAllah"], ["✨", "MashaAllah"], ["🤲", "InshaAllah"], ["👋", "Assalamualaikum"], ["🤲", "Alhamdulillah"], ["🙏", "Khuda hafiz"], ["🎂", "Happy birthday"], ["💐", "Get well soon"], ["😢", "Allah rehem kare"], ["🥳", "Shadi mubarak"]] },
+];
+
+/** A big emoji with words under it, in white with a dark edge so it reads on any background. */
+export function stickerFromText(emoji: string, text: string): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  const context = canvas.getContext("2d")!;
+  context.font = `${Math.round(SIZE * 0.55)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(emoji, SIZE / 2, SIZE * 0.36);
+  let font = 64;
+  do {
+    context.font = `800 ${font}px system-ui,"Segoe UI",Roboto,sans-serif`;
+    font -= 4;
+  } while (context.measureText(text).width > SIZE - 36 && font > 20);
+  context.textBaseline = "alphabetic";
+  context.lineJoin = "round";
+  context.lineWidth = Math.max(6, font / 5);
+  context.strokeStyle = "#101828";
+  context.strokeText(text, SIZE / 2, SIZE - 36);
+  context.fillStyle = "#ffffff";
+  context.fillText(text, SIZE / 2, SIZE - 36);
+  return toDataUrl(canvas);
+}
+
 const RECENT_KEY = "msgmart:emoji-recent";
 const MINE_KEY = "msgmart:stickers";
 const MAX_MINE = 30;
