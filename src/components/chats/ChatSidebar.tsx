@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreVertical, Search, SquarePen, Trash2, Users, X } from "lucide-react";
+import { MoreVertical, Search, SquarePen, Trash2, UserPlus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,6 +33,8 @@ interface ChatSidebarProps {
   onResetActiveChat: () => void;
   onNewChat: () => void;
   onNewGroup: () => void;
+  /** Opens a chat with someone typed as @username. Resolves with a reason when it cannot. */
+  onStartChat?: (target: string) => Promise<string | void>;
   className?: string;
 }
 
@@ -48,8 +50,12 @@ export function ChatSidebar({
   onResetActiveChat,
   onNewChat,
   onNewGroup,
+  onStartChat,
   className,
 }: ChatSidebarProps) {
+  const [startNote, setStartNote] = useState("");
+  const [starting, setStarting] = useState(false);
+  const typedUsername = /^@[A-Za-z0-9._]{3,24}$/.test(searchQuery.trim()) ? searchQuery.trim().toLowerCase() : "";
   const [menuOpen, setMenuOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const session = useSession();
@@ -182,7 +188,7 @@ export function ChatSidebar({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search or start a new chat"
+            placeholder="Search, or type @username to chat"
             className="h-9 rounded-lg border-0 bg-shade-900 pr-8 pl-8 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/50 focus-visible:ring-0"
           />
           {searchQuery && (
@@ -215,6 +221,27 @@ export function ChatSidebar({
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
+        {typedUsername && onStartChat && (
+          <div className="border-b border-shade-800/60">
+            <button
+              type="button"
+              disabled={starting}
+              onClick={async () => {
+                setStarting(true);
+                setStartNote("");
+                const problem = await onStartChat(typedUsername);
+                setStarting(false);
+                if (problem) setStartNote(problem);
+                else onSearchChange("");
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-shade-900 disabled:opacity-60"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-shade-800 text-brand-400"><UserPlus className="size-5" /></span>
+              <span className="text-sm text-white">Chat with {typedUsername}</span>
+            </button>
+            {startNote && <p role="alert" className="px-4 pb-3 text-xs text-rose-300">{startNote}</p>}
+          </div>
+        )}
         {filteredThreads.length === 0 ? (
           <div className="px-4 py-10 text-center text-xs text-shade-500">No chats match your filter.</div>
         ) : (

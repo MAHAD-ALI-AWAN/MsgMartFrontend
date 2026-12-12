@@ -172,6 +172,7 @@ function ChatsHubContent() {
               onFilterChange={chats.setActiveFilter}
               onSelectThread={chats.selectThread}
               onResetActiveChat={resetActiveChat}
+              onStartChat={chats.startPeerChat}
               onNewChat={() => setCompose("chat")}
               onNewGroup={() => setCompose(ready ? "members" : "chat")}
             />}

@@ -135,6 +135,8 @@ export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, 
   const ready = status === "ready";
   const found = contacts.filter((thread) => matches(thread, query)).sort((a, b) => a.title.localeCompare(b.title));
   const typedNumber = digits(query).length >= 7 && /^[+\d\s-]+$/.test(query.trim()) ? query.trim() : "";
+  /** "@name": someone to find by username. */
+  const typedUsername = /^@[A-Za-z0-9._]{3,24}$/.test(query.trim()) ? query.trim().toLowerCase() : "";
 
   async function startChat(number: string) {
     setBusy(true);
@@ -163,7 +165,7 @@ export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, 
           <NotReady status={status} onLinkDevice={onLinkDevice} />
         ) : (
           <>
-            <SearchBox value={query} onChange={setQuery} placeholder="Search name or number" />
+            <SearchBox value={query} onChange={setQuery} placeholder="Search name, number or @username" />
             <button type="button" className={row} onClick={() => contacts.length ? onStep("members") : setError("Add someone first: a person must accept your messages before joining a group.")}>
               <span className={roundIcon}><Users className="size-5" /></span>
               <span className="text-sm text-white">New group</span>
@@ -194,6 +196,12 @@ export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, 
               </form>
             )}
             {errorLine}
+            {typedUsername && (
+              <button type="button" className={row} disabled={busy} onClick={() => void startChat(typedUsername)}>
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-shade-800 text-brand-400"><UserPlus className="size-5" /></span>
+                <span className="text-sm text-white">Chat with {typedUsername}</span>
+              </button>
+            )}
             {typedNumber && !found.length && (
               <button type="button" className={row} disabled={busy} onClick={() => void startChat(typedNumber)}>
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-shade-800 text-brand-400"><Phone className="size-5" /></span>
@@ -201,8 +209,8 @@ export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, 
               </button>
             )}
             <p className="px-4 pt-4 pb-1 text-xs font-medium text-brand-400">Contacts on MsgMart</p>
-            {found.length === 0 && !typedNumber && (
-              <p className="px-4 py-3 text-xs text-shade-500">{query ? "No contacts match. Type a full number to chat with it." : "People who accept your messages show here."}</p>
+            {found.length === 0 && !typedNumber && !typedUsername && (
+              <p className="px-4 py-3 text-xs text-shade-500">{query ? "No contacts match. Type a full number, or @username, to chat with someone." : "People who accept your messages show here."}</p>
             )}
             {found.map((thread) => (
               <ContactRow
@@ -242,7 +250,7 @@ export function ComposePanel({ step, onStep, onClose, status, contacts, onOpen, 
               ))}
             </div>
           )}
-          <SearchBox value={query} onChange={setQuery} placeholder="Search name or number" />
+          <SearchBox value={query} onChange={setQuery} placeholder="Search name, number or @username" />
           <div className="flex-1 pb-24">
             {found.length === 0 && <p className="px-4 py-3 text-xs text-shade-500">{contacts.length ? "No contacts match." : "Add someone first: a person must accept your messages before joining a group."}</p>}
             {found.map((thread) => (
