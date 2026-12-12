@@ -33,7 +33,7 @@ export function ForwardDialog({ open, chats, onPick, onClose }: {
           {chats.map((thread) => (
             <button key={thread.id} type="button" className={row} onClick={() => onPick(thread)}>
               <ThreadAvatar className="size-8" initials={thread.avatarInitials} image={thread.avatar} />
-              <span className="truncate">{thread.title}</span>
+              <span className="break-words">{thread.title}</span>
             </button>
           ))}
         </div>
@@ -42,10 +42,8 @@ export function ForwardDialog({ open, chats, onPick, onClose }: {
   );
 }
 
-/** Group info, like WhatsApp's: icon, name, members, and leaving. */
-export function GroupInfo({ open, onClose, thread, myId, contacts, onChange, onDelete }: {
-  open: boolean;
-  onClose: () => void;
+/** Group part of the info screen, like WhatsApp's: icon, name, members, and leaving. */
+export function GroupInfo({ thread, myId, contacts, onChange, onDelete }: {
   thread: ChatThreadItem;
   myId: number;
   contacts: ChatThreadItem[];
@@ -66,15 +64,10 @@ export function GroupInfo({ open, onClose, thread, myId, contacts, onChange, onD
     onChange(...args).catch((problem: Error) => setError(problem.message));
   };
 
-  if (open && reporting !== null) return <ReportDialog kind="user" targetId={reporting} onClose={() => setReporting(null)} />;
-
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className={dialogClass}>
-        <DialogHeader className="sr-only">
-          <DialogTitle>Group info</DialogTitle>
-          <DialogDescription>Messages are encrypted separately for each member.</DialogDescription>
-        </DialogHeader>
+    <>
+      {reporting !== null && <ReportDialog kind="user" targetId={reporting} onClose={() => setReporting(null)} />}
+      <div className="flex flex-col gap-2 px-4 pb-3">
         <div className="flex flex-col items-center gap-2 text-center">
           <label className={admin ? "group relative cursor-pointer" : "relative"} title={admin ? "Change group icon" : undefined}>
             <ThreadAvatar className="size-24" initials={thread.avatarInitials} image={thread.avatar} />
@@ -111,7 +104,7 @@ export function GroupInfo({ open, onClose, thread, myId, contacts, onChange, onD
             </form>
           ) : (
             <p className="flex items-center gap-2 text-lg font-semibold text-white">
-              <span className="truncate">{thread.title}</span>
+              <span className="break-words">{thread.title}</span>
               {admin && (
                 <button type="button" aria-label="Change group name" onClick={() => { setName(thread.title); setRenaming(true); }} className="text-shade-400 hover:text-white">
                   <Pencil className="size-4" />
@@ -163,8 +156,8 @@ export function GroupInfo({ open, onClose, thread, myId, contacts, onChange, onD
           <Trash2 className="size-4" />
           Delete group
         </button>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </>
   );
 }
 

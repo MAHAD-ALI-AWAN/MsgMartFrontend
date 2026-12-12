@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { ChatThreadItem } from "@/data/chats";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -19,8 +18,10 @@ interface ChatConversationProps {
   onPhotoSearch: (file: File) => void;
   onBack: () => void;
   onReset: () => void;
-  loadSecurityCode: () => Promise<string>;
   onDecide: (action: "accept" | "block" | "unblock") => void;
+  /** The text searched for in this chat, once a search is open. */
+  search?: string;
+  onSearchChange: (text: string | null) => void;
   /** Only for chats with people. */
   peer?: {
     statusLine: string;
@@ -29,12 +30,8 @@ interface ChatConversationProps {
     onCancelReply: () => void;
     editing: boolean;
     onCancelEdit: () => void;
-    onToggle: (key: "pinned" | "muted" | "archived") => void;
-    onGroupInfo?: () => void;
-    onGroupOrder?: () => void;
-    onTimer: (seconds: number) => void;
-    onBlock?: () => void;
-    onDeleteGroup?: () => void;
+    /** Opens the contact or group info screen. */
+    onInfo?: () => void;
     onFile: (file: File) => void;
     onCall?: (video: boolean) => void;
   };
@@ -52,15 +49,12 @@ export function ChatConversation({
   onPhotoSearch,
   onBack,
   onReset,
-  loadSecurityCode,
   onDecide,
+  search: query,
+  onSearchChange,
   peer,
   className,
 }: ChatConversationProps) {
-  // The search belongs to the chat it was opened in.
-  const [search, setSearch] = useState<{ id: string; text: string } | null>(null);
-  const query = search?.id === thread.id ? search.text : undefined;
-
   return (
     <section
       data-area="conversation"
@@ -75,26 +69,16 @@ export function ChatConversation({
         isAiTyping={isAiTyping}
         onBack={onBack}
         onReset={onReset}
-        loadSecurityCode={loadSecurityCode}
         statusLine={peer?.statusLine}
         onCall={peer?.onCall}
-        menu={
-          peer && {
-            onSearch: () => setSearch({ id: thread.id, text: "" }),
-            onToggle: peer.onToggle,
-            onGroupInfo: peer.onGroupInfo,
-            onGroupOrder: peer.onGroupOrder,
-            onTimer: peer.onTimer,
-            onBlock: peer.onBlock,
-            onDeleteGroup: peer.onDeleteGroup,
-          }
-        }
+        onInfo={peer?.onInfo}
+        onSearch={peer ? () => onSearchChange("") : undefined}
       />
 
       {query !== undefined && (
         <div className="flex shrink-0 items-center gap-2 border-b border-shade-800 bg-shade-900 px-3 py-2">
-          <Input autoFocus value={query} onChange={(event) => setSearch({ id: thread.id, text: event.target.value })} placeholder="Search in this chat" aria-label="Search in this chat" className="h-8 border-shade-800 bg-shade-950 text-xs text-white" />
-          <Button type="button" variant="ghost" size="xs" onClick={() => setSearch(null)} className="text-shade-400">
+          <Input autoFocus value={query} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search in this chat" aria-label="Search in this chat" className="h-8 border-shade-800 bg-shade-950 text-xs text-white" />
+          <Button type="button" variant="ghost" size="xs" onClick={() => onSearchChange(null)} className="text-shade-400">
             Close
           </Button>
         </div>

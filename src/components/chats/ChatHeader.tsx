@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, BadgeCheck, Phone, RotateCcw, Sparkles, Video } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Phone, RotateCcw, Search, Sparkles, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,8 +13,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ChatThreadItem } from "@/data/chats";
-import { ChatMenu, type ChatMenuProps } from "./ChatMenu";
-import { SecurityCode } from "./SecurityCode";
 import { ThreadAvatar } from "./ThreadAvatar";
 
 interface ChatHeaderProps {
@@ -22,12 +20,13 @@ interface ChatHeaderProps {
   isAiTyping: boolean;
   onBack: () => void;
   onReset: () => void;
-  loadSecurityCode: () => Promise<string>;
   /** Presence or typing line for a chat with a person. */
   statusLine?: string;
   onCall?: (video: boolean) => void;
-  /** For chats with people. */
-  menu?: ChatMenuProps;
+  /** Opens search inside this chat. */
+  onSearch?: () => void;
+  /** Opens the contact or group info, where the chat's settings live. */
+  onInfo?: () => void;
 }
 
 export function ChatHeader({
@@ -35,13 +34,12 @@ export function ChatHeader({
   isAiTyping,
   onBack,
   onReset,
-  loadSecurityCode,
   statusLine,
   onCall,
-  menu,
+  onSearch,
+  onInfo,
 }: ChatHeaderProps) {
   const [resetOpen, setResetOpen] = useState(false);
-  const [codeOpen, setCodeOpen] = useState(false);
   const typing = thread.isAi && isAiTyping;
 
   return (
@@ -50,14 +48,25 @@ export function ChatHeader({
         <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label="Back to chats" className="size-9 shrink-0 text-shade-300 hover:bg-shade-800 md:hidden">
           <ArrowLeft className="size-5" />
         </Button>
-        <ThreadAvatar className="size-10" initials={thread.avatarInitials} image={thread.avatar} isAi={thread.isAi} online={thread.online} badgeRing="ring-shade-900" />
-        <div className="min-w-0">
-          <div className="flex items-center gap-1"><p className="truncate text-[15px] font-semibold text-white">{thread.title}</p>{thread.isAi && <BadgeCheck className="size-4 shrink-0 text-brand-400" />}</div>
-          <p className="truncate text-xs text-shade-400">
-            {thread.category === "people" ? <span className={statusLine === "online" || statusLine === "typing..." ? "text-brand-400" : undefined}>{statusLine}</span> : typing ? <span className="text-brand-400">typing...</span> : thread.online ? <span className="text-brand-400">{thread.lastSeen}</span> : thread.lastSeen}
-            {thread.subtitle && <><span className="text-shade-600"> · </span>{thread.subtitle}</>}
-          </p>
-        </div>
+        {(() => {
+          const body = (
+            <>
+              <ThreadAvatar className="size-10 shrink-0" initials={thread.avatarInitials} image={thread.avatar} isAi={thread.isAi} online={thread.online} badgeRing="ring-shade-900" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1"><p className="line-clamp-2 text-[15px] leading-tight font-semibold break-words text-white">{thread.title}</p>{thread.isAi && <BadgeCheck className="size-4 shrink-0 text-brand-400" />}</div>
+                <p className="truncate text-xs text-shade-400">
+                  {thread.category === "people" ? <span className={statusLine === "online" || statusLine === "typing..." ? "text-brand-400" : undefined}>{statusLine}</span> : typing ? <span className="text-brand-400">typing...</span> : thread.online ? <span className="text-brand-400">{thread.lastSeen}</span> : thread.lastSeen}
+                  {thread.subtitle && <><span className="text-shade-600"> · </span>{thread.subtitle}</>}
+                </p>
+              </div>
+            </>
+          );
+          return onInfo ? (
+            <button type="button" onClick={onInfo} aria-label={`Info for ${thread.title}`} className="flex min-w-0 flex-1 items-center gap-1.5 text-left sm:gap-3">{body}</button>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">{body}</div>
+          );
+        })()}
       </div>
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {thread.isAi && (
@@ -75,9 +84,12 @@ export function ChatHeader({
             </Button>
           </>
         )}
-        {menu ? (
-          <ChatMenu thread={thread} {...menu} onReset={() => setResetOpen(true)} onSecurityCode={thread.peerId ? () => setCodeOpen(true) : undefined} />
-        ) : (
+        {onSearch && (
+          <Button type="button" variant="ghost" size="icon" onClick={onSearch} aria-label="Search in chat" title="Search in chat" className="size-8 text-shade-300 hover:text-brand-300">
+            <Search className="size-4" />
+          </Button>
+        )}
+        {!onInfo && !onSearch && (
           <Button
             type="button"
             variant="ghost"
@@ -90,7 +102,6 @@ export function ChatHeader({
         )}
       </div>
 
-      {codeOpen && <SecurityCode key={thread.id} load={loadSecurityCode} name={thread.title} onClose={() => setCodeOpen(false)} />}
 
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
         <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">

@@ -15,6 +15,7 @@ import { ToolsPanel } from "@/components/chats/ToolsPanel";
 import { GroupOrder, GroupPicker } from "@/components/store/GroupOrder";
 import { StoreChat, storeChatKey } from "@/components/store/StoreChat";
 import { useMessaging } from "@/components/messaging/MessagingProvider";
+import { ContactInfo } from "@/components/chats/ContactInfo";
 import { DeleteGroupDialog, ForwardDialog, GroupInfo } from "@/components/chats/PickDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChats } from "@/hooks/use-chats";
@@ -46,6 +47,8 @@ function ChatsHubContent() {
   const { peer, activeThread } = chats;
   const person = activeThread.peerId && !activeThread.request ? activeThread : undefined;
   const [infoFor, setInfoFor] = useState("");
+  // The search belongs to the chat it was opened in.
+  const [search, setSearch] = useState<{ id: string; text: string } | null>(null);
   const [deletingId, setDeletingId] = useState("");
   /** The group whose shared cart is open, or the choice of one. */
   const [orderFor, setOrderFor] = useState("");
@@ -69,7 +72,8 @@ function ChatsHubContent() {
   const { mobileShowChat, setMobileShowChat } = chats;
   useEffect(() => {
     const back = (event: Event) => {
-      if (mobileShowChat) setMobileShowChat(false);
+      if (infoFor) setInfoFor("");
+      else if (mobileShowChat) setMobileShowChat(false);
       else if (compose) setCompose(null);
       else if (tab !== "chats") setTab("chats");
       else return;
@@ -77,7 +81,7 @@ function ChatsHubContent() {
     };
     window.addEventListener("msgmart:back", back);
     return () => window.removeEventListener("msgmart:back", back);
-  }, [mobileShowChat, setMobileShowChat, compose, tab]);
+  }, [infoFor, mobileShowChat, setMobileShowChat, compose, tab]);
 
   const openChat = (threadId: string) => {
     setTab("chats");
@@ -194,8 +198,9 @@ function ChatsHubContent() {
               onQuickReply={chats.sendTextToActiveThread}
               onPhotoSearch={(file) => void chats.searchByPhoto(file)}
               onBack={() => chats.setMobileShowChat(false)}
+              search={search?.id === activeThread.id ? search.text : undefined}
+              onSearchChange={(text) => setSearch(text === null ? null : { id: activeThread.id, text })}
               onReset={resetActiveChat}
-              loadSecurityCode={() => peer.secure.securityCode(activeThread.peerId!)}
               peer={
                 isPeople(activeThread)
                   ? {
@@ -205,12 +210,7 @@ function ChatsHubContent() {
                       onCancelReply: peer.cancelReply,
                       editing: Boolean(peer.editingId),
                       onCancelEdit: chats.cancelEdit,
-                      onToggle: (key) => chats.toggleThread(activeThread.id, key),
-                      onGroupInfo: activeThread.groupId ? () => setInfoFor(activeThread.id) : undefined,
-                      onGroupOrder: activeThread.groupId && !activeThread.left ? () => setOrderFor(activeThread.id) : undefined,
-                      onDeleteGroup: activeThread.groupId ? () => setDeletingId(activeThread.id) : undefined,
-                      onTimer: (seconds) => peer.setTimer(activeThread, seconds),
-                      onBlock: person && !activeThread.blocked ? () => void chats.decideRequest(activeThread, "block") : undefined,
+                      onInfo: activeThread.peerId || activeThread.groupId ? () => setInfoFor(activeThread.id) : undefined,
                       onFile: (file) => void peer.sendFile(activeThread, file),
                       onCall:
                         ready && !activeThread.request && !activeThread.left && !activeThread.blocked
@@ -248,18 +248,53 @@ function ChatsHubContent() {
 
         {ordering && <GroupOrder key={`order-${ordering.id}`} thread={ordering} canTell={ready} onClose={() => setOrderFor("")} onTell={(text) => void peer.sendText(ordering, text)} />}
 
-        {activeThread.groupId && (
-          <GroupInfo
-            open={infoFor === activeThread.id}
-            onClose={() => setInfoFor("")}
+        {(activeThread.peerId || activeThread.groupId) && infoFor === activeThread.id && (
+          <ContactInfo
             thread={activeThread}
-            myId={peer.secure.myId}
-            contacts={peer.contacts}
-            onChange={(action, extra) => peer.changeGroup(activeThread.groupId!, action, extra)}
-            onDelete={() => {
+            onClose={() => setInfoFor("")}
+            onSearch={() => {
               setInfoFor("");
-              setDeletingId(activeThread.id);
+              setSearch({ id: activeThread.id, text: "" });
             }}
+            onToggle={(key) => chats.toggleThread(activeThread.id, key)}
+            onTimer={(seconds) => peer.setTimer(activeThread, seconds)}
+            onBlock={() => void chats.decideRequest(activeThread, "block")}
+            onUnblock={() => void chats.decideRequest(activeThread, "unblock")}
+            onReset={() => {
+              setInfoFor("");
+              chats.resetThread(activeThread.id);
+            }}
+            onCall={
+              ready && !activeThread.request && !activeThread.left && !activeThread.blocked
+                ? (video) => {
+                    setInfoFor("");
+                    peer.startCall(activeThread, video);
+                  }
+                : undefined
+            }
+            onGroupOrder={
+              activeThread.groupId && !activeThread.left
+                ? () => {
+                    setInfoFor("");
+                    setOrderFor(activeThread.id);
+                  }
+                : undefined
+            }
+            group={
+              activeThread.groupId ? (
+                <GroupInfo
+                  thread={activeThread}
+                  myId={peer.secure.myId}
+                  contacts={peer.contacts}
+                  onChange={(action, extra) => peer.changeGroup(activeThread.groupId!, action, extra)}
+                  onDelete={() => {
+                    setInfoFor("");
+                    setDeletingId(activeThread.id);
+                  }}
+                />
+              ) : undefined
+            }
+            loadSecurityCode={() => peer.secure.securityCode(activeThread.peerId!)}
           />
         )}
 
