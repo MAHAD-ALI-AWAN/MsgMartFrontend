@@ -87,6 +87,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- QR scan and photos -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The latest pictures and videos in the chat camera -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <!-- Voice notes, voice search and calls -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

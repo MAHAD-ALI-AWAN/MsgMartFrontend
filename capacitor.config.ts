@@ -8,7 +8,11 @@ const config: CapacitorConfig = {
   backgroundColor: "#0d1326",
   android: { allowMixedContent: false },
   // Without this a notification that arrives while the app is open is not shown at all.
-  plugins: { PushNotifications: { presentationOptions: ["badge", "sound", "alert"] } },
+  plugins: {
+    PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
+    // The chat camera shows the latest pictures of the whole phone, like WhatsApp.
+    Media: { androidGalleryMode: true },
+  },
 };
 
 export default config;

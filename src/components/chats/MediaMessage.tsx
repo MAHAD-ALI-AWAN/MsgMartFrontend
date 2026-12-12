@@ -134,7 +134,16 @@ export function MediaMessage({ media }: { media: MediaInfo }) {
 
   if (current?.error) return <p className="mb-1 text-xs opacity-70">{current.error}</p>;
   const url = current?.url;
+  const kind = mediaKind(media.mime);
   if (!url) {
+    // A picture or video holds its place at once, so the chat does not jump when it arrives.
+    if ((kind === "image" || kind === "video") && !isStickerName(media.name)) {
+      return (
+        <div role="status" aria-label={`Loading ${media.name}`} className="mb-1 flex h-52 w-60 max-w-full items-center justify-center rounded-lg bg-black/25">
+          <Loader2 className="size-6 animate-spin opacity-70" />
+        </div>
+      );
+    }
     return (
       <p className="mb-1 flex items-center gap-2 text-xs opacity-70">
         <Loader2 className="size-3.5 animate-spin" />
@@ -143,14 +152,13 @@ export function MediaMessage({ media }: { media: MediaInfo }) {
     );
   }
 
-  const kind = mediaKind(media.mime);
   if (kind === "image" && isStickerName(media.name)) return <Sticker url={url} gif={media.mime === "image/gif"} />;
   if (kind === "image") {
     return (
       <a href={url} download={media.name} className="mb-1 block" aria-label={`Save ${media.name}`}>
         {/* A local blob, which the Next image optimiser cannot read. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt={media.name} className="max-h-72 w-full rounded-lg object-contain" />
+        <img src={url} alt={media.name} className="max-h-72 w-full animate-in rounded-lg object-contain duration-200 fade-in" />
       </a>
     );
   }

@@ -206,6 +206,8 @@ function ChatsHubContent() {
                   ? {
                       statusLine: peer.statusLine,
                       uploadNote: peer.uploadNote,
+                      sending: peer.sending,
+                      onCancelSending: peer.cancelSending,
                       replyText: peer.replyText,
                       onCancelReply: peer.cancelReply,
                       editing: Boolean(peer.editingId),

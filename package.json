@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@capacitor-community/media": "^9.1.0",
     "@matrix-org/matrix-sdk-crypto-wasm": "^19.1.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

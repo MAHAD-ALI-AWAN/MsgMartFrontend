@@ -5,6 +5,8 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageComposer } from "./MessageComposer";
 import { MessageList } from "./MessageList";
 import { QuickReplies } from "./QuickReplies";
+import { SendingBubble } from "./SendingBubble";
+import type { SendingFile } from "@/hooks/use-peer-chat";
 import { Button } from "@/components/ui/button";
 
 interface ChatConversationProps {
@@ -26,6 +28,9 @@ interface ChatConversationProps {
   peer?: {
     statusLine: string;
     uploadNote: string;
+    /** Files on their way, each with a circle for how much has gone. */
+    sending?: SendingFile[];
+    onCancelSending?: (id: string) => void;
     replyText?: string;
     onCancelReply: () => void;
     editing: boolean;
@@ -91,6 +96,12 @@ export function ChatConversation({
         onSendText={onQuickReply}
         search={query}
       />
+
+      {peer?.sending?.length ? (
+        <div className="flex shrink-0 flex-col items-end gap-1.5 px-3 pb-2">
+          {peer.sending.map((item) => <SendingBubble key={item.id} item={item} onCancel={() => peer.onCancelSending?.(item.id)} />)}
+        </div>
+      ) : null}
 
       <QuickReplies replies={thread.quickReplies} onSelect={onQuickReply} />
 

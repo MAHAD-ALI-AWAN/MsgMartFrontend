@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Pause, Paperclip, Send, Trash2 } from "lucide-react";
+import { Camera, Mic, Pause, Paperclip, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CameraSheet } from "./CameraSheet";
 
 const plain = "size-9 shrink-0 rounded-full text-shade-400 hover:bg-shade-800 hover:text-brand-300";
 
@@ -11,6 +12,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 /** Attach a file or record a voice note, with a recording bar like a messenger's. */
 export function Attachments({ onFile }: { onFile: (file: File) => void }) {
   const picker = useRef<HTMLInputElement>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const send = useRef(true);
   const [recording, setRecording] = useState(false);
@@ -109,9 +111,14 @@ export function Attachments({ onFile }: { onFile: (file: File) => void }) {
       <Button type="button" variant="ghost" size="icon" onClick={() => picker.current?.click()} aria-label="Attach a file" className={plain}>
         <Paperclip className="size-4" />
       </Button>
+      <Button type="button" variant="ghost" size="icon" onClick={() => setCameraOpen(true)} aria-label="Take a photo" className={plain}>
+        <Camera className="size-4" />
+      </Button>
       <Button type="button" variant="ghost" size="icon" onClick={start} aria-label="Record a voice note" title={error || undefined} className={plain}>
         <Mic className="size-4" />
       </Button>
+
+      {cameraOpen && <CameraSheet onFile={onFile} onClose={() => setCameraOpen(false)} />}
 
       {recording && (
         <div role="group" aria-label="Recording a voice note" className="absolute inset-0 z-20 flex items-center gap-3 bg-shade-900 px-3">

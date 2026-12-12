@@ -10,7 +10,19 @@ import { askMart, mentionsMart } from "@/lib/mart";
 import { toSearchImage } from "@/lib/photo";
 import { verdict } from "@/lib/verdict";
 import { aiTool } from "@/lib/ai-tool";
+import { isStickerName } from "@/lib/stickers";
 import { toWav } from "@/lib/wav";
+
+/** A file being sent: its picture or name, and how much has gone. */
+export interface SendingFile {
+  id: string;
+  threadId: string;
+  name: string;
+  mime: string;
+  preview?: string;
+  progress: number;
+  failed: boolean;
+}
 import { nowTime } from "@/lib/time";
 
 const PRESENCE_MS = 15 * 1000;
@@ -158,6 +170,9 @@ export function usePeerChat(options: {
   const editingId = editing && editing.threadId === activeThread?.id ? editing.id : undefined;
   /** Why an upload, edit or delete did not work, shown only in its own chat. */
   const [note, setNote] = useState<{ threadId: string; text: string } | null>(null);
+  /** Files on their way out: shown at once with a circle, like WhatsApp. */
+  const [sending, setSending] = useState<SendingFile[]>([]);
+  const aborts = useRef(new Map<string, AbortController>());
 
   /** Encrypts on this device; the server only ever sees ciphertext. */
   async function deliver(thread: ChatThreadItem, message: Outgoing, id = newMessageId()) {
@@ -221,12 +236,27 @@ export function usePeerChat(options: {
   }
 
   async function upload(thread: ChatThreadItem, file: File, message: Omit<Outgoing, "media">) {
-    setNote({ threadId: thread.id, text: `Encrypting and sending ${file.name}...` });
+    const id = newMessageId();
+    const canShow = /^(image|video)\//.test(file.type) && !isStickerName(file.name);
+    const preview = canShow ? URL.createObjectURL(file) : undefined;
+    const controller = new AbortController();
+    aborts.current.set(id, controller);
+    setSending((list) => [...list, { id, threadId: thread.id, name: file.name, mime: file.type, preview, progress: 0, failed: false }]);
+    const drop = () => {
+      aborts.current.delete(id);
+      setSending((list) => list.filter((item) => item.id !== id));
+      if (preview) URL.revokeObjectURL(preview);
+    };
     try {
-      const media = await uploadMedia(secure.userKey, mediaTarget(thread), file);
-      setNote(null);
+      const media = await uploadMedia(secure.userKey, mediaTarget(thread), file, {
+        signal: controller.signal,
+        onProgress: (progress) => setSending((list) => list.map((item) => (item.id === id ? { ...item, progress } : item))),
+      });
       await deliver(thread, { ...message, media });
+      drop();
     } catch (error) {
+      drop();
+      if (error instanceof DOMException && error.name === "AbortError") return;
       setNote({ threadId: thread.id, text: error instanceof Error ? error.message : "The file could not be sent." });
     }
   }
@@ -403,6 +433,8 @@ export function usePeerChat(options: {
       setEditing({ threadId: activeThread.id, id: message.id });
     },
     cancelEdit: () => setEditing(null),
+    sending: sending.filter((item) => item.threadId === activeThread?.id),
+    cancelSending: (id: string) => aborts.current.get(id)?.abort(),
     uploadNote: [note, martNote].find((item) => item && item.threadId === activeThread?.id)?.text ?? "",
     statusLine: groupLine ?? (typing ? "typing..." : (presence?.peerId === peerId && presence?.text) || "End-to-end encrypted"),
     typing,
