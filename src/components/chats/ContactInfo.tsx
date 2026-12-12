@@ -2,7 +2,7 @@
 
 // Contact info for a chat with one person, like WhatsApp's: photo, name, number, shared media and settings.
 import { useEffect, useState, type ReactNode } from "react";
-import { Archive, ArrowLeft, Ban, BellOff, FileText, Flag, Loader2, Lock, Phone, Pin, RotateCcw, Search, ShoppingCart, Timer, Video } from "lucide-react";
+import { Archive, ArrowLeft, Ban, BellOff, ChevronRight, Download, FileText, Flag, Loader2, Lock, Phone, Pin, Play, RotateCcw, Search, ShoppingCart, Timer, Video, X } from "lucide-react";
 import { ReportDialog } from "@/components/ReportDialog";
 import { Button } from "@/components/ui/button";
 import type { ChatThreadItem } from "@/data/chats";
@@ -18,7 +18,9 @@ import { ThreadAvatar } from "./ThreadAvatar";
 const row = "flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-shade-200 hover:bg-shade-900";
 
 /** One picture or video in the grid; opening it saves the decrypted file. */
-function Thumb({ media }: { media: MediaInfo }) {
+type Open = (media: MediaInfo, url: string) => void;
+
+function Thumb({ media, onOpen, className = "" }: { media: MediaInfo; onOpen: Open; className?: string }) {
   const userKey = userKeyOf(useSession());
   const [result, setResult] = useState<{ id: string; url?: string } | null>(null);
   const current = result?.id === media.mediaId ? result : null;
@@ -42,21 +44,112 @@ function Thumb({ media }: { media: MediaInfo }) {
   }, [media.mediaId, userKey]);
 
   const url = current?.url;
+  const video = mediaKind(media.mime) === "video";
   return (
-    <div className="aspect-square overflow-hidden rounded-lg bg-shade-900">
+    <div className={`aspect-square overflow-hidden rounded-lg bg-shade-900 ${className}`}>
       {!current ? (
         <span className="flex size-full items-center justify-center"><Loader2 className="size-4 animate-spin text-shade-500" /></span>
       ) : !url ? (
         <span className="flex size-full items-center justify-center p-1 text-center text-[10px] text-shade-500">Unavailable</span>
-      ) : mediaKind(media.mime) === "video" ? (
-        <video src={url} controls playsInline className="size-full object-cover" />
       ) : (
-        <a href={url} download={media.name} aria-label={`Save ${media.name}`}>
-          {/* A local blob, which the Next image optimiser cannot read. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt={media.name} className="size-full object-cover" />
-        </a>
+        <button type="button" onClick={() => onOpen(media, url)} aria-label={`Open ${media.name}`} className="relative block size-full">
+          {video ? (
+            <video src={url} muted playsInline preload="metadata" className="size-full object-cover" />
+          ) : (
+            // A local blob, which the Next image optimiser cannot read.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url} alt={media.name} className="size-full object-cover" />
+          )}
+          {video && <span className="absolute inset-0 flex items-center justify-center bg-black/25"><Play className="size-6 fill-white text-white" /></span>}
+        </button>
       )}
+    </div>
+  );
+}
+
+/** Full-screen look at one picture or video, with a save button. */
+function Viewer({ media, url, onClose }: { media: MediaInfo; url: string; onClose: () => void }) {
+  return (
+    <div role="dialog" aria-label={media.name} className="fixed inset-0 z-[60] flex flex-col bg-black">
+      <div className="flex h-14 items-center justify-between px-2">
+        <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="size-9 text-white hover:bg-white/10"><X className="size-5" /></Button>
+        <a href={url} download={media.name} aria-label={`Save ${media.name}`} className="flex size-9 items-center justify-center rounded-md text-white hover:bg-white/10"><Download className="size-5" /></a>
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center p-2">
+        {mediaKind(media.mime) === "video" ? (
+          <video src={url} controls autoPlay playsInline className="max-h-full max-w-full" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt={media.name} className="max-h-full max-w-full object-contain" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Every picture, video and file of the chat, in two tabs like WhatsApp. */
+function AllMedia({ visual, files, onOpen, onClose }: { visual: MediaInfo[]; files: MediaInfo[]; onOpen: Open; onClose: () => void }) {
+  const [tab, setTab] = useState<"media" | "files">(visual.length || !files.length ? "media" : "files");
+  const tabs = [["media", `Media · ${visual.length}`], ["files", `Files · ${files.length}`]] as const;
+  return (
+    <div role="dialog" aria-label="Media and files" className="fixed inset-0 z-50 overflow-y-auto bg-shade-950 text-shade-100">
+      <div className="mx-auto flex min-h-full max-w-lg flex-col">
+        <header className="sticky top-0 z-10 border-b border-shade-800 bg-shade-950">
+          <div className="flex h-14 items-center gap-2 px-2">
+            <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Back" className="size-9 text-shade-300 hover:bg-shade-800"><ArrowLeft className="size-5" /></Button>
+            <h2 className="text-base font-semibold text-white">Media and files</h2>
+          </div>
+          <div className="flex">
+            {tabs.map(([key, label]) => (
+              <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={tab === key}
+                className={`flex-1 border-b-2 py-2 text-sm ${tab === key ? "border-white font-medium text-white" : "border-transparent text-shade-400"}`}>{label}</button>
+            ))}
+          </div>
+        </header>
+        {tab === "media" ? (
+          visual.length ? (
+            <div className="grid grid-cols-3 gap-1 p-1">{visual.map((media) => <Thumb key={media.mediaId} media={media} onOpen={onOpen} className="rounded-none" />)}</div>
+          ) : <p className="p-6 text-center text-sm text-shade-500">No photos or videos yet.</p>
+        ) : files.length ? (
+          <ul className="space-y-1 p-3">
+            {files.map((media) => (
+              <li key={media.mediaId} className="flex items-center gap-2 rounded-lg bg-shade-900 p-3 text-sm">
+                <FileText className="size-5 shrink-0 text-shade-400" />
+                <span className="min-w-0 flex-1 truncate">{media.name}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="p-6 text-center text-sm text-shade-500">No files yet.</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Bottom sheet for picking how long new messages last. */
+function TimerSheet({ value, onPick, onClose }: { value: number; onPick: (seconds: number) => void; onClose: () => void }) {
+  return (
+    <div role="dialog" aria-label="Disappearing messages" className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={onClose}>
+      <div className="mx-auto w-full max-w-lg rounded-t-2xl bg-shade-900 pb-4" onClick={(event) => event.stopPropagation()}>
+        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-shade-700" />
+        <h3 className="px-5 pt-4 text-base font-semibold text-white">Disappearing messages</h3>
+        <p className="px-5 pt-1 pb-3 text-xs text-shade-400">New messages in this chat will disappear after the time you choose. Messages already sent stay as they are.</p>
+        <ul>
+          {TIMER_CHOICES.map((choice) => {
+            const on = choice.seconds === value;
+            return (
+              <li key={choice.seconds}>
+                <button type="button" role="radio" aria-checked={on} onClick={() => { onPick(choice.seconds); onClose(); }}
+                  className="flex w-full items-center gap-3 px-5 py-3 text-left text-sm text-shade-100 hover:bg-shade-800">
+                  <span className={`flex size-5 items-center justify-center rounded-full border-2 ${on ? "border-emerald-400" : "border-shade-600"}`}>
+                    {on && <span className="size-2.5 rounded-full bg-emerald-400" />}
+                  </span>
+                  <span className={on ? "font-medium text-white" : ""}>{choice.label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -79,6 +172,10 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
 }) {
   const [code, setCode] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [allMedia, setAllMedia] = useState(false);
+  const [timerSheet, setTimerSheet] = useState(false);
+  const [viewing, setViewing] = useState<{ media: MediaInfo; url: string } | null>(null);
+  const open: Open = (media, url) => setViewing({ media, url });
 
   const shared = thread.messages.flatMap((message) => (message.media && !message.deleted ? [message.media] : []));
   const visual = shared.filter((media) => ["image", "video"].includes(mediaKind(media.mime)) && !isStickerName(media.name));
@@ -113,23 +210,28 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
 
         {group && <section className="border-t border-shade-800 pt-3">{group}</section>}
 
-        <section className="border-t border-shade-800 px-4 py-3">
-          <p className="mb-2 text-xs font-medium text-shade-400">Media and files · {shared.length}</p>
-          {shared.length === 0 && <p className="text-sm text-shade-500">Photos, videos and files you share will show here.</p>}
+        <section className="border-t border-shade-800 py-3">
+          <button type="button" disabled={shared.length === 0} onClick={() => setAllMedia(true)} className="flex w-full items-center px-4 pb-2 text-left text-sm text-shade-200 disabled:cursor-default">
+            <span className="font-medium">Media and files</span>
+            <span className="ml-auto flex items-center gap-1 text-xs text-shade-400">{shared.length}{shared.length > 0 && <ChevronRight className="size-4" />}</span>
+          </button>
+          {shared.length === 0 && <p className="px-4 text-sm text-shade-500">Photos, videos and files you share will show here.</p>}
           {visual.length > 0 && (
-            <div className="grid grid-cols-3 gap-1.5">
-              {visual.map((media) => <Thumb key={media.mediaId} media={media} />)}
+            <div className="flex gap-1.5 overflow-x-auto px-4 pb-1">
+              {visual.slice(0, 8).map((media) => <Thumb key={media.mediaId} media={media} onOpen={open} className="size-24 shrink-0" />)}
+              {visual.length > 8 && (
+                <button type="button" onClick={() => setAllMedia(true)} className="flex size-24 shrink-0 flex-col items-center justify-center rounded-lg bg-shade-900 text-xs text-shade-300">
+                  <ChevronRight className="size-5" /> {visual.length - 8} more
+                </button>
+              )}
             </div>
           )}
           {files.length > 0 && (
-            <ul className="mt-2 space-y-1">
-              {files.map((media) => (
-                <li key={media.mediaId} className="flex items-center gap-2 rounded-lg bg-shade-900 p-2 text-xs">
-                  <FileText className="size-4 shrink-0 text-shade-400" />
-                  <span className="min-w-0 flex-1 truncate">{media.name}</span>
-                </li>
-              ))}
-            </ul>
+            <button type="button" onClick={() => { setAllMedia(true); }} className="mx-4 mt-2 flex w-[calc(100%-2rem)] items-center gap-2 rounded-lg bg-shade-900 p-2 text-left text-xs text-shade-200">
+              <FileText className="size-4 shrink-0 text-shade-400" />
+              <span className="min-w-0 flex-1 truncate">{files.length === 1 ? files[0].name : `${files.length} files`}</span>
+              <ChevronRight className="size-4 text-shade-500" />
+            </button>
           )}
         </section>
 
@@ -151,20 +253,14 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
           <button type="button" className={row} onClick={() => onToggle("archived")}>
             <Archive className="size-4" /> {thread.archived ? "Unarchive chat" : "Archive chat"}
           </button>
-          <label className={row}>
+          <button type="button" className={row} onClick={() => setTimerSheet(true)}>
             <Timer className="size-4" />
             Disappearing messages
-            <select
-              aria-label="Disappearing messages"
-              value={thread.timer ?? 0}
-              onChange={(event) => onTimer(Number(event.target.value))}
-              className="ml-auto rounded bg-shade-800 text-xs text-shade-200"
-            >
-              {TIMER_CHOICES.map((choice) => (
-                <option key={choice.seconds} value={choice.seconds}>{choice.label}</option>
-              ))}
-            </select>
-          </label>
+            <span className="ml-auto flex items-center gap-1 text-xs text-shade-400">
+              {TIMER_CHOICES.find((choice) => choice.seconds === (thread.timer ?? 0))?.label ?? "Off"}
+              <ChevronRight className="size-4" />
+            </span>
+          </button>
           {thread.peerId && !group && (
             <button type="button" className={row} onClick={() => setCode(true)}>
               <Lock className="size-4" /> Security code
@@ -189,6 +285,9 @@ export function ContactInfo({ thread, onClose, onSearch, onToggle, onTimer, onBl
         </section>
       </div>
 
+      {allMedia && <AllMedia visual={visual} files={files} onOpen={open} onClose={() => setAllMedia(false)} />}
+      {timerSheet && <TimerSheet value={thread.timer ?? 0} onPick={onTimer} onClose={() => setTimerSheet(false)} />}
+      {viewing && <Viewer media={viewing.media} url={viewing.url} onClose={() => setViewing(null)} />}
       {code && <SecurityCode key={thread.id} load={loadSecurityCode} name={thread.title} onClose={() => setCode(false)} />}
       {reporting && thread.peerId && <ReportDialog kind="user" targetId={thread.peerId} onClose={() => setReporting(false)} />}
     </div>
