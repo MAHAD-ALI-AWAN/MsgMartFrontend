@@ -91,19 +91,19 @@ function VoiceNote({ url }: { url: string }) {
 }
 
 /** A sticker: large, no frame, and a button to keep it with the person's own. */
-function Sticker({ url }: { url: string }) {
+function Sticker({ url, gif }: { url: string; gif: boolean }) {
   const [kept, setKept] = useState(false);
   async function keep() {
     setKept(keepSticker(await dataUrlOf(await (await fetch(url)).blob())));
   }
   return (
-    <div className="relative size-36">
+    <div className={gif ? "relative w-48 max-w-full" : "relative size-36"}>
       {/* A local blob, which the Next image optimiser cannot read. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="Sticker" className="size-full object-contain" />
-      <button type="button" onClick={() => void keep()} aria-label="Keep this sticker" className="absolute right-0 bottom-0 rounded-full bg-black/50 px-2 py-0.5 text-[10px] text-white">
+      <img src={url} alt={gif ? "GIF" : "Sticker"} className={gif ? "max-h-56 w-full rounded-xl object-contain" : "size-full object-contain"} />
+      {!gif && <button type="button" onClick={() => void keep()} aria-label="Keep this sticker" className="absolute right-0 bottom-0 rounded-full bg-black/50 px-2 py-0.5 text-[10px] text-white">
         {kept ? "Kept" : "+ Keep"}
-      </button>
+      </button>}
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function MediaMessage({ media }: { media: MediaInfo }) {
   }
 
   const kind = mediaKind(media.mime);
-  if (kind === "image" && isStickerName(media.name)) return <Sticker url={url} />;
+  if (kind === "image" && isStickerName(media.name)) return <Sticker url={url} gif={media.mime === "image/gif"} />;
   if (kind === "image") {
     return (
       <a href={url} download={media.name} className="mb-1 block" aria-label={`Save ${media.name}`}>

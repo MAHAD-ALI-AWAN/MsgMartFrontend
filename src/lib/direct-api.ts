@@ -9,7 +9,7 @@ export function backendPath(path: string, method: string): string | null {
   const [pathname, query = ""] = path.split("?");
   const rest = pathname.replace(/^\/api\//, "");
   const suffix = query ? `?${query}` : "";
-  const prefixed = /^(store|seller|messages|push|lists|goals)(\/|$)/.test(rest);
+  const prefixed = /^(store|seller|messages|push|lists|goals|gifs)(\/|$)/.test(rest);
   let target: string | null = null;
   if (prefixed) target = rest;
   else if (rest === "ai") target = method === "GET" ? "ai/history" : "ai/chat";

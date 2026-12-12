@@ -21,10 +21,9 @@ export const STICKER_EMOJI = split("😂 🤣 😍 🥰 😘 😎 🥳 🤩 😭
 
 /** Sticker packs drawn on the phone: a big emoji with a few words under it. */
 export const PACKS: Array<{ id: string; name: string; icon: string; items: Array<[emoji: string, text: string]> }> = [
-  { id: "urdu", name: "Roman Urdu", icon: "🗣️", items: [["🙏", "Shukriya!"], ["🤩", "Wah wah!"], ["👋", "Salam!"], ["👍", "Jee bilkul"], ["🙅", "Nahi yaar"], ["👌", "Theek hai"], ["😍", "Kya baat hai!"], ["✋", "Ruko zara"], ["🏃", "Aa raha hun"], ["🎉", "Mubarak ho!"], ["🥺", "Maaf karna"], ["🤝", "Pakka!"], ["😂", "Haha pagal"], ["🤔", "Pata nahi"], ["😴", "Neend aa rahi"], ["❤️", "Dil se"]] },
   { id: "english", name: "English", icon: "💬", items: [["🙏", "Thanks!"], ["😱", "OMG"], ["😂", "LOL"], ["🌙", "Good night"], ["☀️", "Good morning"], ["😍", "Love it"], ["😔", "Sorry"], ["🚗", "On my way"], ["🤝", "Deal!"], ["🎊", "Congrats!"], ["👀", "Seen"], ["💯", "100%"], ["😎", "Cool"], ["🤷", "No idea"], ["🥳", "Party time"], ["😴", "So tired"]] },
-  { id: "shop", name: "Shopping", icon: "🛍️", items: [["🛒", "Order placed"], ["🔥", "Sale!"], ["✅", "Paid"], ["📦", "Delivered"], ["💸", "Price kam karo"], ["💵", "Cash on delivery"], ["❓", "Stock hai?"], ["🙏", "Thanks for order"], ["⭐", "5 stars"], ["🚚", "On the way"], ["🤝", "Final price?"], ["😍", "Mujhe pasand"]] },
-  { id: "eid", name: "Eid & Duas", icon: "🌙", items: [["🌙", "Eid Mubarak"], ["🕌", "Ramadan Mubarak"], ["🤲", "JazakAllah"], ["✨", "MashaAllah"], ["🤲", "InshaAllah"], ["👋", "Assalamualaikum"], ["🤲", "Alhamdulillah"], ["🙏", "Khuda hafiz"], ["🎂", "Happy birthday"], ["💐", "Get well soon"], ["😢", "Allah rehem kare"], ["🥳", "Shadi mubarak"]] },
+  { id: "shop", name: "Shopping", icon: "🛍️", items: [["🛒", "Order placed"], ["🔥", "Sale!"], ["✅", "Paid"], ["📦", "Delivered"], ["💸", "Lower the price?"], ["💵", "Cash on delivery"], ["❓", "In stock?"], ["🙏", "Thanks for order"], ["⭐", "5 stars"], ["🚚", "On the way"], ["🤝", "Final price?"], ["😍", "I love it"]] },
+  { id: "eid", name: "Eid & Duas", icon: "🌙", items: [["🌙", "Eid Mubarak"], ["🕌", "Ramadan Mubarak"], ["🤲", "JazakAllah"], ["✨", "MashaAllah"], ["🤲", "InshaAllah"], ["👋", "Assalamualaikum"], ["🤲", "Alhamdulillah"], ["🙏", "Allah Hafiz"], ["🎂", "Happy birthday"], ["💐", "Get well soon"], ["💪", "Stay strong"], ["🥳", "Congratulations"]] },
 ];
 
 /** A big emoji with words under it, in white with a dark edge so it reads on any background. */
@@ -72,7 +71,7 @@ export function dropSticker(dataUrl: string) {
   writeStored(MINE_KEY, myStickers().filter((item) => item !== dataUrl));
 }
 
-export const isStickerName = (name: string) => /^sticker[^/]*\.(webp|png)$/i.test(name);
+export const isStickerName = (name: string) => /^(sticker|gif)[^/]*\.(webp|png|gif)$/i.test(name);
 
 const SIZE = 384;
 
@@ -119,6 +118,31 @@ export function dataUrlOf(blob: Blob): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
+}
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+
+export interface Gif {
+  id: string;
+  title: string;
+  preview: string;
+  width: number;
+  height: number;
+}
+
+/** GIFs, trending or for a search. Asked through MsgMart's server. */
+export async function findGifs(query: string, token: string): Promise<Gif[]> {
+  const response = await fetch(`${API_URL}/gifs?q=${encodeURIComponent(query)}`, { headers: { Authorization: `Bearer ${token}` } });
+  const data = (await response.json().catch(() => ({}))) as { gifs?: Gif[]; message?: string };
+  if (!response.ok) throw new Error(data.message ?? "GIFs could not be loaded.");
+  return data.gifs ?? [];
+}
+
+/** The file a GIF is sent as. */
+export async function gifFile(id: string, token: string): Promise<File> {
+  const response = await fetch(`${API_URL}/gifs/${id}/file`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error("That GIF could not be loaded.");
+  return new File([await response.blob()], "gif.gif", { type: "image/gif" });
 }
 
 /** One to three emoji and nothing else: shown large, like a sticker. */

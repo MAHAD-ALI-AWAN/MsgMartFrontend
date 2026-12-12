@@ -1,17 +1,22 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { Plus, Smile, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Plus, Search, Smile, Trash2 } from "lucide-react";
+import { getAccessToken } from "@/lib/session";
 import { useStoredState } from "@/lib/local-store";
 import { cn } from "@/lib/utils";
-import { dropSticker, EMOJI_GROUPS, keepSticker, MINE_STORAGE_KEY, PACKS, rememberEmoji, STICKER_EMOJI, stickerFile, stickerFromEmoji, stickerFromImage, stickerFromText } from "@/lib/stickers";
+import { dropSticker, EMOJI_GROUPS, findGifs, gifFile, type Gif, keepSticker, MINE_STORAGE_KEY, PACKS, rememberEmoji, STICKER_EMOJI, stickerFile, stickerFromEmoji, stickerFromImage, stickerFromText } from "@/lib/stickers";
 
 const NONE: string[] = [];
 
 /** Emoji by group with the ones used lately, and stickers: the person's own pictures and large emoji. */
 export function EmojiPicker({ onPick, onSticker }: { onPick: (emoji: string) => void; onSticker?: (file: File) => void }) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"emoji" | "stickers">("emoji");
+  const [tab, setTab] = useState<"emoji" | "stickers" | "gifs">("emoji");
+  const [query, setQuery] = useState("");
+  const [gifs, setGifs] = useState<Gif[]>([]);
+  const [gifState, setGifState] = useState<"idle" | "loading" | "error">("idle");
+  const [gifNote, setGifNote] = useState("");
   const [group, setGroup] = useState("smileys");
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
@@ -21,6 +26,33 @@ export function EmojiPicker({ onPick, onSticker }: { onPick: (emoji: string) => 
   const [pack, setPack] = useState(PACKS[0].id);
   // The pack's pictures are drawn once, when its tab is first shown.
   const drawn = useMemo(() => (open && tab === "stickers" ? PACKS.find((item) => item.id === pack)!.items.map(([emoji, text]) => ({ text, url: stickerFromText(emoji, text) })) : []), [open, tab, pack]);
+
+  // Trending when the tab opens, then the search, a moment after typing stops.
+  useEffect(() => {
+    if (!open || tab !== "gifs") return;
+    let current = true;
+    const timer = setTimeout(() => {
+      setGifState("loading");
+      findGifs(query.trim(), getAccessToken())
+        .then((found) => current && (setGifs(found), setGifState("idle"), setGifNote(found.length ? "" : "No GIFs found.")))
+        .catch((error: Error) => current && (setGifState("error"), setGifNote(error.message)));
+    }, query ? 450 : 0);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [open, tab, query]);
+
+  async function sendGif(id: string) {
+    if (!onSticker) return;
+    try {
+      const file = await gifFile(id, getAccessToken());
+      setOpen(false);
+      onSticker(file);
+    } catch (error) {
+      setGifNote(error instanceof Error ? error.message : "That GIF could not be loaded.");
+    }
+  }
 
   const shown = group === "recent" ? recent : (EMOJI_GROUPS.find((item) => item.id === group)?.emoji ?? []);
 
@@ -40,7 +72,7 @@ export function EmojiPicker({ onPick, onSticker }: { onPick: (emoji: string) => 
     }
   }
 
-  const tabButton = (id: "emoji" | "stickers", label: string) => (
+  const tabButton = (id: "emoji" | "stickers" | "gifs", label: string) => (
     <button type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("flex-1 py-2 text-xs font-semibold", tab === id ? "border-b-2 border-brand-400 text-white" : "text-shade-500")}>
       {label}
     </button>
@@ -59,9 +91,29 @@ export function EmojiPicker({ onPick, onSticker }: { onPick: (emoji: string) => 
               <div role="tablist" className="flex border-b border-shade-800">
                 {tabButton("emoji", "Emoji")}
                 {tabButton("stickers", "Stickers")}
+                {tabButton("gifs", "GIF")}
               </div>
             )}
-            {tab === "emoji" || !onSticker ? (
+            {tab === "gifs" && onSticker ? (
+              <div className="h-80 overflow-y-auto p-2">
+                <label className="mb-2 flex items-center gap-2 rounded-full border border-shade-700 bg-shade-950 px-3">
+                  <Search className="size-4 shrink-0 text-shade-500" />
+                  <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={50} placeholder="Search GIFs" aria-label="Search GIFs" className="h-9 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-shade-500" />
+                  {gifState === "loading" && <Loader2 className="size-4 shrink-0 animate-spin text-shade-500" />}
+                </label>
+                {gifNote && <p role={gifState === "error" ? "alert" : undefined} className={cn("px-1 py-2 text-xs", gifState === "error" ? "text-rose-400" : "text-shade-500")}>{gifNote}</p>}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {gifs.map((gif) => (
+                    <button key={gif.id} type="button" onClick={() => void sendGif(gif.id)} aria-label={`Send the GIF ${gif.title || ""}`} className="aspect-square overflow-hidden rounded-lg bg-shade-800">
+                      {/* A picture from GIPHY. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={gif.preview} alt={gif.title} loading="lazy" className="size-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-center text-[10px] text-shade-600">Powered by GIPHY</p>
+              </div>
+            ) : tab === "emoji" || !onSticker ? (
               <>
                 <div className="flex gap-0.5 overflow-x-auto border-b border-shade-800 px-1.5 py-1">
                   {[...(recent.length ? [{ id: "recent", icon: "🕘", label: "Recent" }] : []), ...EMOJI_GROUPS].map((item) => (
