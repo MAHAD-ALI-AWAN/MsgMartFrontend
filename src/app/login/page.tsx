@@ -3,12 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  MessageSquare,
-  Phone,
-  ArrowRight,
-  CheckCircle2,
-} from "lucide-react";
+import { MessageSquare, User, Lock, ArrowRight, Mail, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -20,132 +15,181 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { fullPhoneOf, LOGIN_DUMMY_DATA, requestLoginOtp } from "@/data/login";
+import { isValidUsername, usernameLogin, usernameSignup, USERNAME_HINT } from "@/data/login";
 import { cn } from "@/lib/utils";
+
+const SECURITY_NOTES = [
+  "One username and password for your account",
+  "A code is emailed each time you sign in, for safety",
+];
+
+function goToCode(router: ReturnType<typeof useRouter>, username: string, sent: { message: string; developmentCode?: string }) {
+  const params = new URLSearchParams({ username, sent: sent.message });
+  if (sent.developmentCode) params.set("code", sent.developmentCode);
+  router.push(`/verify-login-code?${params.toString()}`);
+}
+
+/** Shown when the username does not exist, offering to create the account on the spot. */
+function CreateAccountModal({
+  username,
+  password,
+  onClose,
+}: {
+  username: string;
+  password: string;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const result = await usernameSignup(username, password, email.trim());
+    setBusy(false);
+    if (!result.sent) {
+      setError(result.message);
+      return;
+    }
+    goToCode(router, username, result);
+  }
+
+  return (
+    <div role="dialog" aria-label="Create account" className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4" onClick={onClose}>
+      <form onSubmit={create} onClick={(event) => event.stopPropagation()} className="w-full max-w-sm space-y-3 rounded-2xl border border-shade-700 bg-shade-900 p-5 text-sm text-shade-100">
+        <div className="flex items-center gap-2 text-white">
+          <Sparkles className="size-4 text-brand-400" />
+          <p className="font-semibold">No account called @{username}</p>
+        </div>
+        <p className="text-xs text-shade-400">Create it with this username and password? We just need your email, to send sign-in codes to.</p>
+        <div className="relative">
+          <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shade-500" />
+          <Input
+            type="email"
+            autoFocus
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="h-10 border-shade-800 bg-shade-950 pl-9 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
+          />
+        </div>
+        {error && <p className="text-xs text-rose-400">{error}</p>}
+        <div className="flex gap-2 pt-1">
+          <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-shade-700 px-3 py-2 text-xs font-medium text-shade-300 hover:bg-shade-800">
+            Cancel
+          </button>
+          <button type="submit" disabled={busy} className="flex-1 rounded-xl bg-brand-500 px-3 py-2 text-xs font-semibold text-shade-950 hover:bg-brand-400 disabled:opacity-60">
+            {busy ? "Creating..." : "Create account"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
-  const [countryCode, setCountryCode] = useState<string>(
-    LOGIN_DUMMY_DATA.defaultCountryCode
-  );
-  const [phone, setPhone] = useState<string>("");
-  const [statusMessage, setStatusMessage] = useState<string>("");
-  const [isError, setIsError] = useState<boolean>(false);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+  const [isError, setIsError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [offerCreate, setOfferCreate] = useState(false);
 
-  const selectedCountry =
-    LOGIN_DUMMY_DATA.countries.find((c) => c.code === countryCode) ??
-    LOGIN_DUMMY_DATA.countries[0];
-
-  async function handleSendCode(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fullPhone = fullPhoneOf(selectedCountry.dialCode, phone);
-    if (!fullPhone) {
+    const name = username.trim();
+    if (!isValidUsername(name)) {
       setIsError(true);
-      setStatusMessage("Please enter a valid mobile number.");
+      setStatusMessage(`Enter a username (${USERNAME_HINT}).`);
+      return;
+    }
+    if (password.length < 6) {
+      setIsError(true);
+      setStatusMessage("Your password should be at least 6 characters.");
       return;
     }
 
     setIsSubmitting(true);
     setIsError(false);
-    const result = await requestLoginOtp(fullPhone);
+    setStatusMessage("");
+    const outcome = await usernameLogin(name, password);
     setIsSubmitting(false);
 
-    if (!result.sent) {
+    if (!outcome.ok) {
+      if (outcome.noAccount) {
+        setOfferCreate(true);
+        return;
+      }
       setIsError(true);
-      setStatusMessage(result.message);
+      setStatusMessage(outcome.message);
       return;
     }
-
-    router.push(
-      `/verify-otp?phone=${encodeURIComponent(fullPhone)}${
-        result.developmentOtp ? `&otp=${result.developmentOtp}` : ""
-      }`
-    );
+    goToCode(router, name, outcome.result);
   }
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 text-shade-100 sm:px-6">
       <div className="w-full max-w-md space-y-6">
-        {/* Top Brand Header */}
         <div className="flex flex-col items-center space-y-2 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-500/30 bg-brand-500/15 text-brand-400 shadow-lg">
             <MessageSquare className="h-6 w-6" />
           </div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-              Sign in to MsgMart
-            </h1>
-            <Badge
-              variant="outline"
-              className="border-shade-800 bg-shade-900 text-[11px] font-medium text-shade-400"
-            >
-              Phone Auth
+            <h1 className="text-2xl font-semibold tracking-tight text-white">Sign in to MsgMart</h1>
+            <Badge variant="outline" className="border-shade-800 bg-shade-900 text-[11px] font-medium text-shade-400">
+              Username
             </Badge>
           </div>
           <p className="max-w-sm text-xs leading-relaxed text-shade-400 sm:text-sm">
-            Enter your phone number just like on WhatsApp or Telegram to jump
-            straight into your chat deals.
+            Enter your username and password. No account yet? We&apos;ll offer to make one.
           </p>
         </div>
 
-        {/* Phone Card */}
         <Card className="border-shade-800 bg-shade-900/60 shadow-2xl">
           <CardHeader className="space-y-1 border-b border-shade-800/80 pb-4">
-            <CardTitle className="text-base font-semibold text-white">
-              Your phone number
-            </CardTitle>
-            <CardDescription className="text-xs text-shade-400">
-              Select your country code and enter your mobile number.
-            </CardDescription>
+            <CardTitle className="text-base font-semibold text-white">Username &amp; password</CardTitle>
+            <CardDescription className="text-xs text-shade-400">A code will be emailed to confirm it&apos;s you.</CardDescription>
           </CardHeader>
 
           <CardContent className="pt-5">
-            <form onSubmit={handleSendCode} className="space-y-4">
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="Country code"
-                  value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value)}
-                  className="h-10 rounded-lg border border-shade-800 bg-shade-950 px-2.5 text-sm text-white focus:border-brand-500/60 focus:outline-none"
-                >
-                  {LOGIN_DUMMY_DATA.countries.map((country) => (
-                    <option key={country.code} value={country.code}>
-                      {country.flag} {country.dialCode}
-                    </option>
-                  ))}
-                </select>
-
-                <div className="relative flex-1">
-                  <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shade-500" />
-                  <Input
-                    type="tel"
-                    inputMode="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="300 1234567"
-                    className="h-10 border-shade-800 bg-shade-950 pl-9 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
-                  />
-                </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shade-500" />
+                <Input
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Username"
+                  className="h-10 border-shade-800 bg-shade-950 pl-9 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
+                />
+              </div>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shade-500" />
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password"
+                  className="h-10 border-shade-800 bg-shade-950 pl-9 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
+                />
               </div>
 
               {statusMessage && (
-                <p
-                  className={cn(
-                    "text-xs",
-                    isError ? "text-rose-400" : "text-brand-400"
-                  )}
-                >
-                  {statusMessage}
-                </p>
+                <p className={cn("text-xs", isError ? "text-rose-400" : "text-brand-400")}>{statusMessage}</p>
               )}
 
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="h-10 w-full gap-1.5 rounded-xl bg-brand-500 text-sm font-medium text-shade-950 hover:bg-brand-400"
-              >
-                <span>{isSubmitting ? "Sending code..." : "Next"}</span>
+              <Button type="submit" disabled={isSubmitting} className="h-10 w-full gap-1.5 rounded-xl bg-brand-500 text-sm font-medium text-shade-950 hover:bg-brand-400">
+                <span>{isSubmitting ? "Checking..." : "Continue"}</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
               <p className="text-center text-[11px] text-shade-500">
@@ -155,15 +199,19 @@ export default function LoginPage() {
           </CardContent>
 
           <CardFooter className="flex-col items-start gap-2.5 border-t border-shade-800/80 pt-4 text-xs text-shade-400">
-            {LOGIN_DUMMY_DATA.securityNotes.map((note) => (
+            {SECURITY_NOTES.map((note) => (
               <div key={note} className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+                <span className="text-brand-400">•</span>
                 <span>{note}</span>
               </div>
             ))}
           </CardFooter>
         </Card>
       </div>
+
+      {offerCreate && (
+        <CreateAccountModal username={username.trim()} password={password} onClose={() => setOfferCreate(false)} />
+      )}
     </div>
   );
 }

@@ -144,7 +144,7 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
         subtotal={subtotal}
         deliveryFee={fee}
         coupons={catalog.coupons}
-        start={{ ...delivery, contact: delivery.contact || (session?.phone.replace(/\s/g, "") ?? "") }}
+        start={{ ...delivery, contact: delivery.contact || (session?.phoneSet ? session.phone.replace(/\s/g, "") : "") }}
         onClose={() => setCheckout(false)}
         onPlace={place}
       />

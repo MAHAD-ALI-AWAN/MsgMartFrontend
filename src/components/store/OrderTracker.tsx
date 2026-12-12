@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { Check, PackageCheck, RotateCcw, Star, XCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, CreditCard, PackageCheck, RotateCcw, Star, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { money, type OrderStatus, type StoreOrder } from "@/lib/store";
+import { money, storeApi, type OrderStatus, type StoreOrder } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ReportProblem } from "./ReportProblem";
 import { Unboxing } from "./Unboxing";
@@ -17,6 +17,39 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
   onRate: (productId: number) => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payNote, setPayNote] = useState("");
+  const [paidNow, setPaidNow] = useState(false);
+  const paid = Boolean(order.paid) || paidNow;
+  const unpaidCard = order.paymentMethod === "card" && !paid && order.status === "placed";
+
+  // The buyer pays in the browser and comes back: ask the server whether the money arrived.
+  useEffect(() => {
+    if (!unpaidCard) return;
+    const look = () => {
+      if (document.visibilityState === "hidden") return;
+      storeApi<{ paid: boolean }>(`orders/${order.id}/pay/check`, {}).then((result) => result.paid && setPaidNow(true), () => undefined);
+    };
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+    };
+  }, [unpaidCard, order.id]);
+
+  async function payNow() {
+    setPaying(true);
+    setPayNote("");
+    try {
+      const result = await storeApi<{ paid: boolean; url?: string }>(`orders/${order.id}/pay`, {});
+      if (result.url) window.location.assign(result.url);
+      else setPayNote("Payment received.");
+    } catch (problem) {
+      setPayNote(problem instanceof Error ? problem.message : "The payment could not start.");
+    }
+    setPaying(false);
+  }
   // Shared by the video and the problem report: a report needs the video.
   const [videoAt, setVideoAt] = useState(order.unboxingAt);
   const [justReported, setReported] = useState(false);
@@ -97,6 +130,17 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           onReported={() => setReported(true)}
           onOpenChange={setReporting}
         />
+      )}
+      {order.paymentMethod === "card" && (
+        <div className="space-y-1.5">
+          <p className={cn("text-xs", paid ? "text-emerald-300" : "text-amber-300")}>{paid ? "Paid by card" : "Waiting for your card payment"}</p>
+          {unpaidCard && (
+            <Button type="button" onClick={() => void payNow()} disabled={paying} className="h-9 w-full rounded-full bg-brand-600 text-xs text-white hover:bg-brand-500">
+              <CreditCard className="mr-1.5 size-3.5" /> Pay now · {money(order.total)}
+            </Button>
+          )}
+          {payNote && <p role="alert" className="text-xs text-rose-300">{payNote}</p>}
+        </div>
       )}
       <div className="flex gap-2">
         <Button type="button" variant="outline" onClick={() => onAgain(order)} className="h-8 flex-1 rounded-full border-shade-700 text-xs text-shade-200">

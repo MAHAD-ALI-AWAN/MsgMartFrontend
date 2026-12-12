@@ -17,7 +17,7 @@ import { registerPush } from "@/lib/push";
 import { nowTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { CartCard, totalsOf, type CartLine } from "./CartCard";
-import { CheckoutSheet, type Delivery } from "./CheckoutSheet";
+import { CheckoutSheet, type Delivery, type Payment } from "./CheckoutSheet";
 import { OrderTracker } from "./OrderTracker";
 import { ReportDialog } from "@/components/ReportDialog";
 import { AskSeller } from "./AskSeller";
@@ -424,12 +424,12 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
   }
   const askRequest = (line: string, request: Request) => ask(line, request);
 
-  async function place(form: Delivery, coupon: string) {
+  async function place(form: Delivery, coupon: string, payment: Payment = "cod") {
     setDelivery(form);
     let order: StoreOrder;
     try {
       // The subtotal on screen, so a price changed since then is not charged unseen.
-      order = await storeApi<StoreOrder>("orders", { ...form, coupon, subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
+      order = await storeApi<StoreOrder>("orders", { ...form, coupon, ...(payment === "card" ? { payment } : {}), subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
     } catch (problem) {
       // Stock may have changed under the cart.
       void load();
@@ -443,6 +443,17 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     setCheckoutCode("");
     say({ from: "store", text: `Thank you, ${order.customerName}. Your order #${order.id} is placed.`, view: { kind: "order", orderId: order.id } });
     void load();
+    if (payment === "card") await payByCard(order.id);
+  }
+
+  /** Sends the buyer to the card payment page; they come back to /pay-return. */
+  async function payByCard(orderId: number) {
+    try {
+      const result = await storeApi<{ paid: boolean; url?: string }>(`orders/${orderId}/pay`, {});
+      if (result.url) window.location.assign(result.url);
+    } catch (problem) {
+      say({ from: "store", text: `${problem instanceof Error ? problem.message : "The card payment could not start."} Your order #${orderId} is saved; tap Pay now on it to try again.` });
+    }
   }
 
   async function cancel(order: StoreOrder) {
@@ -696,7 +707,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
           coupons={catalog.coupons}
           startCode={checkoutCode || undefined}
           shopId={shopId || undefined}
-          start={{ ...delivery, contact: delivery.contact || (session?.phone.replace(/\s/g, "") ?? "") }}
+          cardOk
+          start={{ ...delivery, contact: delivery.contact || (session?.phoneSet ? session.phone.replace(/\s/g, "") : "") }}
           onClose={() => {
             setCheckout(false);
             setCheckoutCode("");

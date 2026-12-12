@@ -25,9 +25,13 @@ export interface Shop {
 export interface ShopMoney {
   deliveredOrders: number;
   deliveredSales: number;
+  /** Of the delivered sales: paid in cash to the seller, and paid by card to MsgMart. */
+  cashSales?: number;
+  cardSales?: number;
   commission: number;
   earned: number;
   paid: number;
+  /** Above 0 the shop owes MsgMart; below 0 MsgMart owes the shop (card money held, or an advance). */
   owed: number;
   percent: number;
 }
@@ -157,10 +161,27 @@ export interface ShopDues {
   unconfirmed: number;
   toPay: number;
   today: number;
+  /** Card money MsgMart holds for the shop beyond what the shop owes. */
+  owedToShop?: number;
   pending: number;
   paid: number;
   commission: number;
   deadline: string;
+}
+
+export interface Statement {
+  id: number;
+  month: string;
+  codOrders: number;
+  codSales: number;
+  codCommission: number;
+  cardOrders: number;
+  cardSales: number;
+  cardCommission: number;
+  /** Above 0 the shop owes MsgMart; below 0 MsgMart pays the shop. */
+  net: number;
+  payoutAt: string | null;
+  payoutRef: string;
 }
 
 export interface Settlement {

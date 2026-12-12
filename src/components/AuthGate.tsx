@@ -8,7 +8,7 @@ import { useIsClient } from "@/lib/local-store";
 import { stopPush } from "@/lib/push";
 import { clearSession, getAccessToken, useSession } from "@/lib/session";
 
-const OPEN_PAGES = ["/login", "/verify-otp", "/privacy", "/terms", "/help", "/delete-account", "/child-safety"];
+const OPEN_PAGES = ["/login", "/verify-login-code", "/privacy", "/terms", "/help", "/delete-account", "/child-safety"];
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {

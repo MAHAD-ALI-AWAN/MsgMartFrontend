@@ -279,7 +279,7 @@ function ChatsHubContent() {
 
         <CheckoutDialog
           target={chats.checkoutTarget}
-          defaultPhone={session?.phone}
+          defaultPhone={session?.phoneSet ? session.phone : undefined}
           onClose={chats.closeCheckout}
           onSubmit={chats.placeOrder}
         />

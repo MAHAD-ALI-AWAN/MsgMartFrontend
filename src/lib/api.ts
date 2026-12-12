@@ -25,7 +25,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (!response.ok) {
     // Validation errors arrive as a list.
     const detail = Array.isArray(payload.message) ? payload.message.join(". ") : payload.message;
-    throw new Error(typeof detail === "string" && detail ? detail : `Request failed with status ${response.status}`);
+    const error = new Error(typeof detail === "string" && detail ? detail : `Request failed with status ${response.status}`);
+    // Lets a caller tell "no such account" (404) apart from "wrong password" (401) and so on.
+    (error as Error & { status?: number }).status = response.status;
+    throw error;
   }
   return payload as T;
 }

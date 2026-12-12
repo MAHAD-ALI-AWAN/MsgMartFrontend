@@ -99,6 +99,9 @@ export type OrderStatus = "placed" | "packed" | "shipped" | "delivered" | "cance
 export interface StoreOrder {
   id: number;
   lines: Array<{ productId: number; name: string; emoji: string; price: number; qty: number; variant?: string }>;
+  /** 'card' orders are paid online first and are packed once the payment is confirmed. */
+  paymentMethod?: "cod" | "card";
+  paid?: boolean;
   /** Given by the seller when the parcel ships. */
   courier?: string;
   trackingNo?: string;

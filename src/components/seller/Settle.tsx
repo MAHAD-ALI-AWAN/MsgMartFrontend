@@ -1,6 +1,6 @@
 "use client";
 
-// Paying MsgMart's commission: each day's delivered orders are paid for by midnight,
+// Paying MsgMart's commission: each month's delivered orders are paid for by midnight on the month's last day,
 // with the transfer's receipt. MsgMart checks the receipt; an unpaid day closes the shop.
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Receipt } from "lucide-react";
@@ -108,7 +108,7 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
   const dues = data?.dues;
   const left = dues?.toPay ?? 0;
   return (
-    <Card icon={Receipt} title="Pay MsgMart's commission" description="Pay each day's commission before midnight and send the receipt. If a day stays unpaid, your shop closes until you pay.">
+    <Card icon={Receipt} title="Pay MsgMart's commission" description="Pay each month's commission before the month ends (midnight on its last day) and send the receipt. If a month stays unpaid, your shop closes until you pay.">
       <Message error={error} />
       {sent && <p role="status" className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">{sent}</p>}
       {!data || !dues ? <Loader2 className="size-5 animate-spin text-shade-400" /> : (
@@ -116,7 +116,7 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
           {data.blocked && (
             <p role="alert" className="mb-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
               {dues.overdue > 0
-                ? `Your shop is closed: ${money(dues.overdue)} from earlier days is unpaid. Pay it below; your shop opens again once MsgMart accepts your receipt.`
+                ? `Your shop is closed: ${money(dues.overdue)} from an earlier month is unpaid. Pay it below; your shop opens again once MsgMart accepts your receipt.`
                 : "Your shop is closed until MsgMart accepts your receipt. You get a notification when it opens again."}
             </p>
           )}
@@ -140,7 +140,7 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
             </p>
           )}
           {data.probation.backed && <p className="mt-3 text-xs text-emerald-300">Your advance ({money(data.probation.credit)} left) lifts the new-shop limits. MsgMart&apos;s commission is taken from it as orders are delivered.</p>}
-          {left > 0 && <p className="mt-2 text-xs text-shade-400">Today&apos;s deadline: {new Date(dues.deadline).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Late days lower your shop&apos;s score.</p>}
+          {left > 0 && <p className="mt-2 text-xs text-shade-400">This month&apos;s deadline: {new Date(dues.deadline).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Late months lower your shop&apos;s score.</p>}
 
           {left > 0 || advance ? (
             <form onSubmit={send} className="mt-3 grid gap-2 sm:grid-cols-2">

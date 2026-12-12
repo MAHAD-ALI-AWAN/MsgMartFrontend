@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banknote, Loader2, TicketPercent, X } from "lucide-react";
+import { Banknote, CreditCard, Loader2, TicketPercent, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,9 @@ const FIELDS: Array<{ key: keyof Delivery; label: string; min: number; max: numb
   { key: "city", label: "City", min: 2, max: 60, auto: "address-level2" },
 ];
 
-export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, onClose, onPlace }: {
+export type Payment = "cod" | "card";
+
+export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, cardOk, onClose, onPlace }: {
   subtotal: number;
   deliveryFee: number;
   coupons: Array<{ code: string; about: string }>;
@@ -30,9 +32,11 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   startCode?: string;
   /** The seller's shop being ordered from; its own coupons apply. */
   shopId?: number;
+  /** Whether paying by card is offered. */
+  cardOk?: boolean;
   onClose: () => void;
   /** Throws with the reason when the order is refused. */
-  onPlace: (delivery: Delivery, coupon: string) => Promise<void>;
+  onPlace: (delivery: Delivery, coupon: string, payment: Payment) => Promise<void>;
 }) {
   const [code, setCode] = useState(startCode ?? "");
   /** The code in use, and what it was worth for the subtotal it was asked about. */
@@ -69,13 +73,14 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   const [form, setForm] = useState(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [payment, setPayment] = useState<Payment>("cod");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await onPlace(form, price?.coupon ?? "");
+      await onPlace(form, price?.coupon ?? "", cardOk ? payment : "cod");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "The order could not be placed.");
       setBusy(false);
@@ -87,7 +92,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
       <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto border-shade-800 bg-shade-950 text-shade-100">
         <DialogHeader>
           <DialogTitle className="text-base text-white">Checkout</DialogTitle>
-          <DialogDescription className="text-sm text-shade-400">{shopId ? "You pay in cash when your order arrives." : "Demo store: nothing is charged and nothing is shipped."}</DialogDescription>
+          <DialogDescription className="text-sm text-shade-400">{cardOk ? "Pay by card now, or in cash when your order arrives." : shopId ? "You pay in cash when your order arrives." : "Demo store: nothing is charged and nothing is shipped."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-2.5">
           {FIELDS.map(({ key, label, min, max, auto }) => (
@@ -124,13 +129,23 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             <div className="flex justify-between"><dt>Delivery</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
             <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total)}</dd></div>
           </dl>
-          <p className="flex items-center gap-2 rounded-2xl bg-shade-900 px-3 py-2.5 text-sm text-shade-200">
-            <Banknote className="size-4 text-brand-300" /> Cash on delivery
-          </p>
+          {cardOk ? (
+            <div role="radiogroup" aria-label="How you pay" className="grid grid-cols-2 gap-2">
+              {([["cod", "Cash on delivery", Banknote], ["card", "Pay by card", CreditCard]] as const).map(([value, label, Icon]) => (
+                <button key={value} type="button" role="radio" aria-checked={payment === value} onClick={() => setPayment(value)} className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-sm ${payment === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300"}`}>
+                  <Icon className="size-4 text-brand-300" /> {label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 rounded-2xl bg-shade-900 px-3 py-2.5 text-sm text-shade-200">
+              <Banknote className="size-4 text-brand-300" /> Cash on delivery
+            </p>
+          )}
           {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
           <Button type="submit" disabled={busy || checking} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
             {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-            Place order · {money(total)}
+            {cardOk && payment === "card" ? "Pay by card" : "Place order"} · {money(total)}
           </Button>
         </form>
       </DialogContent>

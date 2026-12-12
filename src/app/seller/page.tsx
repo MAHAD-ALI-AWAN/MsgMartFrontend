@@ -465,7 +465,8 @@ function Orders() {
                 <p className="text-sm font-semibold text-white">Order #{order.id}</p>
                 <span className="rounded-full bg-shade-800 px-2 py-0.5 text-xs text-shade-200">{STATUS_LABEL[order.status] ?? order.status}</span>
               </div>
-              <p className="mt-1 text-xs text-shade-400">{new Date(order.createdAt).toLocaleString()} · {money(order.total)} cash on delivery</p>
+              <p className="mt-1 text-xs text-shade-400">{new Date(order.createdAt).toLocaleString()} · {money(order.total)} {order.paymentMethod === "card" ? (order.paid ? "paid by card" : "waiting for the buyer's card payment") : "cash on delivery"}</p>
+              {order.paymentMethod === "card" && order.paid && <p className="mt-1 text-xs font-semibold text-emerald-300">Already paid to MsgMart: do not collect cash. MsgMart sends you the money after the month.</p>}
               <ul className="mt-2 text-sm text-shade-200">
                 {order.lines.map((line, index) => <li key={index}>{line.qty} × {line.emoji} {line.name}{line.variant ? <span className="text-brand-300"> ({line.variant})</span> : null}</li>)}
               </ul>
@@ -486,7 +487,7 @@ function Orders() {
               {order.unboxingAt && <a className="mt-1 inline-block text-xs text-brand-300 underline" href="#" onClick={(event) => { event.preventDefault(); void openVideo(order.id); }}>Watch the buyer&apos;s parcel video</a>}
               {!!order.next.length && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {order.next.map((status) => (
+                  {order.next.filter((status) => status === "cancelled" || order.paymentMethod !== "card" || order.paid).map((status) => (
                     <Button key={status} variant={status === "cancelled" ? "outline" : "default"} className={cn("rounded-full", status === "cancelled" ? "text-rose-300" : "bg-brand-600 text-white hover:bg-brand-500")} disabled={busy === order.id} onClick={() => void move(order, status)}>
                       {NEXT_LABEL[status] ?? status}
                     </Button>
@@ -659,7 +660,7 @@ function Home({ stats, onTab }: { stats: SellerStats | null; onTab: (tab: Tab) =
         </Card>
       )}
       <p className="text-xs text-shade-500">
-        Your shop shows as its own chat in every buyer&apos;s chat list, just like MsgMart Store. Payment is cash on delivery; you pack, ship and deliver each order yourself.
+        Your shop shows as its own chat in every buyer&apos;s chat list, just like MsgMart Store. Buyers pay cash on delivery or by card; you pack, ship and deliver each order yourself.
       </p>
     </>
   );
@@ -684,7 +685,7 @@ function Console() {
   if (shop === undefined) return <Loader2 className="mx-auto size-6 animate-spin text-shade-400" />;
   if (!shop) {
     return (
-      <Card icon={Store} title="Open your own shop" description="Sell on MsgMart with your own shop: your products, your orders, your console. Buyers order cash on delivery.">
+      <Card icon={Store} title="Open your own shop" description="Sell on MsgMart with your own shop: your products, your orders, your console. Buyers pay cash on delivery or by card.">
         <ShopForm shop={null} onSaved={setShop} />
       </Card>
     );

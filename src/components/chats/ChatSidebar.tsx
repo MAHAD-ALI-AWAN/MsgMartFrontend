@@ -111,7 +111,7 @@ export function ChatSidebar({
           <div className="absolute right-2 top-12 z-40 w-[min(19rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-shade-700/90 bg-shade-950 py-1.5 shadow-2xl">
             {session && (
               <div className="mx-1 mb-1 rounded-lg bg-shade-900 px-3 py-2">
-                <p className="truncate text-xs font-medium text-white">{session.phone}</p>
+                <p className="truncate text-xs font-medium text-white">@{session.username ?? session.phone}</p>
                 <p className="text-[10px] text-shade-500">Signed in</p>
               </div>
             )}

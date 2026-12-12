@@ -14,6 +14,7 @@ import { signOut } from "@/lib/push";
 import { blockCreator, blockedCreators } from "@/lib/reels";
 import { useSession } from "@/lib/session";
 import { DeleteAccount } from "./DeleteAccount";
+import { PhoneForm } from "./PhoneForm";
 import { Panel } from "./Panel";
 
 export type Section = "devices" | "starred" | "blocked" | "privacy" | "theme";
@@ -145,8 +146,9 @@ export function SettingsPanel({ onOpen, start = null }: {
     <Panel hidden title="Settings">
       {session ? (
         <>
-          <p className="px-4 pt-3 text-xs text-shade-500">{session.phone}</p>
+          <p className="px-4 pt-3 text-xs text-shade-500">@{session.username ?? session.phone}</p>
           <ProfileForm />
+          <PhoneForm session={session} />
           {sections.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" className={row} onClick={() => setSection(id)}>
               <Icon className="size-4 text-shade-400" />

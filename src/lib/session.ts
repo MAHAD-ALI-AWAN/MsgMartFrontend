@@ -4,12 +4,16 @@ export interface Session {
   phone: string;
   accessToken: string;
   userId?: number;
+  username?: string;
+  email?: string;
+  /** False until the account has a real (not placeholder) phone number. */
+  phoneSet?: boolean;
 }
 
 const SESSION_KEY = "msgmart:session";
 
-export function saveSession(phone: string, accessToken?: string, userId?: number) {
-  writeStored<Session>(SESSION_KEY, { phone, accessToken: accessToken ?? "", userId });
+export function saveSession(session: Session) {
+  writeStored<Session>(SESSION_KEY, session);
 }
 
 export function clearSession() {
@@ -24,8 +28,9 @@ export function useSession(): Session | null {
   return useStoredState<Session | null>(SESSION_KEY, null)[0];
 }
 
-/** Storage namespace: each logged-in phone gets its own data. */
+/** Storage namespace: each account gets its own data, kept even once a placeholder phone is replaced. */
 export function userKeyOf(session: Session | null): string {
+  if (session?.userId) return `u${session.userId}`;
   const digits = session?.phone.replace(/\D/g, "");
   return digits ? digits : "guest";
 }

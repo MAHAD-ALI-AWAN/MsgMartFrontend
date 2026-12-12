@@ -1,100 +1,70 @@
-import { apiClient } from "@/lib/api";
+import { api, apiClient } from "@/lib/api";
 
-export interface CountryOption {
-  code: string;
-  dialCode: string;
-  name: string;
-  flag: string;
+export const USERNAME_HINT = "3-24 letters, numbers, dots or underscores";
+
+export function isValidUsername(value: string): boolean {
+  return /^[a-zA-Z0-9._]{3,24}$/.test(value.trim());
 }
 
-export interface LoginPageData {
-  countries: CountryOption[];
-  defaultCountryCode: string;
-  otpLength: number;
-  resendSeconds: number;
-  securityNotes: string[];
-}
-
-export const LOGIN_DUMMY_DATA: LoginPageData = {
-  defaultCountryCode: "PK",
-  otpLength: 6,
-  resendSeconds: 30,
-  countries: [
-    { code: "PK", dialCode: "+92", name: "Pakistan", flag: "🇵🇰" },
-    { code: "AE", dialCode: "+971", name: "UAE", flag: "🇦🇪" },
-    { code: "SA", dialCode: "+966", name: "Saudi Arabia", flag: "🇸🇦" },
-    { code: "GB", dialCode: "+44", name: "United Kingdom", flag: "🇬🇧" },
-    { code: "US", dialCode: "+1", name: "United States", flag: "🇺🇸" },
-  ],
-  securityNotes: [
-    "Instant verification code — no password to remember",
-    "Syncs your active chat deals, cart & order threads",
-  ],
-};
-
-/**
- * The full number from the country box and what was typed, or null when it is not a phone number.
- * A whole number typed or pasted with + or 00 wins over the country box.
- */
-export function fullPhoneOf(dialCode: string, typed: string): string | null {
-  const value = typed.trim();
-  // Letters are refused, not silently dropped.
-  if (!/^\+?[\d\s().-]+$/.test(value)) return null;
-  const digits = value.replace(/\D/g, "");
-  if (digits.length < 7) return null;
-  let full: string;
-  if (value.startsWith("+")) full = `+${digits}`;
-  else if (digits.startsWith("00")) full = `+${digits.slice(2)}`;
-  else if (dialCode === "+92" && /^92\d{10}$/.test(digits)) full = `+${digits}`;
-  else full = `${dialCode}${digits}`;
-  // 0311... and 311... are the same Pakistani number.
-  full = full.replace(/^\+920+/, "+92");
-  return /^\+\d{8,15}$/.test(full) ? full : null;
-}
-
-// Frontend API wrapper for backend OTP authentication.
-export async function requestLoginOtp(fullPhone: string): Promise<{
-  sent: boolean;
+interface LoginResult {
+  needsCode: boolean;
   message: string;
-  developmentOtp?: string;
-}> {
+  developmentCode?: string;
+}
+
+/** Tried first on submit. A 404 means no account has this username. */
+export async function usernameLogin(username: string, password: string): Promise<
+  { ok: true; result: LoginResult } | { ok: false; noAccount: true } | { ok: false; noAccount: false; message: string }
+> {
   try {
-    return await apiClient.post<{ sent: boolean; message: string; developmentOtp?: string }>("/auth/send-otp", {
-      phone: fullPhone,
-    });
+    const result = await api<LoginResult>("/auth/login", { method: "POST", body: { username, password } });
+    return { ok: true, result };
   } catch (error) {
-    return {
-      sent: false,
-      message: error instanceof Error ? error.message : "Could not send verification code.",
-    };
+    const status = (error as Error & { status?: number }).status;
+    if (status === 404) return { ok: false, noAccount: true };
+    return { ok: false, noAccount: false, message: error instanceof Error ? error.message : "Could not sign in." };
   }
 }
 
-// Frontend API wrapper for backend OTP authentication.
-export async function verifyLoginOtp(
-  fullPhone: string,
-  otp: string
+export async function usernameSignup(
+  username: string,
+  password: string,
+  email: string,
+): Promise<{ sent: boolean; message: string; developmentCode?: string }> {
+  try {
+    const result = await apiClient.post<LoginResult>("/auth/signup", { username, password, email });
+    return { sent: result.needsCode, message: result.message, developmentCode: result.developmentCode };
+  } catch (error) {
+    return { sent: false, message: error instanceof Error ? error.message : "Could not create the account." };
+  }
+}
+
+export async function verifyLoginCode(
+  username: string,
+  code: string,
 ): Promise<{
   verified: boolean;
   message: string;
   accessToken?: string;
-  user?: { id: number; phone: string };
+  user?: { id: number; username: string; email: string; phone: string; phoneSet: boolean };
 }> {
   try {
     const result = await apiClient.post<{
       accessToken: string;
-      user: { id: number; phone: string };
-    }>("/auth/verify-otp", { phone: fullPhone, otp });
-    return {
-      verified: true,
-      message: "Signed in successfully. Redirecting to your chats...",
-      accessToken: result.accessToken,
-      user: result.user,
-    };
+      user: { id: number; username: string; email: string; phone: string; phoneSet: boolean };
+    }>("/auth/login/verify", { username, code });
+    return { verified: true, message: "Signed in successfully.", accessToken: result.accessToken, user: result.user };
   } catch (error) {
-    return {
-      verified: false,
-      message: error instanceof Error ? error.message : "Invalid verification code.",
-    };
+    return { verified: false, message: error instanceof Error ? error.message : "Invalid code." };
+  }
+}
+
+/** Adds or replaces the signed-in buyer's own phone number. */
+export async function addPhone(phone: string, token: string): Promise<{ ok: boolean; message: string; phone?: string }> {
+  try {
+    const result = await apiClient.post<{ phone: string; phoneSet: boolean }>("/auth/phone", { phone }, token);
+    return { ok: true, message: "Phone number saved.", phone: result.phone };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Could not save that number." };
   }
 }
