@@ -109,7 +109,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
         <span>{money(order.total)}</span>
       </p>
       {order.split && <p className="text-[11px] text-brand-200">Group order · split between {order.split.length} {order.split.length === 1 ? "person" : "people"}</p>}
-      <p className="text-[11px] text-shade-500">Cash on delivery to {order.customerName}, {order.address}, {order.city}</p>
+      <p className="text-[11px] text-shade-500">{order.paymentMethod === "card" ? "Paid by card" : "Cash on delivery"} · Deliver to {order.customerName}, {order.address}, {order.city}</p>
       {order.courier && order.status !== "cancelled" && (
         <p className="flex flex-wrap items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2 py-1.5 text-[11px] text-brand-100">
           <span>Sent with <b>{order.courier}</b>{order.trackingNo ? <> · tracking <b className="font-mono">{order.trackingNo}</b></> : null}</span>

@@ -1,7 +1,7 @@
 // Passes the seller console's calls to the backend.
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const ROUTES: Record<string, RegExp> = {
-  GET: /^(creator-share|reels|shop|stats|score|products|orders|returns|coupons|reviews|demand|payments|settlements|settlements\/\d+\/receipt|messages(\/\d+)?|orders\/\d+\/unboxing)$/,
+  GET: /^(creator-share|reels|shop|stats|score|products|orders|returns|coupons|reviews|demand|payments|statements|settlements|settlements\/\d+\/receipt|messages(\/\d+)?|orders\/\d+\/unboxing)$/,
   POST: /^(reels|products(\/\d+\/image)?|settlements(\/\d+\/receipt)?|ai\/(product|tips)|returns\/check|reviews\/\d+\/draft|messages\/\d+)$/,
   DELETE: /^(reels\/\d+|products\/\d+\/image|coupons\/[A-Z0-9]{3,20})$/,
   PUT: /^(creator-share|shop|look|discount|coupons|products\/\d+|orders\/\d+|returns\/\d+|reviews\/\d+\/reply)$/,
