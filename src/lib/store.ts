@@ -85,7 +85,7 @@ export const DEFAULT_FRONT: StoreFront = {
   showCount: true,
   button: "Shop deals",
   coupon: "*",
-  perks: ["Free delivery over {freeFrom}", "Cash on delivery"],
+  perks: ["Free delivery over {freeFrom}", "Cash on delivery or card"],
 };
 
 export interface Price {

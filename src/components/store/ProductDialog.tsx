@@ -91,7 +91,7 @@ export function ProductDialog({ product, start = "details", catalog, shop, defau
                 </ul>
                 <ul className="grid grid-cols-2 gap-2 text-[11px] text-shade-300">
                   <li className="flex items-center gap-2 rounded-xl bg-shade-900 p-2.5"><Truck className="size-4 shrink-0 text-brand-300" /> {product.price >= catalog.delivery.freeFrom ? "Free delivery" : `Delivery ${money(catalog.delivery.fee)}`}</li>
-                  <li className="flex items-center gap-2 rounded-xl bg-shade-900 p-2.5"><Banknote className="size-4 shrink-0 text-brand-300" /> Cash on delivery</li>
+                  <li className="flex items-center gap-2 rounded-xl bg-shade-900 p-2.5"><Banknote className="size-4 shrink-0 text-brand-300" /> Cash on delivery or card</li>
                 </ul>
               </>
             ) : (

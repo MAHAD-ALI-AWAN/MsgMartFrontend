@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { Message } from "./ui";
 
 export function Look({ shop, onSaved }: { shop: Shop; onSaved: (shop: Shop) => void }) {
-  const usual: StoreFront = { ...DEFAULT_FRONT, label: shop.name, headline: shop.about.split("\n")[0]?.slice(0, 80) || `Welcome to ${shop.name}`, perks: [shop.freeDeliveryFrom ? "Free delivery over {freeFrom}" : "", "Cash on delivery", shop.city ? `Ships from ${shop.city}` : ""].filter(Boolean) };
+  const usual: StoreFront = { ...DEFAULT_FRONT, label: shop.name, headline: shop.about.split("\n")[0]?.slice(0, 80) || `Welcome to ${shop.name}`, perks: [shop.freeDeliveryFrom ? "Free delivery over {freeFrom}" : "", "Cash on delivery or card", shop.city ? `Ships from ${shop.city}` : ""].filter(Boolean) };
   const [front, setFront] = useState<StoreFront>({ ...usual, ...shop.front });
   const [perks, setPerks] = useState(front.perks.join("\n"));
   const [banner, setBanner] = useState(shop.banner ?? "");

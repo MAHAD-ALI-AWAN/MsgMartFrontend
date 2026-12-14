@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Bookmark, Clapperboard, Calculator, ClipboardCheck, Gift, Radio, Wallet, ReceiptText, ShieldAlert, Tag, Store } from "lucide-react";
+import { Bell, Bookmark, Clapperboard, Calculator, ClipboardCheck, Gift, Radio, Wallet, ReceiptText, ShieldAlert, Tag, Store, Bike } from "lucide-react";
 import { useCountry } from "@/lib/country";
 import { Panel } from "./Panel";
 
@@ -27,6 +27,7 @@ const GROUPS = [
     tools: [
       { href: "/sell", local: true, label: "Sell my item", about: "Photo to ready ad", icon: Tag },
       { href: "/seller", label: "My shop", about: "Run your own store", icon: Store },
+      { href: "/rider", label: "Become a rider", about: "Deliver orders and earn", icon: Bike },
       { href: "/warranty", label: "Warranty locker", about: "Receipts and end dates", icon: ReceiptText },
       { href: "/saved", label: "Saved products", about: "Kept for later", icon: Bookmark },
     ],

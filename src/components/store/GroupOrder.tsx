@@ -11,10 +11,11 @@ import { Input } from "@/components/ui/input";
 import type { ChatThreadItem } from "@/data/chats";
 import { useUserKey } from "@/hooks/use-user-data";
 import { useStoredState } from "@/lib/local-store";
+import { getCountry } from "@/lib/country";
 import { storeKey, useSession } from "@/lib/session";
 import { findProducts, MAX_QTY, money, readRequest, storeApi, type Catalog, type GroupCart, type StoreOrder, type StoreProduct } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { CheckoutSheet, type Delivery } from "./CheckoutSheet";
+import { CheckoutSheet, type Delivery, type Payment } from "./CheckoutSheet";
 import { CommitteePanel } from "./Committee";
 
 const NO_DELIVERY: Delivery = { customerName: "", contact: "", address: "", city: "" };
@@ -115,10 +116,11 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
     }
   }
 
-  async function place(form: Delivery, coupon: string) {
+  async function place(form: Delivery, coupon: string, payment: Payment = "cod") {
     setDelivery(form);
+    let order: StoreOrder;
     try {
-      await storeApi<StoreOrder>(`${path}/order`, { ...form, coupon, subtotal });
+      order = await storeApi<StoreOrder>(`${path}/order`, { ...form, coupon, subtotal, country: getCountry().code, ...(payment === "card" ? { payment } : {}) });
     } catch (problem) {
       // A price or the cart may have changed: show it as it is now.
       void loadCatalog();
@@ -127,6 +129,14 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
     }
     await refresh();
     setCheckout(false);
+    if (payment === "card") {
+      try {
+        const result = await storeApi<{ paid: boolean; url?: string }>(`orders/${order.id}/pay`, {});
+        if (result.url) window.location.assign(result.url);
+      } catch (problem) {
+        setError(`${problem instanceof Error ? problem.message : "The card payment could not start."} Your order #${order.id} is saved; open it in the shop chat and tap Pay now.`);
+      }
+    }
   }
 
   function tell(key: string, text: string) {
@@ -144,6 +154,7 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
         subtotal={subtotal}
         deliveryFee={fee}
         coupons={catalog.coupons}
+        cardOk
         start={{ ...delivery, contact: delivery.contact || (session?.phoneSet ? session.phone.replace(/\s/g, "") : "") }}
         onClose={() => setCheckout(false)}
         onPlace={place}

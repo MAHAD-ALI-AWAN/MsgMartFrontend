@@ -17,6 +17,7 @@ export default function PrivacyPage() {
           <li><b>Reels.</b> The videos you post with their captions, and your likes, comments and follows. Everyone on MsgMart can see your reels and comments, with your name and photo. If you earn from selling through reels, we keep a record of those earnings.</li>
           <li><b>Live video.</b> When you go live, your camera and microphone are streamed to the people watching, along with the comments. MsgMart does not record or keep the video.</li>
           <li><b>Camera, microphone and photos</b> are used only when you choose to: to send photos, files or voice notes, make calls, post a reel, go live, record a parcel video or scan a code to link a device. A parcel video you send with a problem report is seen by the seller and MsgMart staff, and may be checked by an AI.</li>
+          <li><b>Rider sign-up (only if you apply to be a rider).</b> Your full name, ID number (such as a CNIC), date of birth, address, vehicle and licence details, an emergency phone number, a photo of your ID card and a live face picture taken with the camera. Only MsgMart staff who review rider requests can see them. They are used to check who you are and are never shown to buyers or sellers. MsgMart does not match your face with any other database. They are deleted when you delete your account.</li>
           <li><b>Things you save:</b> lists, savings goals, warranty receipts and the AI assistant conversations.</li>
           <li><b>Use of the app.</b> Which screens and buttons you use, kept for 30 days, to find problems and improve MsgMart.</li>
           <li><b>Notifications.</b> If you allow them, the address your phone gives us to send notifications.</li>
@@ -36,7 +37,7 @@ export default function PrivacyPage() {
       <section>
         <h2>Keeping and deleting your data</h2>
         <ul>
-          <li>You can delete your account in the app: <b>Settings → Delete my account</b>. This removes your chats, contacts, devices, reels, comments, likes, reviews, lists, goals, warranties, saved AI conversations and sign-in.</li>
+          <li>You can delete your account in the app: <b>Settings → Delete my account</b>. This removes your chats, contacts, devices, reels, comments, likes, reviews, lists, goals, warranties, saved AI conversations, any rider request with its ID details and photos, and sign-in.</li>
           <li>If you cannot open the app, email {contactLine} from any address, give your phone number and ask us to delete your account. We will confirm it is yours first.</li>
           <li>Orders you placed stay in the seller&apos;s and MsgMart&apos;s records, because they are needed for accounts and disputes, but your name, phone number and address are removed from them.</li>
           <li>A shop you own is closed and its products come off sale. Its order and payment records stay.</li>

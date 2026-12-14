@@ -40,7 +40,7 @@ export default function TermsPage() {
         <h2>Buying</h2>
         <ul>
           <li>MsgMart is a marketplace. Each shop is run by its own seller, who is responsible for its products, prices and delivery. MsgMart Store is run by MsgMart.</li>
-          <li>Orders are paid in cash on delivery unless the app says otherwise.</li>
+          <li>Orders are paid in cash on delivery or by card at checkout, as the app shows.</li>
           <li>If something is wrong with an order, report it from the order in the app. Recording a video of the parcel being opened helps your case.</li>
         </ul>
       </section>
