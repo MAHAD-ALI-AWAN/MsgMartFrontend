@@ -90,7 +90,8 @@ export default function BackupPage() {
 
   const bringBack = (data: Backup) => {
     setThreads((prev) => mergeThreads(prev, data.threads));
-    return `Restored ${chats(data.threads.length)}.`;
+    const more = data.restored?.length ? ` Also brought back ${data.restored.join(" and ")}.` : "";
+    return `Restored ${chats(data.threads.length)}.${more}`;
   };
 
   const restore = () => run("Opening your backup...", async () => bringBack(await restoreWithSavedKey(userKey)));
@@ -133,9 +134,9 @@ export default function BackupPage() {
   );
 
   return (
-    <PageShell title="Chat backup" subtitle="Encrypted with a password only you know" icon={Cloud}>
+    <PageShell title="Chat backup" subtitle="Chats, saved addresses, settings and a record of your account, locked with a password only you know" icon={Cloud}>
       {isClient && !signedIn ? (
-        <EmptyState icon={Cloud} title="Sign in to back up" text="Your chats are backed up to your account, locked with your password.">
+        <EmptyState icon={Cloud} title="Sign in to back up" text="Your chats, saved addresses, shop chats, settings, name and orders are backed up to your account, locked with your password.">
           <Link href="/login" className={cn(buttonVariants(), "mt-5 rounded-full bg-brand-600 px-5 text-white hover:bg-brand-500")}>
             Sign in
           </Link>
@@ -176,7 +177,7 @@ export default function BackupPage() {
           )}
 
           {found && (
-            <Card icon={History} title="Backup found" description="Enter its password once. Your chats come back and automatic backup turns on.">
+            <Card icon={History} title="Backup found" description="Enter its password once. Your chats, saved addresses, shop chats, settings and profile come back, and automatic backup turns on.">
               <form
                 className="flex flex-col gap-2.5 sm:flex-row"
                 onSubmit={(event) => {
@@ -257,7 +258,7 @@ export default function BackupPage() {
                 </Button>
                 {savedAt && (
                   <Button type="button" variant="outline" onClick={restore} disabled={busy} className="h-11 flex-1 rounded-full border-brand-500/40 bg-transparent text-brand-200 hover:bg-brand-500/10">
-                    <History className="mr-1.5 size-4" /> Restore chats
+                    <History className="mr-1.5 size-4" /> Restore everything
                   </Button>
                 )}
               </div>

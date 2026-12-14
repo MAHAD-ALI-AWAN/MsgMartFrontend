@@ -3,11 +3,16 @@ import type { ChatThreadItem } from "@/data/chats";
 import { readStored, writeStored } from "@/lib/local-store";
 import { getAccessToken, storeKey } from "@/lib/session";
 import { backupKey, openWithKey, saltOf, sealWithKey, type BackupKey } from "./crypto-files";
+import { applyExtras, collectExtras, type Extras } from "./backup-extras";
 import { applyErasures, isKept, type Erasure } from "./merge";
 
 export interface Backup {
-  version: 1;
+  /** 1 held only the chats; 2 also holds what is saved on the phone and a record of the account. */
+  version: 1 | 2;
   threads: ChatThreadItem[];
+  extras?: Extras;
+  /** What came back besides the chats, said in words. Filled in when a backup is opened. */
+  restored?: string[];
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -65,10 +70,15 @@ export async function setBackupEvery(userKey: string, every: Every) {
   if (saved) await write(userKey, { ...saved, every });
 }
 
-async function upload(threads: ChatThreadItem[], key: BackupKey) {
+async function upload(userKey: string, threads: ChatThreadItem[], key: BackupKey) {
   const kept = threads.filter(isKept);
-  await backupCall("backup", "PUT", await sealWithKey({ version: 1, threads: kept } satisfies Backup, key));
+  await backupCall("backup", "PUT", await sealWithKey({ version: 2, threads: kept, extras: await collectExtras(userKey) } satisfies Backup, key));
   return kept.length;
+}
+
+/** Opens a backup, puts back what the phone lacks beyond the chats, and says what that was. */
+async function opened(userKey: string, data: Backup): Promise<Backup> {
+  return { ...data, restored: await applyExtras(userKey, data.extras).catch(() => []) };
 }
 
 // Removals the backup has not heard of yet: no connection, or no password here.
@@ -91,7 +101,7 @@ async function eraseNow(userKey: string) {
   if (!erasures.length || !saved) return;
   if (await backupSavedAt()) {
     const data = await openWithKey<Backup>(await checkedDownload(userKey, saved), saved);
-    await upload(applyErasures(data.threads, erasures), saved);
+    await upload(userKey, applyErasures(data.threads, erasures), saved);
   }
   done(userKey, erasures.length);
 }
@@ -106,7 +116,7 @@ export function eraseFromBackup(userKey: string, erasure: Erasure) {
 /** A new password: replaces the backup and keeps the key for next time. */
 export async function setUpBackup(userKey: string, password: string, threads: ChatThreadItem[]) {
   const key = await backupKey(password);
-  const count = await upload(threads, key);
+  const count = await upload(userKey, threads, key);
   await write(userKey, { ...key, lastAt: Date.now(), every: "daily" });
   return count;
 }
@@ -115,7 +125,7 @@ export async function setUpBackup(userKey: string, password: string, threads: Ch
 export async function adoptBackup(userKey: string, password: string): Promise<Backup> {
   const bytes = await download();
   const key = await backupKey(password, saltOf(bytes));
-  const data = await openWithKey<Backup>(bytes, key);
+  const data = await opened(userKey, await openWithKey<Backup>(bytes, key));
   // lastAt 0: the restored and local chats are saved together at the next run.
   await write(userKey, { ...key, lastAt: 0, every: "daily" });
   // Removed here before the password was known: do not bring it back.
@@ -141,7 +151,7 @@ export function backUpNow(userKey: string, threads: ChatThreadItem[]) {
     if (await backupSavedAt()) await checkedDownload(userKey, saved);
     // This copy is made from the chats here, which no longer hold what was removed.
     const erased = pending(userKey).length;
-    const count = await upload(threads, saved);
+    const count = await upload(userKey, threads, saved);
     done(userKey, erased);
     await write(userKey, { ...saved, lastAt: Date.now() });
     return count;
@@ -151,7 +161,7 @@ export function backUpNow(userKey: string, threads: ChatThreadItem[]) {
 export async function restoreWithSavedKey(userKey: string): Promise<Backup> {
   const saved = await readAutoBackup(userKey);
   if (!saved) throw new Error("Enter your backup password.");
-  const data = await openWithKey<Backup>(await checkedDownload(userKey, saved), saved);
+  const data = await opened(userKey, await openWithKey<Backup>(await checkedDownload(userKey, saved), saved));
   return { ...data, threads: applyErasures(data.threads, pending(userKey)) };
 }
 

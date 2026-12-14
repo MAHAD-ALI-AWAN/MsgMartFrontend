@@ -63,8 +63,8 @@ export function RestorePrompt({ userKey, setThreads }: { userKey: string; setThr
     <Dialog open={open} onOpenChange={(next) => !next && !busy && skip()}>
       <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">
         <DialogHeader>
-          <DialogTitle className="text-base text-white">Bring back your chats?</DialogTitle>
-          <DialogDescription className="text-sm text-shade-400">A backup of your chats was found. Enter its password to restore them here.</DialogDescription>
+          <DialogTitle className="text-base text-white">Bring back your data?</DialogTitle>
+          <DialogDescription className="text-sm text-shade-400">A backup was found: your chats, saved addresses, shop chats, settings and profile. Enter its password to restore them here.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
