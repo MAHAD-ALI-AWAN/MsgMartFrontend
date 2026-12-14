@@ -13,8 +13,8 @@ const LIVE: Record<string, RegExp> = {
   PUT: /^live\/\d+\/product$/,
 };
 const ROUTES: Record<string, RegExp> = {
-  GET: new RegExp(`^(catalog|search|shops(\\/(following|unread|\\d+\\/messages))?|orders|restock|products\\/\\d+\\/reviews|orders\\/\\d+\\/unboxing|${GROUP}(cart|committee))$`),
-  POST: new RegExp(`^(assistant(\\/stream)?|coupon|card-fee|reports|shops\\/\\d+\\/messages|orders(\\/\\d+\\/(cancel|unboxing|return|pay(\\/check)?))?|products\\/\\d+\\/(reviews|restock)|${GROUP}(items|order|committee(\\/paid)?))$`),
+  GET: new RegExp(`^(catalog|search|shops(\\/(following|unread|\\d+\\/messages))?|orders|restock|products\\/\\d+\\/reviews|orders\\/\\d+\\/(unboxing|packing-video)|${GROUP}(cart|committee))$`),
+  POST: new RegExp(`^(assistant(\\/stream)?|coupon|card-fee|reports|shops\\/\\d+\\/messages|orders(\\/\\d+\\/(cancel|unboxing|video-tag|return|pay(\\/check)?))?|products\\/\\d+\\/(reviews|restock)|${GROUP}(items|order|committee(\\/paid)?))$`),
   PUT: /^shops\/\d+\/follow$/,
   DELETE: new RegExp(`^(products\\/\\d+\\/reviews|orders\\/\\d+\\/unboxing|${GROUP}committee)$`),
 };
@@ -26,7 +26,7 @@ async function forward(request: Request, { params }: Context) {
   if (![ROUTES, REELS, LIVE].some((routes) => routes[request.method]?.test(path))) return Response.json({ message: "Not found." }, { status: 404 });
   const authorization = request.headers.get("authorization");
   // A parcel video travels as it is; everything else is JSON.
-  const video = /^orders\/\d+\/unboxing$/.test(path) || (path === "reels" && request.method === "POST");
+  const video = /^orders\/\d+\/(unboxing|packing-video)$/.test(path) || (path === "reels" && request.method === "POST");
   try {
     // Only the catalogue takes a query: which shop.
     // The search box sends its words, kept to letters, digits and spaces.
@@ -34,7 +34,7 @@ async function forward(request: Request, { params }: Context) {
     const search = REELS[request.method]?.test(path) || LIVE[request.method]?.test(path) ? new URL(request.url).search : path === "catalog" ? new URL(request.url).search.replace(/[^?=&a-z0-9]/gi, "") : path === "search" ? `?q=${encodeURIComponent((query.get("q") ?? "").replace(/[^\p{L}\p{N} ]/gu, " ").slice(0, 80))}` : "";
     const response = await fetch(`${BACKEND_URL}/store/${path}${search}`, {
       method: request.method,
-      headers: { "Content-Type": (video && request.headers.get("content-type")) || "application/json", ...(authorization ? { Authorization: authorization } : {}), ...(request.headers.get("x-country") ? { "X-Country": request.headers.get("x-country")! } : {}) },
+      headers: { "Content-Type": (video && request.headers.get("content-type")) || "application/json", ...(request.headers.get("x-video-tag") ? { "X-Video-Tag": request.headers.get("x-video-tag")! } : {}), ...(authorization ? { Authorization: authorization } : {}), ...(request.headers.get("x-country") ? { "X-Country": request.headers.get("x-country")! } : {}) },
       body: request.method === "PUT" ? (await request.text()) || undefined : request.method !== "POST" ? undefined : video ? await request.arrayBuffer() : (await request.text()) || undefined,
       cache: "no-store",
     });

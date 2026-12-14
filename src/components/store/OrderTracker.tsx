@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, CreditCard, PackageCheck, RotateCcw, Star, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getAccessToken } from "@/lib/session";
 import { money, storeApi, type OrderStatus, type StoreOrder } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ReportProblem } from "./ReportProblem";
@@ -121,6 +122,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           {order.trackingNo && <span className="w-full text-shade-400">Track it on {order.courier}&apos;s website or app with this number.</span>}
         </p>
       )}
+      {order.packingAt && <PackingVideo orderId={order.id} tag={order.packingTag ?? ""} />}
       {order.status === "delivered" && order.receivedBy && (
         <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
           Delivered{order.deliveredAt ? ` on ${new Date(order.deliveredAt).toLocaleString()}` : ""}. Parcel taken by <b>{order.receivedBy}</b>, as written by the rider.
@@ -160,5 +162,32 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
         )}
       </div>
     </section>
+  );
+}
+
+/** The seller's own video of packing the parcel, if they made one. */
+function PackingVideo({ orderId, tag }: { orderId: number; tag: string }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  async function open() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/store/orders/${orderId}/packing-video`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+      if (!response.ok) throw new Error("The video could not be opened.");
+      setUrl(URL.createObjectURL(await response.blob()));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "The video could not be opened.");
+    }
+    setBusy(false);
+  }
+  return (
+    <div className="space-y-1 rounded-xl border border-shade-700 p-2 text-xs text-shade-300">
+      <p>The seller filmed packing this parcel{tag ? <> · code <span className="font-mono">{tag}</span></> : null}.</p>
+      {url ? <video src={url} controls playsInline className="max-h-64 w-full rounded-lg bg-black" /> : <button type="button" disabled={busy} onClick={() => void open()} className="text-brand-300 underline">{busy ? "Opening…" : "Watch the packing video"}</button>}
+      {error && <p role="alert" className="text-rose-300">{error}</p>}
+    </div>
   );
 }

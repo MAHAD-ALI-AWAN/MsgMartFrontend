@@ -15,6 +15,7 @@ const REASONS: Array<[ReturnReason, string]> = [
   ["broken", "Broken or damaged"],
   ["missing", "Something missing"],
   ["other", "Other"],
+  ["unreceived", "I did not receive it"],
 ];
 const STATE_TEXT = { open: "Waiting for the store", approved: "Approved", rejected: "Not approved" };
 
@@ -41,6 +42,7 @@ export function ReportProblem({ order, hasVideo, uploading = false, video, onRep
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const now = useNow();
+  const needsVideo = reason !== "unreceived";
 
   if (request) {
     return (
@@ -79,25 +81,31 @@ export function ReportProblem({ order, hasVideo, uploading = false, video, onRep
 
   return (
     <form onSubmit={send} className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2">
-      {/* The video is the proof the store goes by, so it comes first. */}
-      <p className="text-[11px] font-semibold text-amber-100">1. Video of opening the parcel</p>
-      {!hasVideo && !uploading && <p className="text-[11px] text-shade-300">The store needs it to check the problem. Add the video you made while opening it.</p>}
-      {video}
-      {hasVideo && <p className="text-[11px] text-emerald-300">It is sent with your report as proof.</p>}
-      <p className="pt-1 text-[11px] font-semibold text-amber-100">2. What went wrong?</p>
+      <p className="text-[11px] font-semibold text-amber-100">1. What went wrong?</p>
       <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Problem">
         {REASONS.map(([value, label]) => (
-          <button key={value} type="button" role="radio" aria-checked={reason === value} onClick={() => setReason(value)} className={cn("rounded-full border px-2 py-1 text-[11px]", reason === value ? "border-amber-400 bg-amber-500/20 text-white" : "border-shade-700 text-shade-300")}>
+          <button key={value} type="button" role="radio" aria-checked={reason === value} onClick={() => setReason(value)} className={cn("rounded-full border px-2 py-1 text-[11px]", reason === value ? "border-amber-400 bg-amber-500/20 text-amber-100" : "border-shade-700 text-shade-300")}>
             {label}
           </button>
         ))}
       </div>
+      {/* A parcel that was received needs its opening video as proof. One that never came has nothing to film. */}
+      {needsVideo ? (
+        <>
+          <p className="pt-1 text-[11px] font-semibold text-amber-100">2. Video of opening the parcel (required)</p>
+          {!hasVideo && !uploading && <p className="text-[11px] text-shade-300">The store needs it to check the problem. Record it in the app while you open the parcel; a video from the gallery is not accepted.</p>}
+          {video}
+          {hasVideo && <p className="text-[11px] text-emerald-300">It is sent with your report as proof.</p>}
+        </>
+      ) : (
+        <p className="rounded-lg bg-shade-900 px-2 py-1.5 text-[11px] text-shade-300">No video is needed when the parcel did not reach you. Tell the store what happened below.</p>
+      )}
       <textarea required minLength={5} maxLength={500} rows={2} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Tell the store what happened" aria-label="What happened" className="w-full rounded-xl border border-shade-700 bg-shade-950 px-3 py-2 text-xs text-white placeholder:text-shade-500" />
       {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" disabled={uploading} onClick={() => setOpen(false)} className="h-8 flex-1 rounded-full border-shade-700 bg-transparent text-xs text-shade-300">Back</Button>
-        <Button type="submit" disabled={busy || uploading || !hasVideo || note.trim().length < 5} className="h-8 flex-1 rounded-full bg-amber-600 text-xs text-white hover:bg-amber-500">
-          {busy && <Loader2 className="mr-1 size-3.5 animate-spin" />} {uploading ? "Uploading video…" : hasVideo ? "Send report" : "Add the video first"}
+        <Button type="submit" disabled={busy || uploading || (needsVideo && !hasVideo) || note.trim().length < 5} className="h-8 flex-1 rounded-full bg-amber-600 text-xs text-white hover:bg-amber-500">
+          {busy && <Loader2 className="mr-1 size-3.5 animate-spin" />} {uploading ? "Uploading video…" : !needsVideo || hasVideo ? "Send report" : "Record the video first"}
         </Button>
       </div>
     </form>

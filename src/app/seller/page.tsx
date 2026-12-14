@@ -3,7 +3,7 @@
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Clapperboard, FileSpreadsheet, Ellipsis, ImagePlus, LayoutDashboard, Loader2, MessageSquare, Package, PackageX, Palette, Percent, Plus, Settings, ShoppingBag, Sparkles, Star, Store, TicketPercent, Wallet, X } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Clapperboard, FileSpreadsheet, Ellipsis, ImagePlus, LayoutDashboard, Loader2, MessageSquare, Package, PackageX, Palette, Percent, Plus, Settings, ShoppingBag, Sparkles, Star, Store, TicketPercent, Wallet, X } from "lucide-react";
 import { Card, PageShell } from "@/components/PageShell";
 import { ProductArt } from "@/components/store/ProductArt";
 import { Coupons } from "@/components/seller/Coupons";
@@ -22,6 +22,8 @@ import { Message, small } from "@/components/seller/ui";
 import { field, money, primary, SignInGate } from "@/components/ToolFields";
 import { Button } from "@/components/ui/button";
 import { getAccessToken } from "@/lib/session";
+import { VideoRecorder } from "@/components/store/VideoRecorder";
+import { uploadVideo } from "@/lib/video-upload";
 import { COURIERS, sellerApi, uploadProductPhoto, type ProductForm, type Variant, type SellerOrder, type SellerProduct, type SellerReturn, type SellerStats, type Shop, type StoreCategory } from "@/lib/seller";
 import { toProductPhoto } from "@/lib/photo";
 import { cn } from "@/lib/utils";
@@ -506,8 +508,28 @@ function Orders() {
                 </div>
               )}
               <p className="mt-2 text-xs text-shade-300">Ship to: {order.customerName}, {order.contact}, {order.address}, {order.city}</p>
+              {/* Packing on camera is optional: a video the seller makes now can settle a dispute later. */}
+              {order.packingAt ? (
+                <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-emerald-300">
+                  <BadgeCheck className="size-3.5" /> Packing video saved · code <span className="font-mono">{order.packingTag}</span>
+                  <a className="text-brand-300 underline" href="#" onClick={(event) => { event.preventDefault(); void openVideo(`/api/seller/orders/${order.id}/packing-video`); }}>Watch</a>
+                </p>
+              ) : order.status !== "delivered" && order.status !== "cancelled" && (
+                <div className="mt-2">
+                  <VideoRecorder
+                    label="Record packing video (optional)"
+                    who="Packing"
+                    hint="Not required. Film the items going into the parcel: it protects you if the buyer says something was missing."
+                    getTag={async () => (await sellerApi<{ tag: string }>(`orders/${order.id}/video-tag`, {})).tag}
+                    upload={async (video, type, code, onProgress) => {
+                      await uploadVideo(`/api/seller/orders/${order.id}/packing-video`, video, type, code, onProgress);
+                      void load();
+                    }}
+                  />
+                </div>
+              )}
               {order.returnState && <p className="mt-1 text-xs text-amber-300">Problem report: {order.returnState}</p>}
-              {order.unboxingAt && <a className="mt-1 inline-block text-xs text-brand-300 underline" href="#" onClick={(event) => { event.preventDefault(); void openVideo(order.id); }}>Watch the buyer&apos;s parcel video</a>}
+              {order.unboxingAt && <a className="mt-1 inline-block text-xs text-brand-300 underline" href="#" onClick={(event) => { event.preventDefault(); void openVideo(`/api/seller/orders/${order.id}/unboxing`); }}>Watch the buyer&apos;s parcel video</a>}
               {!!order.next.length && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {order.next.filter((status) => status === "cancelled" || order.paymentMethod !== "card" || order.paid).map((status) => (
@@ -526,15 +548,15 @@ function Orders() {
 }
 
 /** The video comes with the seller's sign-in, so it is fetched, not linked. */
-async function openVideo(orderId: number) {
-  const response = await fetch(`/api/seller/orders/${orderId}/unboxing`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+async function openVideo(path: string) {
+  const response = await fetch(path, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
   if (!response.ok) return window.alert("The video could not be opened.");
   window.open(URL.createObjectURL(await response.blob()), "_blank", "noopener");
 }
 
 const AI_CHECKER = "AI video check";
 const AI_LABEL: Record<string, string> = { passed: "looks like a real parcel, waiting for you", rejected: "rejected as junk", failed: "could not check, please watch it" };
-const REASONS: Record<string, string> = { wrong: "Wrong item", broken: "Broken or damaged", missing: "Something missing", other: "Other" };
+const REASONS: Record<string, string> = { wrong: "Wrong item", broken: "Broken or damaged", missing: "Something missing", other: "Other", unreceived: "Buyer says it never arrived" };
 
 function Returns() {
   const [rows, setRows] = useState<SellerReturn[] | null>(null);
@@ -586,7 +608,7 @@ function Returns() {
                   AI video check: {AI_LABEL[row.aiCheck] ?? row.aiCheck}{row.aiNote && `: ${row.aiNote}`}
                 </p>
               )}
-              <button type="button" className="mt-1 text-xs text-brand-300 underline" onClick={() => void openVideo(row.orderId)}>Watch the parcel video</button>
+              {row.reason === "unreceived" ? <p className="mt-1 text-xs text-shade-400">The buyer says it never arrived, so there is no opening video.</p> : <button type="button" className="mt-1 text-xs text-brand-300 underline" onClick={() => void openVideo(`/api/seller/orders/${row.orderId}/unboxing`)}>Watch the parcel video</button>}
               {row.state === "open" || row.decidedBy === AI_CHECKER ? (
                 <div className="mt-2 space-y-2">
                   <input className={field} placeholder="Reply to the buyer (optional)" maxLength={300} value={replies[row.id] ?? ""} onChange={(event) => setReplies((old) => ({ ...old, [row.id]: event.target.value }))} />

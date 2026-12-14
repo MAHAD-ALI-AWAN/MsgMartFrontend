@@ -125,6 +125,11 @@ export interface StoreOrder {
   status: OrderStatus;
   /** When the parcel opening video was uploaded. */
   unboxingAt: string | null;
+  /** The code drawn on that video. */
+  unboxingTag?: string;
+  /** The seller's optional packing video. */
+  packingAt?: string | null;
+  packingTag?: string;
   /** Set on a group order. */
   split: Share[] | null;
   /** When the store marked it delivered. */
@@ -140,7 +145,7 @@ export interface StoreOrder {
   shopName?: string;
 }
 
-export type ReturnReason = "wrong" | "broken" | "missing" | "other";
+export type ReturnReason = "wrong" | "broken" | "missing" | "other" | "unreceived";
 
 export interface ReturnRequest {
   id: number;
