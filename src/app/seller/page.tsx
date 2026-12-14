@@ -3,7 +3,7 @@
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ImagePlus, Loader2, Package, Percent, Plus, Sparkles, Store, TicketPercent } from "lucide-react";
+import { AlertTriangle, Clapperboard, Ellipsis, ImagePlus, LayoutDashboard, Loader2, MessageSquare, Package, PackageX, Palette, Percent, Plus, Settings, ShoppingBag, Sparkles, Star, Store, TicketPercent, Wallet, X } from "lucide-react";
 import { Card, PageShell } from "@/components/PageShell";
 import { ProductArt } from "@/components/store/ProductArt";
 import { Coupons } from "@/components/seller/Coupons";
@@ -28,19 +28,25 @@ import { cn } from "@/lib/utils";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 type Tab = "home" | "messages" | "products" | "reels" | "orders" | "returns" | "coupons" | "look" | "reviews" | "money" | "shop";
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "home", label: "Dashboard" },
-  { id: "messages", label: "Messages" },
-  { id: "products", label: "Products" },
-  { id: "reels", label: "Reels" },
-  { id: "orders", label: "Orders" },
-  { id: "returns", label: "Returns" },
-  { id: "coupons", label: "Coupons" },
-  { id: "look", label: "Shop look" },
-  { id: "reviews", label: "Reviews" },
-  { id: "money", label: "Money" },
-  { id: "shop", label: "Shop details" },
+type Icon = React.ComponentType<{ className?: string }>;
+/** The five buttons always at the bottom of the phone. */
+const MAIN: Array<{ id: Tab; label: string; icon: Icon }> = [
+  { id: "home", label: "Home", icon: LayoutDashboard },
+  { id: "orders", label: "Orders", icon: ShoppingBag },
+  { id: "products", label: "Products", icon: Package },
+  { id: "messages", label: "Messages", icon: MessageSquare },
 ];
+/** Everything else, in the "More" sheet. */
+const MORE: Array<{ id: Tab; label: string; about: string; icon: Icon }> = [
+  { id: "returns", label: "Returns", about: "Problem reports from buyers", icon: PackageX },
+  { id: "money", label: "Money", about: "What you owe and earned", icon: Wallet },
+  { id: "coupons", label: "Coupons", about: "Codes for your buyers", icon: TicketPercent },
+  { id: "reels", label: "Reels", about: "Short videos of your products", icon: Clapperboard },
+  { id: "reviews", label: "Reviews", about: "What buyers say", icon: Star },
+  { id: "look", label: "Shop look", about: "Banner, colours and offers", icon: Palette },
+  { id: "shop", label: "Shop details", about: "Name, delivery and who delivers", icon: Settings },
+];
+const TITLE: Record<Tab, string> = { home: "Dashboard", messages: "Messages", products: "Products", reels: "Reels", orders: "Orders", returns: "Returns", coupons: "Coupons", look: "Shop look", reviews: "Reviews", money: "Money", shop: "Shop details" };
 const STATUS_LABEL: Record<string, string> = { placed: "New", packed: "Packed", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
 const NEXT_LABEL: Record<string, string> = { packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel order" };
 
@@ -683,13 +689,15 @@ function Console() {
   const [shop, setShop] = useState<Shop | null | undefined>(undefined);
   const [stats, setStats] = useState<SellerStats | null>(null);
   const [tab, setTab] = useState<Tab>("home");
+  const [more, setMore] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     sellerApi<{ shop: Shop | null }>("shop").then(({ shop: mine }) => setShop(mine), (problem: Error) => setError(problem.message));
   }, []);
   useEffect(() => {
-    if (shop && tab === "home") sellerApi<SellerStats>("stats").then(setStats, (problem: Error) => setError(problem.message));
+    // Also on the other pages: the buttons below show how many orders and messages wait.
+    if (shop) sellerApi<SellerStats>("stats").then(setStats, (problem: Error) => setError(problem.message));
   }, [shop, tab]);
   /** After reading messages: the tab's unread badge follows. */
   const refreshStats = useCallback(() => void sellerApi<SellerStats>("stats").then(setStats, () => undefined), []);
@@ -703,24 +711,25 @@ function Console() {
       </Card>
     );
   }
+  const unread = stats?.unreadMessages ?? 0;
+  const badges: Partial<Record<Tab, number>> = { orders: stats?.toShip ?? 0, messages: unread, returns: stats?.openReturns ?? 0, money: stats?.money && stats.money.owed > 0 ? 1 : 0 };
+  const inMore = MORE.some((item) => item.id === tab);
+  const go = (next: Tab) => {
+    setTab(next);
+    setMore(false);
+    window.scrollTo({ top: 0 });
+  };
   return (
     <>
-      <div className="flex items-center gap-3">
-        <span className="text-3xl">{shop.emoji}</span>
-        <div className="min-w-0">
-          <p className="truncate text-lg font-semibold text-white">{shop.name}</p>
-          <p className="text-xs text-shade-400">{shop.verified && <span className="text-sky-300">✔ Verified · </span>}{shop.active ? "Open" : "Closed by MsgMart"}{shop.city && ` · ${shop.city}`}</p>
+      <div className="flex items-center gap-3 rounded-3xl border border-shade-800 bg-shade-900/70 p-3">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-500/15 text-2xl">{shop.emoji}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold text-white">{shop.name}</p>
+          <p className="truncate text-xs text-shade-400">{shop.verified && <span className="text-sky-300">✔ Verified · </span>}{shop.active ? <span className="text-emerald-300">Open</span> : <span className="text-rose-300">Closed by MsgMart</span>}{shop.city && ` · ${shop.city}`}</p>
         </div>
       </div>
-      <nav aria-label="Seller console" className="flex flex-wrap gap-1">
-        {TABS.map((item) => (
-          <button key={item.id} type="button" aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-sm", tab === item.id ? "bg-brand-600 text-white" : "text-shade-300 hover:bg-shade-800")}>
-            {item.label}
-            {item.id === "messages" && !!stats?.unreadMessages && <span className="ml-1 rounded-full bg-rose-500 px-1.5 text-xs text-white">{stats.unreadMessages}</span>}
-          </button>
-        ))}
-      </nav>
-      {tab === "home" && <Home stats={stats} onTab={setTab} />}
+      {tab === "home" && <h2 className="px-1 text-lg font-semibold text-white">{TITLE[tab]}</h2>}
+      {tab === "home" && <Home stats={stats} onTab={go} />}
       {tab === "messages" && <Messages onRead={refreshStats} />}
       {tab === "products" && <Products />}
       {tab === "reels" && <Reels />}
@@ -734,6 +743,56 @@ function Console() {
         <Card title="Shop details">
           <ShopForm shop={shop} onSaved={setShop} />
         </Card>
+      )}
+      {/* Room for the bar below, so nothing is hidden behind it. */}
+      <div aria-hidden="true" className="h-24" />
+
+      <nav aria-label="Seller console" className="fixed inset-x-0 bottom-0 z-40 border-t border-shade-800 bg-shade-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+        <ul className="mx-auto flex max-w-2xl items-stretch justify-around px-1">
+          {MAIN.map((item) => (
+            <li key={item.id} className="flex-1">
+              <button type="button" aria-current={tab === item.id ? "page" : undefined} onClick={() => go(item.id)} className={cn("relative flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-medium", tab === item.id ? "text-brand-300" : "text-shade-400")}>
+                <span className="relative">
+                  <item.icon className="size-5" />
+                  {!!badges[item.id] && <span className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] leading-4 text-white">{badges[item.id]}</span>}
+                </span>
+                {item.label}
+              </button>
+            </li>
+          ))}
+          <li className="flex-1">
+            <button type="button" aria-haspopup="dialog" aria-current={inMore ? "page" : undefined} onClick={() => setMore(true)} className={cn("relative flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-medium", inMore ? "text-brand-300" : "text-shade-400")}>
+              <span className="relative">
+                <Ellipsis className="size-5" />
+                {(badges.returns || badges.money) ? <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-rose-500" /> : null}
+              </span>
+              {inMore ? TITLE[tab] : "More"}
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      {more && (
+        <div role="dialog" aria-modal="true" aria-label="More" className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={() => setMore(false)} onKeyDown={(event) => event.key === "Escape" && setMore(false)}>
+          <div className="mx-auto w-full max-w-2xl rounded-t-3xl border border-b-0 border-shade-800 bg-shade-950 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center">
+              <h2 className="flex-1 text-base font-semibold text-white">More</h2>
+              <button type="button" autoFocus onClick={() => setMore(false)} aria-label="Close" className="flex size-9 items-center justify-center rounded-full text-shade-300 hover:bg-shade-800"><X className="size-5" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {MORE.map((item) => (
+                <button key={item.id} type="button" onClick={() => go(item.id)} className={cn("relative flex items-start gap-3 rounded-2xl border p-3 text-left", tab === item.id ? "border-brand-400 bg-brand-500/15" : "border-shade-800 bg-shade-900/70")}>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-500/15 text-brand-300"><item.icon className="size-5" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-white">{item.label}</span>
+                    <span className="block text-[11px] leading-snug text-shade-400">{item.about}</span>
+                  </span>
+                  {!!badges[item.id] && <span className="absolute top-2 right-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] leading-4 text-white">{item.id === "money" ? "!" : badges[item.id]}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
