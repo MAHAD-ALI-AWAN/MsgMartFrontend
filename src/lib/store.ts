@@ -129,6 +129,8 @@ export interface StoreOrder {
   split: Share[] | null;
   /** When the store marked it delivered. */
   deliveredAt?: string | null;
+  /** Who took the parcel at the door, as the rider wrote it. */
+  receivedBy?: string | null;
   /** When it was cancelled. */
   cancelledAt?: string | null;
   /** The buyer's problem report, if they made one. */

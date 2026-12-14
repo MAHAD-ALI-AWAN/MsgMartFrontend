@@ -121,6 +121,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           {order.trackingNo && <span className="w-full text-shade-400">Track it on {order.courier}&apos;s website or app with this number.</span>}
         </p>
       )}
+      {order.status === "delivered" && order.receivedBy && <p className="text-xs text-shade-400">Delivered. The rider noted that {order.receivedBy} took the parcel.</p>}
       {/* The video is added inside "Report a problem". Out here only a saved one shows, to watch or delete, and not while the report form (which then holds it) is open. */}
       {order.status !== "cancelled" && videoAt && !reporting && <Unboxing order={order} savedAt={videoAt} onSaved={setVideoAt} keep={reported} />}
       {(order.status === "delivered" || order.returnRequest) && (

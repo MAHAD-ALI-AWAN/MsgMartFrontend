@@ -1,6 +1,6 @@
 // Passes the rider sign-up calls to the backend.
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-const ROUTES: Record<string, RegExp> = { GET: /^(me|deliveries|track\/\d+)$/, POST: /^(photo|deliveries\/\d+\/accept)$/, PUT: /^(apply|location)$/ };
+const ROUTES: Record<string, RegExp> = { GET: /^(me|deliveries|track\/\d+)$/, POST: /^(photo|deliveries\/\d+\/(accept|delivered))$/, PUT: /^(apply|location)$/ };
 
 type Context = { params: Promise<{ path: string[] }> };
 
