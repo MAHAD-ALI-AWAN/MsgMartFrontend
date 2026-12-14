@@ -108,3 +108,11 @@ export interface RiderMoney {
   orders: Array<{ id: number; customerName: string; receivedBy: string | null; deliveredAt: string | null; earn: number; cash: number; counted: boolean }>;
   payments: Array<{ id: number; direction: "out" | "in"; amount: number; method: string; note: string; createdAt: string; reversed: boolean }>;
 }
+
+/** Where the rider wants their pay sent. */
+export interface Payout {
+  method: "bank" | "jazzcash" | "easypaisa";
+  name: string;
+  account: string;
+  bank: string;
+}
