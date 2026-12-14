@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { money, storeApi, type OrderStatus, type StoreOrder } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ReportProblem } from "./ReportProblem";
+import { RiderTrack } from "./RiderTrack";
 import { Unboxing } from "./Unboxing";
 
 const STEPS: OrderStatus[] = ["placed", "packed", "shipped", "delivered"];
@@ -83,6 +84,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           ))}
         </ol>
       )}
+      {order.status === "shipped" && <RiderTrack orderId={order.id} />}
       <ul className="space-y-1 text-xs text-shade-300">
         {order.lines.map((line, index) => (
           <li key={`${line.productId}-${index}`} className="flex gap-2">

@@ -88,6 +88,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- QR scan and photos -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- A rider shares where they are while delivering (only while the app is open). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- The latest pictures and videos in the chat camera -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />

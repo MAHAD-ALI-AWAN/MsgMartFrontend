@@ -58,3 +58,40 @@ export async function riderApi<T>(path: string, body?: unknown, method = body ==
   if (!response.ok) throw new Error((Array.isArray(data.message) ? data.message[0] : data.message) ?? "That did not work. Try again.");
   return data as T;
 }
+
+/** One order on the road with the rider. */
+export interface Delivery {
+  id: number;
+  customerName: string;
+  contact: string;
+  address: string;
+  city: string;
+  items: number;
+  total: number;
+  /** Cash the rider takes at the door; 0 when the buyer paid by card. */
+  collect: number;
+  accepted: boolean;
+  /** The buyer's shared place; only after the rider accepts. */
+  dest: { lat: number; lng: number } | null;
+}
+
+export interface Deliveries {
+  rider: boolean;
+  sharing?: boolean;
+  orders: Delivery[];
+}
+
+/** What the buyer is shown of their order's delivery. */
+export interface Tracking {
+  mode: "shop" | "msgmart";
+  live: boolean;
+  status?: string;
+  rider?: { name: string; vehicle: string } | null;
+  lat?: number;
+  lng?: number;
+  updatedAt?: string;
+  stale?: boolean;
+  accepted?: boolean;
+  /** The place the buyer shared when ordering. */
+  dest?: { lat: number; lng: number } | null;
+}

@@ -117,7 +117,7 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
   }
 
   async function place(form: Delivery, coupon: string, payment: Payment = "cod") {
-    setDelivery(form);
+    setDelivery({ customerName: form.customerName, contact: form.contact, address: form.address, city: form.city });
     let order: StoreOrder;
     try {
       order = await storeApi<StoreOrder>(`${path}/order`, { ...form, coupon, subtotal, country: getCountry().code, ...(payment === "card" ? { payment } : {}) });

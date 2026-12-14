@@ -426,7 +426,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
   const askRequest = (line: string, request: Request) => ask(line, request);
 
   async function place(form: Delivery, coupon: string, payment: Payment = "cod") {
-    setDelivery(form);
+    // Only the address is remembered for the next order; the place is for this one.
+    setDelivery({ customerName: form.customerName, contact: form.contact, address: form.address, city: form.city });
     let order: StoreOrder;
     try {
       // The subtotal on screen, so a price changed since then is not charged unseen.

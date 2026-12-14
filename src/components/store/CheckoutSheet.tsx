@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banknote, CreditCard, Loader2, TicketPercent, X } from "lucide-react";
+import { Banknote, CreditCard, Loader2, MapPin, TicketPercent, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -13,9 +13,12 @@ export interface Delivery {
   contact: string;
   address: string;
   city: string;
+  /** Where the buyer was, when they chose to share it for this order. */
+  lat?: number;
+  lng?: number;
 }
 
-const FIELDS: Array<{ key: keyof Delivery; label: string; min: number; max: number; auto: string }> = [
+const FIELDS: Array<{ key: "customerName" | "contact" | "address" | "city"; label: string; min: number; max: number; auto: string }> = [
   { key: "customerName", label: "Full name", min: 2, max: 60, auto: "name" },
   { key: "contact", label: "Phone number", min: 7, max: 20, auto: "tel" },
   { key: "address", label: "House, street, area", min: 8, max: 200, auto: "street-address" },
@@ -75,7 +78,27 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     setCouponNote("");
     setApplied(next);
   }
-  const [form, setForm] = useState(start);
+  const [form, setForm] = useState({ customerName: start.customerName, contact: start.contact, address: start.address, city: start.city });
+  // The buyer's place, only when they tap the button: never taken on its own, and never kept for the next order.
+  const [spot, setSpot] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [spotNote, setSpotNote] = useState("");
+  function useMyPlace() {
+    setSpotNote("");
+    if (!navigator.geolocation) return setSpotNote("This phone cannot share its location.");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setSpot({ lat: position.coords.latitude, lng: position.coords.longitude, accuracy: Math.round(position.coords.accuracy) });
+        setLocating(false);
+      },
+      (problem) => {
+        setSpotNote(problem.code === problem.PERMISSION_DENIED ? "Location is off for MsgMart. You can still place the order with your address." : "Your location could not be found. You can still place the order with your address.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 }
+    );
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [chosen, setPayment] = useState<Payment>("cod");
@@ -103,7 +126,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     setBusy(true);
     setError("");
     try {
-      await onPlace(form, price?.coupon ?? "", cardOk ? payment : "cod");
+      await onPlace({ ...form, ...(spot ? { lat: spot.lat, lng: spot.lng } : {}) }, price?.coupon ?? "", cardOk ? payment : "cod");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "The order could not be placed.");
       setBusy(false);
@@ -121,6 +144,21 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           {FIELDS.map(({ key, label, min, max, auto }) => (
             <Input key={key} required minLength={min} maxLength={max} autoComplete={auto} aria-label={label} placeholder={label} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className="h-11 border-shade-700 bg-shade-900 text-white placeholder:text-shade-500" />
           ))}
+          <div className="space-y-1.5 rounded-2xl border border-shade-700 p-3">
+            {spot ? (
+              <p className="flex items-center gap-2 text-xs text-emerald-300">
+                <MapPin className="size-4 shrink-0" />
+                <span className="flex-1">Your location is added (about {spot.accuracy} m). The rider sees it on a map once they accept your order.</span>
+                <button type="button" aria-label="Remove my location" onClick={() => setSpot(null)} className="text-shade-400 hover:text-white"><X className="size-4" /></button>
+              </p>
+            ) : (
+              <Button type="button" variant="outline" disabled={locating} onClick={useMyPlace} className="h-9 w-full rounded-full border-brand-500/50 text-xs text-brand-200">
+                {locating ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <MapPin className="mr-1.5 size-4" />}Use my location for delivery
+              </Button>
+            )}
+            <p className="px-1 text-[11px] leading-snug text-shade-500">Optional. Helps the rider find you. Only your delivery rider sees it, only for this order.</p>
+            {spotNote && <p role="alert" className="text-xs text-amber-300">{spotNote}</p>}
+          </div>
           <div className="space-y-2 rounded-2xl border border-dashed border-shade-700 p-3">
             {price ? (
               <p className="flex items-center gap-2 text-sm text-emerald-300">
