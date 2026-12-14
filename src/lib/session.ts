@@ -11,6 +11,8 @@ export interface Session {
 }
 
 const SESSION_KEY = "msgmart:session";
+/** Set at sign-in when the person says this phone should be linked by one they already use. */
+export const LINK_KEY = "msgmart:link-device";
 
 export function saveSession(session: Session) {
   writeStored<Session>(SESSION_KEY, session);

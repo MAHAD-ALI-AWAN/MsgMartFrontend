@@ -107,24 +107,27 @@ export class SecureMessenger {
   readonly userId: number;
   readonly deviceId: string;
   private readonly label: string;
+  /** Asked to be linked by a device that is already linked, rather than let in by the sign-in. */
+  private readonly link: boolean;
   private readonly keysCheckedAt = new Map<number, number>();
   // The ratchet must advance one step at a time.
   private queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(sdk: typeof Sdk, api: Api, machine: Sdk.OlmMachine, userId: number, deviceId: string, label: string) {
+  private constructor(sdk: typeof Sdk, api: Api, machine: Sdk.OlmMachine, userId: number, deviceId: string, label: string, link: boolean) {
     this.sdk = sdk;
     this.api = api;
     this.machine = machine;
     this.userId = userId;
     this.deviceId = deviceId;
     this.label = label;
+    this.link = link;
   }
 
   /** Without a store name the keys live only in memory, which suits tests. */
-  static async open(options: { sdk: typeof Sdk; api: Api; userId: number; deviceId: string; storeName?: string; label?: string }) {
-    const { sdk, api, userId, deviceId, storeName, label = "" } = options;
+  static async open(options: { sdk: typeof Sdk; api: Api; userId: number; deviceId: string; storeName?: string; label?: string; link?: boolean }) {
+    const { sdk, api, userId, deviceId, storeName, label = "", link = false } = options;
     const machine = await sdk.OlmMachine.initialize(new sdk.UserId(matrixId(userId)), new sdk.DeviceId(deviceId), storeName);
-    return new SecureMessenger(sdk, api, machine, userId, deviceId, label);
+    return new SecureMessenger(sdk, api, machine, userId, deviceId, label, link);
   }
 
   /** This device's public identity key, to compare with what the server holds. */
@@ -331,7 +334,7 @@ export class SecureMessenger {
       const id = (request as { id: string }).id;
       let response: unknown = {};
       if (request.type === RequestType.KeysUpload) {
-        response = await this.api("keys-upload", { deviceId: this.deviceId, request: body, label: this.label });
+        response = await this.api("keys-upload", { deviceId: this.deviceId, request: body, label: this.label, ...(this.link ? { link: true } : {}) });
       } else if (request.type === RequestType.KeysQuery) {
         response = await this.api("keys-query", { request: body });
       } else if (request.type === RequestType.KeysClaim) {

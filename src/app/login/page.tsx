@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MessageSquare, User, Lock, ArrowRight, Mail, Sparkles } from "lucide-react";
+import { MessageSquare, User, Lock, ArrowRight, Mail, Sparkles, Eye, EyeOff, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { writeStored } from "@/lib/local-store";
+import { LINK_KEY } from "@/lib/session";
 import { isValidUsername, usernameLogin, usernameSignup, USERNAME_HINT } from "@/data/login";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +60,8 @@ function CreateAccountModal({
       setError(result.message);
       return;
     }
+    // A brand-new account has no other device to link to.
+    writeStored(LINK_KEY, false);
     goToCode(router, username, result);
   }
 
@@ -102,6 +106,9 @@ export default function LoginPage() {
   const [isError, setIsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [offerCreate, setOfferCreate] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  /** This phone is to be linked by one already in use, which has to approve it. */
+  const [link, setLink] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -132,6 +139,8 @@ export default function LoginPage() {
       setStatusMessage(outcome.message);
       return;
     }
+    // Remembered for after the code: a plain sign-in is let straight in, a link waits for approval.
+    writeStored(LINK_KEY, link);
     goToCode(router, name, outcome.result);
   }
 
@@ -176,13 +185,25 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-shade-500" />
                 <Input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
-                  className="h-10 border-shade-800 bg-shade-950 pl-9 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
+                  autoComplete="current-password"
+                  className="h-10 border-shade-800 bg-shade-950 pl-9 pr-10 text-sm text-white placeholder:text-shade-500 focus-visible:border-brand-500/60 focus-visible:ring-0"
                 />
+                <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-shade-400 hover:text-white">
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
+
+              <button type="button" onClick={() => setLink((value) => !value)} aria-pressed={link} className={cn("flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left text-xs", link ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-800 text-shade-300 hover:bg-shade-800/60")}>
+                <ScanLine className={cn("mt-0.5 h-4 w-4 shrink-0", link ? "text-brand-300" : "text-shade-400")} />
+                <span>
+                  <span className="block font-semibold">{link ? "Linking this phone: on" : "Link to my other device (scan)"}</span>
+                  <span className="block text-shade-400">{link ? "After the code, this phone shows a QR. Scan or approve it from Settings › Linked devices on your other device." : "Only if you already use MsgMart on another device and want it to approve this one."}</span>
+                </span>
+              </button>
 
               {statusMessage && (
                 <p className={cn("text-xs", isError ? "text-rose-400" : "text-brand-400")}>{statusMessage}</p>

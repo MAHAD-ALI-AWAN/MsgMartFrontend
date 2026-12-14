@@ -7,7 +7,7 @@ import { noteServerTime } from "@/hooks/use-call";
 import { isSaved, readStored, writeStored } from "@/lib/local-store";
 import { showNotification } from "@/lib/notify";
 import { publishNotifyKey } from "@/lib/notify-key";
-import { clearSession, storeKey, useSession, userKeyOf } from "@/lib/session";
+import { clearSession, LINK_KEY, storeKey, useSession, userKeyOf } from "@/lib/session";
 
 export type SecureStatus =
   | "signed-out"
@@ -150,7 +150,7 @@ export function useSecureChat(
       const deviceKey = storeKey(userKey, "device");
       let deviceId = readStored<string>(deviceKey, "");
       const open = (id: string) =>
-        SecureMessenger.open({ sdk, api, userId: me.userId, deviceId: id, storeName: `msgmart-e2ee-${userKey}-${id}`, label: deviceLabel() });
+        SecureMessenger.open({ sdk, api, userId: me.userId, deviceId: id, storeName: `msgmart-e2ee-${userKey}-${id}`, label: deviceLabel(), link: readStored<boolean>(LINK_KEY, false) });
       const freshId = () => crypto.randomUUID().replace(/-/g, "").toUpperCase();
 
       // Keys are never reused under a new name, nor a name with new keys.
@@ -198,6 +198,8 @@ export function useSecureChat(
         release();
         return;
       }
+      // Linked (or let in): the choice made at sign-in is spent.
+      writeStored(LINK_KEY, false);
       messenger.current = client;
       setMyId(me.userId);
       setStatus("ready");
