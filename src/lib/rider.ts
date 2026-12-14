@@ -96,13 +96,15 @@ export interface Tracking {
   dest?: { lat: number; lng: number } | null;
 }
 
-/** What the rider earned and holds: the delivery charge kept (less MsgMart's fee), and cash taken from buyers. */
+/** What the rider earned and holds, and the money that has changed hands since. */
 export interface RiderMoney {
   delivered: number;
-  open: number;
   earned: number;
   cash: number;
+  paidOut: number;
+  paidIn: number;
   /** Above zero MsgMart owes the rider; below zero the rider owes MsgMart. */
   net: number;
-  orders: Array<{ id: number; customerName: string; receivedBy: string | null; deliveredAt: string | null; earn: number; cash: number; settled: boolean }>;
+  orders: Array<{ id: number; customerName: string; receivedBy: string | null; deliveredAt: string | null; earn: number; cash: number; counted: boolean }>;
+  payments: Array<{ id: number; direction: "out" | "in"; amount: number; method: string; note: string; createdAt: string; reversed: boolean }>;
 }
