@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Laptop, LockKeyhole, Monitor, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { linkCode, newInvite, type LinkedDevice } from "@/hooks/use-secure-chat";
+import { inviteLoginToken, linkCode, newInvite, type LinkedDevice } from "@/hooks/use-secure-chat";
+import { apiClient } from "@/lib/api";
+import { getAccessToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { useMessaging } from "./MessagingProvider";
 import { QrScanner } from "./QrScanner";
@@ -143,6 +145,13 @@ function ShowInvite({ onLinked }: { onLinked: (device: LinkedDevice) => void }) 
     latest.current = { secure, onLinked, refreshDevices };
   });
 
+  // The server holds a token made from this code, so a new device can sign in by scanning it.
+  useEffect(() => {
+    void inviteLoginToken(invite)
+      .then((token) => apiClient.post("/auth/link-invite", { token }, getAccessToken()))
+      .catch((problem: Error) => setError(problem.message));
+  }, [invite]);
+
   useEffect(() => {
     const started = Date.now();
     let busy = false;
@@ -172,8 +181,7 @@ function ShowInvite({ onLinked }: { onLinked: (device: LinkedDevice) => void }) 
     <div className="space-y-3">
       <QrImage text={invite} label="One-time code for a new device" size={232} />
       <p className="text-center text-xs text-shade-400">
-        On the new device, sign in with your number, open <span className="text-shade-200">Settings › Linked devices</span>, choose{" "}
-        <span className="text-shade-200">Scan code</span> and point it here.
+        On the new device, open MsgMart and tap <span className="text-shade-200">Scan QR to sign in</span> on the login screen, then point it here.
       </p>
       <p className="text-center text-[11px] text-shade-500" role="timer">
         New code in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MessageSquare, User, Lock, ArrowRight, Mail, Sparkles, Eye, EyeOff, ScanLine } from "lucide-react";
+import { QrScanner } from "@/components/messaging/QrScanner";
+import { inviteLoginToken, isInviteQr, SCANNED_INVITE_KEY } from "@/hooks/use-secure-chat";
+import { apiClient } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -16,7 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { writeStored } from "@/lib/local-store";
-import { LINK_KEY } from "@/lib/session";
+import { LINK_KEY, saveSession } from "@/lib/session";
 import { isValidUsername, usernameLogin, usernameSignup, USERNAME_HINT } from "@/data/login";
 import { cn } from "@/lib/utils";
 
@@ -98,6 +101,41 @@ function CreateAccountModal({
   );
 }
 
+/** Signs this device in by scanning the QR code another signed-in device shows (Settings › Linked devices). */
+function ScanToSignIn({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  async function scanned(text: string) {
+    setError("");
+    if (!isInviteQr(text)) return setError("This is not a MsgMart sign-in code. On your other device open Settings › Linked devices › Link a device.");
+    try {
+      const result = await apiClient.post<{ accessToken: string; user: { id: number; username: string; email: string; phone: string; phoneSet: boolean } }>("/auth/link-login", { token: await inviteLoginToken(text) });
+      // This device then waits for the one that showed the code to approve it, which it does by itself.
+      sessionStorage.setItem(SCANNED_INVITE_KEY, text.trim());
+      writeStored(LINK_KEY, true);
+      saveSession({ phone: result.user.phone, accessToken: result.accessToken, userId: result.user.id, username: result.user.username, email: result.user.email, phoneSet: result.user.phoneSet });
+      setDone(true);
+      window.setTimeout(() => router.replace("/chats"), 400);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not sign in with this code.");
+    }
+  }
+
+  return (
+    <div role="dialog" aria-label="Scan to sign in" className="fixed inset-0 z-[60] grid place-items-center bg-black/80 p-4" onClick={onClose}>
+      <div onClick={(event) => event.stopPropagation()} className="w-full max-w-sm space-y-3 rounded-2xl border border-shade-700 bg-shade-900 p-5 text-sm text-shade-100">
+        <p className="font-semibold text-white">Scan QR to sign in</p>
+        <p className="text-xs text-shade-400">On your other device open <span className="text-shade-200">Settings › Linked devices › Link a device</span> and point this camera at the code it shows.</p>
+        {done ? <p className="py-8 text-center text-brand-300">Signed in. Opening your chats…</p> : <QrScanner onResult={scanned} />}
+        {error && <p role="alert" className="text-center text-xs text-rose-300">{error}</p>}
+        <button type="button" onClick={onClose} className="w-full rounded-xl border border-shade-700 px-3 py-2 text-xs font-medium text-shade-300 hover:bg-shade-800">Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
@@ -107,8 +145,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [offerCreate, setOfferCreate] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  /** This phone is to be linked by one already in use, which has to approve it. */
-  const [link, setLink] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -139,8 +176,8 @@ export default function LoginPage() {
       setStatusMessage(outcome.message);
       return;
     }
-    // Remembered for after the code: a plain sign-in is let straight in, a link waits for approval.
-    writeStored(LINK_KEY, link);
+    // A sign-in confirmed with its code is let straight in; only a scanned code waits for approval.
+    writeStored(LINK_KEY, false);
     goToCode(router, name, outcome.result);
   }
 
@@ -197,14 +234,6 @@ export default function LoginPage() {
                 </button>
               </div>
 
-              <button type="button" onClick={() => setLink((value) => !value)} aria-pressed={link} className={cn("flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left text-xs", link ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-800 text-shade-300 hover:bg-shade-800/60")}>
-                <ScanLine className={cn("mt-0.5 h-4 w-4 shrink-0", link ? "text-brand-300" : "text-shade-400")} />
-                <span>
-                  <span className="block font-semibold">{link ? "Linking this phone: on" : "Link to my other device (scan)"}</span>
-                  <span className="block text-shade-400">{link ? "After the code, this phone shows a QR. Scan or approve it from Settings › Linked devices on your other device." : "Only if you already use MsgMart on another device and want it to approve this one."}</span>
-                </span>
-              </button>
-
               {statusMessage && (
                 <p className={cn("text-xs", isError ? "text-rose-400" : "text-brand-400")}>{statusMessage}</p>
               )}
@@ -212,6 +241,9 @@ export default function LoginPage() {
               <Button type="submit" disabled={isSubmitting} className="h-10 w-full gap-1.5 rounded-xl bg-brand-500 text-sm font-medium text-shade-950 hover:bg-brand-400">
                 <span>{isSubmitting ? "Checking..." : "Continue"}</span>
                 <ArrowRight className="h-4 w-4" />
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setScanning(true)} className="h-10 w-full gap-2 rounded-xl border-shade-700 bg-transparent text-sm text-shade-200 hover:bg-shade-800">
+                <ScanLine className="h-4 w-4" /> Scan QR to sign in
               </Button>
               <p className="text-center text-[11px] text-shade-500">
                 By continuing you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy" className="underline">Privacy Policy</Link>.
@@ -229,6 +261,8 @@ export default function LoginPage() {
           </CardFooter>
         </Card>
       </div>
+
+      {scanning && <ScanToSignIn onClose={() => setScanning(false)} />}
 
       {offerCreate && (
         <CreateAccountModal username={username.trim()} password={password} onClose={() => setOfferCreate(false)} />

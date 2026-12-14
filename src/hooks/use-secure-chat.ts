@@ -71,6 +71,16 @@ export async function linkProof(invite: string, deviceId: string, identityKey: s
   return base64url(new Uint8Array(mac));
 }
 
+/** What a new device sends to sign in with a scanned code. The code itself never leaves the two devices. */
+export async function inviteLoginToken(invite: string) {
+  const secret = new TextEncoder().encode(invite.trim().slice(INVITE_PREFIX.length));
+  const key = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("msgmart-link-login"))));
+}
+
+/** The code scanned on the login screen, kept until this device has registered and can answer it. */
+export const SCANNED_INVITE_KEY = "msgmart:scanned-invite";
+
 const identityOf = (device: LinkedDevice) => device.deviceKeys.keys?.[`curve25519:${device.deviceId}`] ?? "";
 
 function deviceLabel() {
@@ -190,6 +200,12 @@ export function useSecureChat(
         setQr(linkQr(deviceId, client.identityKey));
         waitingAs.current = { deviceId, identityKey: client.identityKey };
         setStatus("pending");
+        // Scanned at sign-in: answer it now, so the linked device that shows it approves this one.
+        const scannedInvite = sessionStorage.getItem(SCANNED_INVITE_KEY);
+        if (scannedInvite && isInviteQr(scannedInvite)) {
+          sessionStorage.removeItem(SCANNED_INVITE_KEY);
+          await messagesApi(`devices/${deviceId}`, { action: "proof", proof: await linkProof(scannedInvite, deviceId, client.identityKey) }).catch(() => undefined);
+        }
         first = false;
         await sleep(RETRY_MS);
       }
