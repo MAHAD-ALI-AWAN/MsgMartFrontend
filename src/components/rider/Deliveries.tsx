@@ -60,6 +60,7 @@ export function Deliveries() {
     setNote("");
     try {
       setData(await riderApi<Data>(`deliveries/${id}/delivered`, { receivedBy: receivedBy.trim() }));
+      window.dispatchEvent(new Event("rider-delivered"));
       setHanding(null);
     } catch (problem) {
       setNote(problem instanceof Error ? problem.message : "Could not finish.");

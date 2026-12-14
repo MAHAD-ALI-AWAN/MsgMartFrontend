@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bike, CheckCircle2, Clock, IdCard, Loader2, ScanFace, XCircle } from "lucide-react";
 import { Card, PageShell } from "@/components/PageShell";
 import { Deliveries } from "@/components/rider/Deliveries";
+import { Earnings } from "@/components/rider/Earnings";
 import { LiveCapture } from "@/components/rider/LiveCapture";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -124,6 +125,7 @@ export default function RiderPage() {
       )}
 
       {rule?.enabled && app?.status === "approved" && <Deliveries />}
+      {rule?.enabled && app?.status === "approved" && <Earnings />}
 
       {rule?.enabled && app?.status === "pending" && (
         <Card icon={Clock} title="Your request is being checked" description="The MsgMart team is reading your details and photos. You will get a notification when it is decided.">
