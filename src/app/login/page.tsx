@@ -108,7 +108,6 @@ function ScanToSignIn({ onClose }: { onClose: () => void }) {
   const [done, setDone] = useState(false);
 
   async function scanned(text: string) {
-    setError("");
     if (!isInviteQr(text)) return setError("This is not a MsgMart sign-in code. On your other device open Settings › Linked devices › Link a device.");
     try {
       const result = await apiClient.post<{ accessToken: string; user: { id: number; username: string; email: string; phone: string; phoneSet: boolean } }>("/auth/link-login", { token: await inviteLoginToken(text) });
@@ -128,8 +127,17 @@ function ScanToSignIn({ onClose }: { onClose: () => void }) {
       <div onClick={(event) => event.stopPropagation()} className="w-full max-w-sm space-y-3 rounded-2xl border border-shade-700 bg-shade-900 p-5 text-sm text-shade-100">
         <p className="font-semibold text-white">Scan QR to sign in</p>
         <p className="text-xs text-shade-400">On your other device open <span className="text-shade-200">Settings › Linked devices › Link a device</span> and point this camera at the code it shows.</p>
-        {done ? <p className="py-8 text-center text-brand-300">Signed in. Opening your chats…</p> : <QrScanner onResult={scanned} />}
-        {error && <p role="alert" className="text-center text-xs text-rose-300">{error}</p>}
+        {done ? (
+          <p className="py-8 text-center text-brand-300">Signed in. Opening your chats…</p>
+        ) : error ? (
+          // One try per scan: the camera stays off until the person asks to scan again.
+          <div className="space-y-3 py-4 text-center">
+            <p role="alert" className="text-xs text-rose-300">{error}</p>
+            <button type="button" onClick={() => setError("")} className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-shade-950 hover:bg-brand-400">Scan again</button>
+          </div>
+        ) : (
+          <QrScanner onResult={scanned} />
+        )}
         <button type="button" onClick={onClose} className="w-full rounded-xl border border-shade-700 px-3 py-2 text-xs font-medium text-shade-300 hover:bg-shade-800">Cancel</button>
       </div>
     </div>
