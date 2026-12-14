@@ -60,6 +60,7 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
     city: shop?.city ?? "",
     deliveryFee: String(shop?.deliveryFee ?? 200),
     freeDeliveryFrom: String(shop?.freeDeliveryFrom ?? 0),
+    deliveryBy: (shop?.deliveryBy ?? "shop") as "shop" | "msgmart",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -100,6 +101,16 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
         <label className="text-xs text-shade-400">Delivery fee ({getCountry().currency})<input className={field} inputMode="numeric" value={form.deliveryFee} onChange={set("deliveryFee")} /></label>
         <label className="text-xs text-shade-400">Free delivery from (0 = never)<input className={field} inputMode="numeric" value={form.freeDeliveryFrom} onChange={set("freeDeliveryFrom")} /></label>
       </div>
+      <fieldset className="space-y-2">
+        <legend className="text-xs text-shade-400">Who delivers your orders?</legend>
+        {([["shop", "I deliver myself", `You pack, ship and deliver. MsgMart adds a small delivery charge to each order; you keep what you collect and, once an order is delivered, you pay that charge to MsgMart (it is added to what you owe).`], ["msgmart", "MsgMart delivers", "You only pack the order. MsgMart picks it up and delivers it, and keeps its delivery charge. You do not pay it."]] as const).map(([value, label, about]) => (
+          <label key={value} className={cn("block cursor-pointer rounded-2xl border p-3 text-sm", form.deliveryBy === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300")}>
+            <input type="radio" name="deliveryBy" className="mr-2 accent-brand-500" checked={form.deliveryBy === value} onChange={() => setForm((prev) => ({ ...prev, deliveryBy: value }))} />
+            {label}
+            <span className="mt-1 block text-[11px] leading-snug text-shade-400">{about}</span>
+          </label>
+        ))}
+      </fieldset>
       <Message error={error} />
       {saved && <p className="text-sm text-emerald-300">Saved.</p>}
       <Button type="submit" className={primary} disabled={busy}>
@@ -468,6 +479,7 @@ function Orders() {
               </div>
               <p className="mt-1 text-xs text-shade-400">{new Date(order.createdAt).toLocaleString()} · {money(order.total)} {order.paymentMethod === "card" ? (order.paid ? "paid by card" : "waiting for the buyer's card payment") : "cash on delivery"}</p>
               {order.paymentMethod === "card" && order.paid && <p className="mt-1 text-xs font-semibold text-emerald-300">Already paid to MsgMart: do not collect cash. MsgMart sends you the money after the month.</p>}
+              {order.deliveryBy === "msgmart" ? <p className="mt-1 text-xs text-brand-300">MsgMart delivers this order: pack it and MsgMart picks it up.</p> : !!order.serviceFee && <p className="mt-1 text-xs text-shade-400">You deliver this order. Of what the buyer pays, {money(order.serviceFee)} is MsgMart&apos;s delivery charge: it is added to what you owe once the order is delivered.</p>}
               <ul className="mt-2 text-sm text-shade-200">
                 {order.lines.map((line, index) => <li key={index}>{line.qty} × {line.emoji} {line.name}{line.variant ? <span className="text-brand-300"> ({line.variant})</span> : null}</li>)}
               </ul>

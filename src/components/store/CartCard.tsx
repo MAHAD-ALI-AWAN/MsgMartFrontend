@@ -20,8 +20,10 @@ export const needsSize = (line: CartLine) => Boolean(line.product.variants?.leng
 
 export const totalsOf = (lines: CartLine[], delivery: Catalog["delivery"]) => {
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
-  const fee = !lines.length || subtotal >= delivery.freeFrom ? 0 : delivery.fee;
-  return { subtotal, fee, total: subtotal + fee };
+  // The shop's own charge goes when the cart is big enough; MsgMart's delivery charge stays.
+  const shipping = !lines.length || subtotal >= delivery.freeFrom ? 0 : delivery.fee;
+  const fee = shipping + (lines.length ? (delivery.service ?? 0) : 0);
+  return { subtotal, fee, shipping, total: subtotal + fee };
 };
 
 export function CartCard({ lines, delivery, onQty, onCheckout, onVariant }: {
@@ -32,7 +34,7 @@ export function CartCard({ lines, delivery, onQty, onCheckout, onVariant }: {
   onVariant: (key: string, variant: string) => void;
 }) {
   if (!lines.length) return <p className="w-fit rounded-2xl border border-shade-800 bg-shade-900 px-4 py-3 text-sm text-shade-400">Your cart is empty.</p>;
-  const { subtotal, fee, total } = totalsOf(lines, delivery);
+  const { subtotal, fee, shipping, total } = totalsOf(lines, delivery);
   // More than is left cannot be ordered; the buyer lowers it first.
   const short = lines.some((line) => needsSize(line) || line.qty > stockOf(line));
 
@@ -78,9 +80,9 @@ export function CartCard({ lines, delivery, onQty, onCheckout, onVariant }: {
         <div className="flex justify-between text-sm font-bold text-white"><dt>Total</dt><dd>{money(total)}</dd></div>
       </dl>
       {/* A shop without free delivery sends an unreachable amount. */}
-      {fee > 0 && delivery.freeFrom < Number.MAX_SAFE_INTEGER && (
+      {shipping > 0 && delivery.freeFrom < Number.MAX_SAFE_INTEGER && (
         <p className="flex items-center gap-1.5 text-[11px] text-brand-200">
-          <Truck className="size-3.5" /> Add {money(delivery.freeFrom - subtotal)} more for free delivery.
+          <Truck className="size-3.5" /> Add {money(delivery.freeFrom - subtotal)} more and the shop&apos;s delivery charge is free.
         </p>
       )}
       <Button type="button" disabled={short} onClick={onCheckout} className="h-10 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">

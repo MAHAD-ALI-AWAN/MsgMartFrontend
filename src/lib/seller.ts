@@ -11,6 +11,8 @@ export interface Shop {
   city: string;
   deliveryFee: number;
   freeDeliveryFrom: number;
+  /** Who delivers this shop's orders. */
+  deliveryBy?: "shop" | "msgmart";
   active: boolean;
   closedReason: string;
   /** Closed by itself because a day's commission is unpaid. */

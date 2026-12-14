@@ -88,7 +88,7 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
     return product ? [{ ...item, product }] : [];
   });
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
-  const fee = catalog && subtotal < catalog.delivery.freeFrom ? catalog.delivery.fee : 0;
+  const fee = catalog ? (subtotal < catalog.delivery.freeFrom ? catalog.delivery.fee : 0) + (catalog.delivery.service ?? 0) : 0;
   const owners = [...new Set(lines.map((line) => line.userId))];
   const isHost = cart?.hostId === cart?.me;
 

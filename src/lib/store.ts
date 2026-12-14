@@ -35,7 +35,8 @@ export interface Catalog {
   banner?: string;
   categories: StoreCategory[];
   products: StoreProduct[];
-  delivery: { fee: number; freeFrom: number };
+  /** fee is the shop's own delivery charge; service is MsgMart's, added to every order. */
+  delivery: { fee: number; freeFrom: number; service?: number };
   coupons: Array<{ code: string; about: string }>;
   /** The offer box, as the store's staff set it. Missing from an older server. */
   front?: StoreFront;
@@ -103,6 +104,9 @@ export interface StoreOrder {
   /** 'card' orders are paid online first and are packed once the payment is confirmed. */
   paymentMethod?: "cod" | "card";
   paid?: boolean;
+  /** Who delivers this order, and MsgMart's delivery charge inside deliveryFee. */
+  deliveryBy?: "shop" | "msgmart";
+  serviceFee?: number;
   /** The card company's charge inside the total (card orders only). */
   cardFee?: number;
   /** Given by the seller when the parcel ships. */
