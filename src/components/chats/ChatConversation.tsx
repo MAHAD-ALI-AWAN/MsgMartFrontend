@@ -161,7 +161,7 @@ export function ChatConversation({
               ? "Ask anything"
               : thread.groupId
                 ? "Message, or @mart to ask AI"
-                : `Message ${thread.title}`
+                : "Message"
           }
         />
       )}
