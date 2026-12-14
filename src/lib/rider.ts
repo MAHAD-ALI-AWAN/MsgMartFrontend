@@ -109,10 +109,15 @@ export interface RiderMoney {
   payments: Array<{ id: number; direction: "out" | "in"; amount: number; method: string; note: string; createdAt: string; reversed: boolean }>;
 }
 
-/** Where the rider wants their pay sent. */
-export interface Payout {
-  method: "bank" | "jazzcash" | "easypaisa";
+/** One way the rider accepts being paid. */
+export interface PayoutOption {
+  method: "cash" | "bank" | "jazzcash" | "easypaisa";
   name: string;
   account: string;
   bank: string;
+}
+
+/** All the ways the rider accepts being paid. */
+export interface Payout {
+  options: PayoutOption[];
 }
