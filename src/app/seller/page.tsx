@@ -3,10 +3,11 @@
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Clapperboard, Ellipsis, ImagePlus, LayoutDashboard, Loader2, MessageSquare, Package, PackageX, Palette, Percent, Plus, Settings, ShoppingBag, Sparkles, Star, Store, TicketPercent, Wallet, X } from "lucide-react";
+import { AlertTriangle, Clapperboard, FileSpreadsheet, Ellipsis, ImagePlus, LayoutDashboard, Loader2, MessageSquare, Package, PackageX, Palette, Percent, Plus, Settings, ShoppingBag, Sparkles, Star, Store, TicketPercent, Wallet, X } from "lucide-react";
 import { Card, PageShell } from "@/components/PageShell";
 import { ProductArt } from "@/components/store/ProductArt";
 import { Coupons } from "@/components/seller/Coupons";
+import { ImportProducts } from "@/components/seller/ImportProducts";
 import { Look } from "@/components/seller/Look";
 import { Reels } from "@/components/seller/Reels";
 import { Reviews } from "@/components/seller/Reviews";
@@ -332,6 +333,7 @@ function Variants({ value, onChange }: { value: Variant[]; onChange: (value: Var
 function Products() {
   const [data, setData] = useState<{ products: SellerProduct[]; categories: StoreCategory[] } | null>(null);
   const [editing, setEditing] = useState<SellerProduct | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   /** Products picked for a deal. */
   const [picked, setPicked] = useState<number[]>([]);
@@ -377,11 +379,13 @@ function Products() {
   }
 
   if (editing && data) return <ProductEditor product={editing === "new" ? null : editing} categories={data.categories} onDone={() => { setEditing(null); void load(); }} />;
+  if (importing && data) return <ImportProducts categories={data.categories} onClose={() => setImporting(false)} onDone={() => void load()} />;
   return (
     <Card title="Products" description="What buyers see in your shop. Turn one off to hide it without deleting it.">
       <Message error={error} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button className="rounded-full bg-brand-600 text-white hover:bg-brand-500" onClick={() => setEditing("new")} disabled={!data}><Plus className="size-4" />Add product</Button>
+        <Button variant="outline" className="rounded-full" onClick={() => setImporting(true)} disabled={!data}><FileSpreadsheet className="size-4" />Import list</Button>
         {data && data.products.length > 0 && (
           <Button variant="outline" className="rounded-full" onClick={() => setPicked(picked.length === data.products.length ? [] : data.products.map((product) => product.id))}>
             {picked.length === data.products.length ? "Unpick all" : "Pick all"}
