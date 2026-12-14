@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Send, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Attachments } from "./Attachments";
@@ -44,12 +44,28 @@ export function MessageComposer({
   const boxRef = useRef<HTMLTextAreaElement>(null);
 
   // The box grows with what is typed, up to about five lines, then scrolls: like WhatsApp.
-  useEffect(() => {
+  const fit = useCallback(() => {
     const box = boxRef.current;
     if (!box) return;
-    box.style.height = "auto";
-    box.style.height = `${Math.min(box.scrollHeight, 128)}px`;
-  }, [value]);
+    // Empty: back to one line. A height measured while the box was still being laid out (or squeezed
+    // narrow) must never be left behind, or the bar stays three lines tall with nothing typed.
+    box.style.height = "";
+    if (box.value) box.style.height = `${Math.min(box.scrollHeight, 128)}px`;
+  }, []);
+  useEffect(fit, [value, fit]);
+  // The width changes after the first paint (the chat opening, the keyboard, turning the phone): measure again.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    let width = box.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (box.clientWidth === width) return;
+      width = box.clientWidth;
+      fit();
+    });
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [fit]);
 
   useEffect(() => {
     return () => recognitionRef.current?.stop();
