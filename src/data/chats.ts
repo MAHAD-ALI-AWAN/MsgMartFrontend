@@ -21,6 +21,16 @@ export interface ChatProductCard {
   imageUrls?: string[];
   /** URL to the product's page on the seller's site. */
   sourceUrl?: string;
+  /** Sold inside MsgMart, by MsgMart Store or a seller's shop: it can be ordered in the app. */
+  onMsgMart?: boolean;
+  /** The shop that sells it on MsgMart; 0 is MsgMart Store. */
+  shopId?: number;
+  /** Its id in MsgMart's store. */
+  storeProductId?: number;
+  /** File name of its photo in MsgMart's store. */
+  storeImage?: string;
+  /** Cheaper on MsgMart than anywhere the finder looked online, or about the same. */
+  msgmartCheaper?: boolean;
   /** Confidence score (0-100) for extraction and matching quality. */
   confidenceScore?: number;
   /** Human-readable reasons behind confidence score. */

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { createElement, useState } from "react";
-import { Bookmark, Check, ExternalLink, Heart, Share2, ShieldCheck, Star, Vote } from "lucide-react";
+import { Bookmark, Check, ExternalLink, Heart, Share2, ShieldCheck, Star, Store, Vote } from "lucide-react";
+import { openShopChat } from "@/components/store/SearchAll";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -91,6 +92,12 @@ export function ProductCard({ messageId, product, onCompare, vote }: ProductCard
       onClick: () => sendText(`${product.name} price history`),
       className: "text-shade-200 hover:bg-shade-800 hover:text-white",
     },
+    product.onMsgMart && {
+      label: "Open shop",
+      onClick: () => openShopChat(product.shopId ?? 0),
+      icon: Store,
+      className: "font-semibold text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200",
+    },
     product.sourceUrl && {
       label: "Source",
       onClick: () => {
@@ -169,6 +176,11 @@ export function ProductCard({ messageId, product, onCompare, vote }: ProductCard
               >
                 {product.stockLabel}
               </Badge>
+              {product.onMsgMart && (
+                <Badge className="h-4 shrink-0 bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-300">
+                  {product.msgmartCheaper ? "Best price · MsgMart" : "On MsgMart"}
+                </Badge>
+              )}
               {discount > 0 && (
                 <Badge className="h-4 shrink-0 bg-brand-500/15 px-1.5 text-[10px] font-semibold text-brand-300">
                   {discount}% OFF
@@ -228,7 +240,7 @@ export function ProductCard({ messageId, product, onCompare, vote }: ProductCard
               )}
             </div>
             <p className="truncate text-[11px] text-shade-500">
-              Source · {product.seller}
+              {product.onMsgMart ? "Sold on MsgMart" : "Source"} · {product.seller}
             </p>
             {freshnessLabel && (
               <p className="truncate text-[11px] text-shade-500">{freshnessLabel}</p>

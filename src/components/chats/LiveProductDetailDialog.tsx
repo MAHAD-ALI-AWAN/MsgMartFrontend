@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ExternalLink, ShieldCheck, Star, Truck } from "lucide-react";
+import { Check, ExternalLink, ShieldCheck, Star, Store, Truck } from "lucide-react";
+import { openShopChat } from "@/components/store/SearchAll";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +10,9 @@ import { getCategoryIcon } from "./product-icons";
 import { PriceHistory } from "./PriceHistory";
 import { ProductGallery } from "./ProductGallery";
 import { StoreReviews } from "./StoreReviews";
+import { cn } from "@/lib/utils";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 interface LiveProductDetailDialogProps {
   open: boolean;
@@ -43,7 +47,7 @@ export function LiveProductDetailDialog({
           <ProductGallery
             name={product.name}
             labels={["Front view", "Side view", "Close-up", "In the box"]}
-            imageUrls={product.imageUrls}
+            imageUrls={product.imageUrls ?? (product.storeImage ? [`${API_URL}/store/images/${product.storeImage}`] : undefined)}
             Icon={Icon}
           />
 
@@ -122,7 +126,9 @@ export function LiveProductDetailDialog({
                 </div>
               ) : (
                 <p className="rounded-xl border border-shade-800 px-3 py-4 text-sm text-shade-400">
-                  No reviews could be read from this store. Open the product page to see them.
+                  {product.onMsgMart
+                    ? "Open the shop to see its reviews and order inside MsgMart."
+                    : "No reviews could be read from this store. Open the product page to see them."}
                 </p>
               )}
             </div>
@@ -131,8 +137,14 @@ export function LiveProductDetailDialog({
 
         <div className="flex shrink-0 items-center gap-3 border-t border-shade-800 bg-shade-900/95 px-4 py-3">
           <p className="text-lg font-bold text-white"><span className="mr-1 text-xs text-shade-400">{product.currency}</span>{product.price.toLocaleString()}</p>
+          {product.onMsgMart && (
+            <Button type="button" onClick={() => { onOpenChange(false); openShopChat(product.shopId ?? 0); }} className="ml-auto h-9 gap-1 bg-emerald-500 text-xs font-semibold text-shade-950 hover:bg-emerald-400">
+              <Store className="size-3.5" />
+              Open shop
+            </Button>
+          )}
           {onCompare && (
-            <Button type="button" onClick={() => { onOpenChange(false); onCompare(); }} className="ml-auto h-9 bg-brand-500 text-xs font-semibold text-shade-950 hover:bg-brand-400">
+            <Button type="button" onClick={() => { onOpenChange(false); onCompare(); }} className={cn("h-9 bg-brand-500 text-xs font-semibold text-shade-950 hover:bg-brand-400", !product.onMsgMart && "ml-auto")}>
               Compare prices
             </Button>
           )}
