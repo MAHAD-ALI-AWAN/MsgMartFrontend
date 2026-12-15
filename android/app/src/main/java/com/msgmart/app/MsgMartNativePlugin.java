@@ -29,6 +29,8 @@ public class MsgMartNativePlugin extends Plugin {
     private static String pendingFrom;
     private static String pendingGroup;
     private static String pendingReply;
+    /** A shop's link (msgmart://shop?id=12) opened the app: that shop's chat opens. */
+    private static String pendingShop;
     private static android.os.PowerManager.WakeLock proximity;
 
     @Override
@@ -38,6 +40,16 @@ public class MsgMartNativePlugin extends Plugin {
 
     /** Called by the activity when a notification opened the app. */
     static void remember(Intent intent) {
+        android.net.Uri link = intent == null ? null : intent.getData();
+        if (link != null && "msgmart".equals(link.getScheme()) && "shop".equals(link.getHost())) {
+            String id = link.getQueryParameter("id");
+            if (id != null && id.matches("\\d{1,9}")) {
+                pendingShop = id;
+                intent.putExtra(EXTRA_URL, "/chats");
+            }
+            // Handled once: coming back to the app later must not open the shop again.
+            intent.setData(null);
+        }
         if (intent == null || !intent.hasExtra(EXTRA_URL)) return;
         pendingUrl = intent.getStringExtra(EXTRA_URL);
         pendingAnswer = intent.getBooleanExtra(EXTRA_ANSWER, false);
@@ -62,6 +74,7 @@ public class MsgMartNativePlugin extends Plugin {
             pendingFrom = null;
             pendingGroup = null;
             pendingReply = null;
+            pendingShop = null;
         }
     }
 
@@ -73,6 +86,7 @@ public class MsgMartNativePlugin extends Plugin {
         if (pendingFrom != null) result.put("from", pendingFrom);
         if (pendingGroup != null) result.put("group", pendingGroup);
         if (pendingReply != null) result.put("reply", pendingReply);
+        if (pendingShop != null) result.put("shop", pendingShop);
         return result;
     }
 
@@ -85,6 +99,7 @@ public class MsgMartNativePlugin extends Plugin {
         pendingFrom = null;
         pendingGroup = null;
         pendingReply = null;
+        pendingShop = null;
         call.resolve(result);
     }
 

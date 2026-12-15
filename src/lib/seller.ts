@@ -13,6 +13,8 @@ export interface Shop {
   freeDeliveryFrom: number;
   /** Who delivers this shop's orders. */
   deliveryBy?: "shop" | "msgmart";
+  /** Where buyers may collect orders themselves; empty when the shop only delivers. */
+  pickupAddress?: string;
   active: boolean;
   closedReason: string;
   /** Closed by itself because a day's commission is unpaid. */
@@ -116,7 +118,7 @@ export interface Variant {
 }
 
 export type SellerProduct = StoreProduct & { active: boolean; stock: number; variants?: Variant[] | null; held?: boolean; heldReason?: string; dealEndsAt?: string | null };
-export type SellerOrder = StoreOrder & { next: OrderStatus[]; returnState: string | null };
+export type SellerOrder = StoreOrder & { next: Array<OrderStatus | "refused">; returnState: string | null };
 
 export interface SellerReturn {
   id: number;

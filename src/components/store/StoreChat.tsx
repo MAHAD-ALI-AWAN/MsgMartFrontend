@@ -3,7 +3,7 @@
 // The store as a chat: the buyer asks or taps, the store answers with cards.
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, BadgeCheck, Bell, BellPlus, BellRing, Flag, GitCompare, MessageCircleQuestion, RotateCcw, Search, ShoppingCart, Store, Users, XCircle } from "lucide-react";
+import { ArrowDown, ArrowLeft, BadgeCheck, Bell, BellPlus, BellRing, Flag, Gift, GitCompare, MessageCircleQuestion, RotateCcw, Search, ShoppingCart, Store, Users, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,16 +12,17 @@ import { useNow } from "@/hooks/use-now";
 import { useUserKey } from "@/hooks/use-user-data";
 import { useStoredState } from "@/lib/local-store";
 import { storeKey, useSession } from "@/lib/session";
-import { askStore, AssistantRefusal, findProducts, isPastOrder, STATUS_NOTICE, MAX_QTY, money, readRequest, shopStanding, storeApi, type AssistantAnswer, type CartItem, type Catalog, type ProductQuery, type Request, type StoreOrder, type StoreProduct } from "@/lib/store";
+import { askStore, AssistantRefusal, findProducts, isPastOrder, STATUS_NOTICE, MAX_QTY, money, opensText, readRequest, shopStanding, storeApi, type AssistantAnswer, type CartItem, type Catalog, type ProductQuery, type Request, type StoreOrder, type StoreProduct } from "@/lib/store";
 import { askToNotify } from "@/lib/notify";
 import { registerPush } from "@/lib/push";
 import { nowTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { CartCard, totalsOf, type CartLine } from "./CartCard";
-import { CheckoutSheet, type Delivery, type Payment } from "./CheckoutSheet";
+import { CheckoutSheet, type Delivery, type Fulfilment, type Payment } from "./CheckoutSheet";
 import { OrderTracker } from "./OrderTracker";
 import { ReportDialog } from "@/components/ReportDialog";
 import { AskSeller } from "./AskSeller";
+import { InviteFriends } from "./InviteFriends";
 import { SearchAll } from "./SearchAll";
 import { ProductDialog } from "./ProductDialog";
 import { ProductResults, type Shop } from "./ProductResults";
@@ -108,6 +109,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
   const [unread, setUnread] = useState(0);
   const [asking, setAsking] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     if (!shopId) return;
@@ -425,13 +427,14 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
   }
   const askRequest = (line: string, request: Request) => ask(line, request);
 
-  async function place(form: Delivery, coupon: string, payment: Payment = "cod") {
-    // Only the address is remembered for the next order; the place is for this one.
-    setDelivery({ customerName: form.customerName, contact: form.contact, address: form.address, city: form.city });
+  async function place(form: Delivery, coupon: string, payment: Payment = "cod", how?: Fulfilment) {
+    const pickup = how?.fulfilment === "pickup";
+    // Only the address is remembered for the next order; the place is for this one. A pickup keeps the old address.
+    setDelivery({ customerName: form.customerName, contact: form.contact, address: pickup ? delivery.address : form.address, city: pickup ? delivery.city : form.city });
     let order: StoreOrder;
     try {
       // The subtotal on screen, so a price changed since then is not charged unseen.
-      order = await storeApi<StoreOrder>("orders", { ...form, coupon, country: getCountry().code, ...(payment === "card" ? { payment } : {}), subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
+      order = await storeApi<StoreOrder>("orders", { ...form, coupon, country: getCountry().code, ...(payment === "card" ? { payment } : {}), ...(pickup ? { fulfilment: "pickup" } : {}), ...(how?.slot ? { slot: how.slot } : {}), subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
     } catch (problem) {
       // Stock may have changed under the cart.
       void load();
@@ -443,9 +446,12 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     setOrders((prev) => [order, ...(prev ?? [])]);
     setCheckout(false);
     setCheckoutCode("");
-    say({ from: "store", text: `Thank you, ${order.customerName}. Your order #${order.id} is placed.`, view: { kind: "order", orderId: order.id } });
+    const advance = order.advance ?? 0;
+    const when = order.holdUntil ? ` The shop is closed now, so it starts on it at ${new Date(order.holdUntil).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : "";
+    const next = advance > 0 && !order.paid ? ` Pay the ${money(advance)} advance by card and the shop sends it; the rest is cash at the door.` : "";
+    say({ from: "store", text: `Thank you, ${order.customerName}. Your order #${order.id} is placed.${when}${next}`, view: { kind: "order", orderId: order.id } });
     void load();
-    if (payment === "card") await payByCard(order.id);
+    if (payment === "card" || (advance > 0 && !order.paid)) await payByCard(order.id);
   }
 
   /** Sends the buyer to the card payment page; they come back to /pay-return. */
@@ -609,7 +615,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
           </h3>
           <p className="line-clamp-2 text-[11px] leading-tight text-shade-400 sm:text-xs">
             {catalog?.shop
-              ? [shopStanding(catalog.shop), catalog.shop.reviewCount ? `★ ${catalog.shop.rating} (${catalog.shop.reviewCount})` : "", catalog.shop.verified ? "Verified seller" : "A seller on MsgMart", catalog.shop.city].filter(Boolean).join(" · ")
+              ? [catalog.shop.open === false ? `Closed · ${opensText(catalog.shop.opensAt)}` : "", shopStanding(catalog.shop), catalog.shop.reviewCount ? `★ ${catalog.shop.rating} (${catalog.shop.reviewCount})` : "", catalog.shop.verified ? "Verified seller" : "A seller on MsgMart", catalog.shop.city].filter(Boolean).join(" · ")
               : "Our own shop · demo products"}
           </p>
         </div>
@@ -626,6 +632,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
         <HeaderMenu
           items={[
             { label: "Search all shops", icon: Search, onSelect: () => setSearching(true) },
+            { label: "Invite friends", icon: Gift, onSelect: () => setInviting(true) },
             ...(shopId
               ? [
                   { label: following ? "Unfollow shop" : "Follow shop", icon: following ? BellRing : BellPlus, onSelect: () => void follow(!following) },
@@ -647,6 +654,8 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
         aria-live="polite"
       >
         {bubble({ from: "store", at: "", text: `Assalam o alaikum! Welcome${catalog?.shop ? ` to ${catalog.shop.name}` : ""}. Ask me anything about the store, in English or Urdu, pick a category, or type / for shortcuts.` })}
+        {catalog?.shop?.open === false && bubble({ from: "store", at: "", text: `We are closed right now. ${opensText(catalog.shop.opensAt)}. You can still order: we get it and send it once we open.` })}
+        {catalog?.shop?.pickupAddress && bubble({ from: "store", at: "", text: `You can also pick up your order yourself from ${catalog.shop.pickupAddress}, with no delivery charge. Choose Pick up at checkout.` })}
         {catalog && <Banner catalog={catalog} onDeals={() => ask("Today's deals", { kind: "products", query: { deals: true } })} />}
         {categories}
         {!catalog && !error && (
@@ -702,6 +711,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
           onShare={share}
         />
       )}
+      {inviting && <InviteFriends onClose={() => setInviting(false)} />}
       {checkout && catalog && lines.length > 0 && (
         <CheckoutSheet
           subtotal={totalsOf(lines, catalog.delivery).subtotal}

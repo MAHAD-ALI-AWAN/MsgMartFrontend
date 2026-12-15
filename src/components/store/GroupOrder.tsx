@@ -15,7 +15,7 @@ import { getCountry } from "@/lib/country";
 import { storeKey, useSession } from "@/lib/session";
 import { findProducts, MAX_QTY, money, readRequest, storeApi, type Catalog, type GroupCart, type StoreOrder, type StoreProduct } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { CheckoutSheet, type Delivery, type Payment } from "./CheckoutSheet";
+import { CheckoutSheet, type Delivery, type Fulfilment, type Payment } from "./CheckoutSheet";
 import { CommitteePanel } from "./Committee";
 
 const NO_DELIVERY: Delivery = { customerName: "", contact: "", address: "", city: "" };
@@ -116,11 +116,12 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
     }
   }
 
-  async function place(form: Delivery, coupon: string, payment: Payment = "cod") {
+  async function place(form: Delivery, coupon: string, payment: Payment = "cod", how?: Fulfilment) {
+    // MsgMart Store, which this is, always delivers.
     setDelivery({ customerName: form.customerName, contact: form.contact, address: form.address, city: form.city });
     let order: StoreOrder;
     try {
-      order = await storeApi<StoreOrder>(`${path}/order`, { ...form, coupon, subtotal, country: getCountry().code, ...(payment === "card" ? { payment } : {}) });
+      order = await storeApi<StoreOrder>(`${path}/order`, { ...form, coupon, subtotal, country: getCountry().code, ...(payment === "card" ? { payment } : {}), ...(how?.slot ? { slot: how.slot } : {}) });
     } catch (problem) {
       // A price or the cart may have changed: show it as it is now.
       void loadCatalog();
@@ -129,7 +130,8 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
     }
     await refresh();
     setCheckout(false);
-    if (payment === "card") {
+    // A cash order with an advance is paid the same way, for the advance only.
+    if (payment === "card" || ((order.advance ?? 0) > 0 && !order.paid)) {
       try {
         const result = await storeApi<{ paid: boolean; url?: string }>(`orders/${order.id}/pay`, {});
         if (result.url) window.location.assign(result.url);

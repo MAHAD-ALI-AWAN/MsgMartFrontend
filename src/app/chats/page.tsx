@@ -35,6 +35,15 @@ function ChatsHubContent() {
 
   const chats = useChats(initialQuery);
   const { selectThread } = chats;
+  // A shop's link or QR poster (/chats/?shop=12) opens that shop's chat once the shops are listed.
+  const linkedShop = Number(searchParams.get("shop"));
+  useEffect(() => {
+    if (!Number.isInteger(linkedShop) || linkedShop <= 0) return;
+    sessionStorage.setItem("msgmart:open-thread", `shop-${linkedShop}`);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("shop");
+    window.history.replaceState(null, "", url);
+  }, [linkedShop]);
   // A search result from another shop opens that shop's chat.
   useEffect(() => {
     const open = (event: Event) => {

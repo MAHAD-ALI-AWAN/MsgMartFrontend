@@ -17,6 +17,7 @@ import { Messages } from "@/components/seller/Messages";
 import { Money } from "@/components/seller/Money";
 import { Score } from "@/components/seller/Score";
 import { Settle } from "@/components/seller/Settle";
+import { OpenSwitch, ShareShop } from "@/components/seller/ShopTools";
 import { Tips } from "@/components/seller/Tips";
 import { Message, small } from "@/components/seller/ui";
 import { field, money, primary, SignInGate } from "@/components/ToolFields";
@@ -27,6 +28,7 @@ import { uploadVideo } from "@/lib/video-upload";
 import { COURIERS, sellerApi, uploadProductPhoto, type ProductForm, type Variant, type SellerOrder, type SellerProduct, type SellerReturn, type SellerStats, type Shop, type StoreCategory } from "@/lib/seller";
 import { toProductPhoto } from "@/lib/photo";
 import { cn } from "@/lib/utils";
+import { useNow } from "@/hooks/use-now";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -51,7 +53,9 @@ const MORE: Array<{ id: Tab; label: string; about: string; icon: Icon }> = [
 ];
 const TITLE: Record<Tab, string> = { home: "Dashboard", messages: "Messages", products: "Products", reels: "Reels", orders: "Orders", returns: "Returns", coupons: "Coupons", look: "Shop look", reviews: "Reviews", money: "Money", shop: "Shop details" };
 const STATUS_LABEL: Record<string, string> = { placed: "New", packed: "Packed", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
-const NEXT_LABEL: Record<string, string> = { packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel order" };
+const NEXT_LABEL: Record<string, string> = { packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel order", refused: "Buyer refused it" };
+/** "Wed 5:00 PM", in the phone's own time. */
+const when = (at: string) => new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
 
 
 /** "1,000" is 1000 and empty is 0; anything that is not whole rupees (or a whole count) is null. */
@@ -70,6 +74,7 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
     deliveryFee: String(shop?.deliveryFee ?? 200),
     freeDeliveryFrom: String(shop?.freeDeliveryFrom ?? 0),
     deliveryBy: (shop?.deliveryBy ?? "shop") as "shop" | "msgmart",
+    pickupAddress: shop?.pickupAddress ?? "",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -110,6 +115,11 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
         <label className="text-xs text-shade-400">Delivery fee ({getCountry().currency})<input className={field} inputMode="numeric" value={form.deliveryFee} onChange={set("deliveryFee")} /></label>
         <label className="text-xs text-shade-400">Free delivery from (0 = never)<input className={field} inputMode="numeric" value={form.freeDeliveryFrom} onChange={set("freeDeliveryFrom")} /></label>
       </div>
+      <label className="block text-xs text-shade-400">
+        Pickup address (optional)
+        <input className={field} value={form.pickupAddress} onChange={set("pickupAddress")} maxLength={200} placeholder="e.g. Shop 4, Main Bazaar, I-14" />
+        <span className="mt-1 block text-[11px] leading-snug text-shade-500">Fill this in to let buyers collect orders from your shop themselves, with no delivery charge. Leave it empty to only deliver.</span>
+      </label>
       <fieldset className="space-y-2">
         <legend className="text-xs text-shade-400">Who delivers your orders?</legend>
         {([["shop", "I deliver myself", `You pack, ship and deliver. MsgMart adds a small delivery charge to each order; you keep what you collect and, once an order is delivered, you pay that charge to MsgMart (it is added to what you owe).`], ["msgmart", "MsgMart delivers", "You only pack the order. MsgMart picks it up and delivers it, and keeps its delivery charge. You do not pay it."]] as const).map(([value, label, about]) => (
@@ -448,6 +458,7 @@ function Products() {
 }
 
 function Orders() {
+  const now = useNow();
   const [orders, setOrders] = useState<SellerOrder[] | null>(null);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState("");
@@ -459,6 +470,7 @@ function Orders() {
 
   async function move(order: SellerOrder, status: string) {
     if (status === "cancelled" && !window.confirm(`Cancel order #${order.id}? The buyer is told and the stock goes back.`)) return;
+    if (status === "refused" && !window.confirm(`Did the buyer refuse order #${order.id} at the door? It is cancelled, the stock goes back, and refusals count against the buyer's cash on delivery.`)) return;
     // Shipping asks who carries it first.
     if (status === "shipped" && shipping?.id !== order.id) return setShipping({ id: order.id, courier: "TCS", trackingNo: "" });
     setBusy(order.id);
@@ -489,9 +501,13 @@ function Orders() {
                 <p className="text-sm font-semibold text-white">Order #{order.id}</p>
                 <span className="rounded-full bg-shade-800 px-2 py-0.5 text-xs text-shade-200">{STATUS_LABEL[order.status] ?? order.status}</span>
               </div>
-              <p className="mt-1 text-xs text-shade-400">{new Date(order.createdAt).toLocaleString()} · {money(order.total)} {order.paymentMethod === "card" ? (order.paid ? "paid by card" : "waiting for the buyer's card payment") : "cash on delivery"}</p>
+              <p className="mt-1 text-xs text-shade-400">{new Date(order.createdAt).toLocaleString()} · {money(order.total)} {order.paymentMethod === "card" ? (order.paid ? "paid by card" : "waiting for the buyer's card payment") : order.advance ? (order.paid ? `cash on delivery, ${money(order.advance)} advance paid` : `cash on delivery, waiting for the ${money(order.advance)} advance`) : "cash on delivery"}</p>
+              {order.paymentMethod !== "card" && !!order.advance && order.paid && <p className="mt-1 text-xs text-emerald-300">Collect {money(order.total - order.advance - (order.cardFee ?? 0))} in cash. The advance is with MsgMart and comes to you with your earnings.</p>}
+              {order.deliveryBy === "pickup" && <p className="mt-1 text-xs font-semibold text-brand-200">The buyer picks this up from your shop. Pack it, then mark it delivered when they collect it.</p>}
+              {order.slotFrom && order.slotTo && <p className="mt-1 text-xs text-sky-300">Deliver between {when(order.slotFrom)} and {new Date(order.slotTo).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.</p>}
+              {order.holdUntil && new Date(order.holdUntil).getTime() > now && <p className="mt-1 text-xs text-amber-300">Placed while your shop was closed. It waits for your opening ({when(order.holdUntil)}); no rider is sent before then.</p>}
               {order.paymentMethod === "card" && order.paid && <p className="mt-1 text-xs font-semibold text-emerald-300">Already paid to MsgMart: do not collect cash. MsgMart sends you the money after the month.</p>}
-              {order.deliveryBy === "msgmart" ? <p className="mt-1 text-xs text-brand-300">MsgMart delivers this order: pack it and MsgMart picks it up.</p> : !!order.serviceFee && <p className="mt-1 text-xs text-shade-400">You deliver this order. Of what the buyer pays, {money(order.serviceFee)} is MsgMart&apos;s delivery charge: it is added to what you owe once the order is delivered.</p>}
+              {order.deliveryBy === "pickup" ? null : order.deliveryBy === "msgmart" ? <p className="mt-1 text-xs text-brand-300">MsgMart delivers this order: pack it and MsgMart picks it up.</p> : !!order.serviceFee && <p className="mt-1 text-xs text-shade-400">You deliver this order. Of what the buyer pays, {money(order.serviceFee)} is MsgMart&apos;s delivery charge: it is added to what you owe once the order is delivered.</p>}
               <ul className="mt-2 text-sm text-shade-200">
                 {order.lines.map((line, index) => <li key={index}>{line.qty} × {line.emoji} {line.name}{line.variant ? <span className="text-brand-300"> ({line.variant})</span> : null}</li>)}
               </ul>
@@ -507,7 +523,7 @@ function Orders() {
                   <p className="w-full text-xs text-shade-500">The buyer sees the courier and can track the parcel from their order.</p>
                 </div>
               )}
-              <p className="mt-2 text-xs text-shade-300">Ship to: {order.customerName}, {order.contact}, {order.address}, {order.city}</p>
+              <p className="mt-2 text-xs text-shade-300">{order.deliveryBy === "pickup" ? `Buyer: ${order.customerName}, ${order.contact}` : `Ship to: ${order.customerName}, ${order.contact}, ${order.address}, ${order.city}`}</p>
               {/* Packing on camera is optional: a video the seller makes now can settle a dispute later. */}
               {order.packingAt ? (
                 <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-emerald-300">
@@ -532,8 +548,8 @@ function Orders() {
               {order.unboxingAt && <a className="mt-1 inline-block text-xs text-brand-300 underline" href="#" onClick={(event) => { event.preventDefault(); void openVideo(`/api/seller/orders/${order.id}/unboxing`); }}>Watch the buyer&apos;s parcel video</a>}
               {!!order.next.length && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {order.next.filter((status) => status === "cancelled" || order.paymentMethod !== "card" || order.paid).map((status) => (
-                    <Button key={status} variant={status === "cancelled" ? "outline" : "default"} className={cn("rounded-full", status === "cancelled" ? "text-rose-300" : "bg-brand-600 text-white hover:bg-brand-500")} disabled={busy === order.id} onClick={() => void move(order, status)}>
+                  {order.next.filter((status) => status === "cancelled" || (order.paymentMethod !== "card" && !order.advance) || order.paid).map((status) => (
+                    <Button key={status} variant={status === "cancelled" || status === "refused" ? "outline" : "default"} className={cn("rounded-full", status === "cancelled" || status === "refused" ? "text-rose-300" : "bg-brand-600 text-white hover:bg-brand-500")} disabled={busy === order.id} onClick={() => void move(order, status)}>
                       {NEXT_LABEL[status] ?? status}
                     </Button>
                   ))}
@@ -665,6 +681,8 @@ function Home({ stats, onTab }: { stats: SellerStats | null; onTab: (tab: Tab) =
           <Button className="rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => onTab("products")}>Go to products</Button>
         </div>
       )}
+      <OpenSwitch />
+      <ShareShop shop={stats.shop} />
       <Score />
       <Card title="Last 7 days">
         <div className="flex h-28 items-end gap-2">

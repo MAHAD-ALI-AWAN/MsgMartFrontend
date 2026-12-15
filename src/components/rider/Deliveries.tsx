@@ -68,6 +68,20 @@ export function Deliveries() {
     setAccepting(0);
   }
 
+  /** The buyer would not take a cash parcel: it goes back to the shop. */
+  async function refuse(id: number) {
+    if (!window.confirm(`Did the buyer refuse order #${id} at the door? It is cancelled and you take the parcel back to the shop.`)) return;
+    setAccepting(id);
+    setNote("");
+    try {
+      setData(await riderApi<Data>(`deliveries/${id}/refused`, {}));
+      setHanding(null);
+    } catch (problem) {
+      setNote(problem instanceof Error ? problem.message : "Could not save that.");
+    }
+    setAccepting(0);
+  }
+
   async function start() {
     setNote("");
     if (!navigator.geolocation) return setNote("This phone cannot share its location.");
@@ -117,6 +131,11 @@ export function Deliveries() {
                 <p className="font-semibold text-white">Order #{order.id} · {order.items} item{order.items === 1 ? "" : "s"}</p>
                 <p className="text-shade-200">{order.customerName}</p>
                 <p className="text-xs text-shade-400">{order.address}, {order.city}</p>
+                {order.slotFrom && order.slotTo && (
+                  <p className="mt-1 text-xs font-medium text-sky-300">
+                    Deliver between {new Date(order.slotFrom).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} and {new Date(order.slotTo).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                  </p>
+                )}
                 {order.accepted && order.dest && (
                   <div className="mt-2 space-y-1">
                     <RiderMap rider={me} dest={order.dest} label={`Order ${order.id}: where to deliver`} />
@@ -128,6 +147,9 @@ export function Deliveries() {
                   <Button className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => setHanding({ id: order.id, name: order.customerName })}>
                     {order.collect ? `Delivered · I took PKR ${order.collect.toLocaleString()}` : "Delivered to the buyer"}
                   </Button>
+                )}
+                {order.accepted && handing?.id !== order.id && order.collect > 0 && (
+                  <button type="button" disabled={accepting === order.id} onClick={() => void refuse(order.id)} className="mt-1.5 w-full text-center text-xs text-rose-300 underline">The buyer refused the parcel</button>
                 )}
                 {order.accepted && handing?.id === order.id && (
                   <div className="mt-2 space-y-2 rounded-xl border border-emerald-500/40 p-3">

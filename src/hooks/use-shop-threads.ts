@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { STORE_THREAD, type ChatThreadItem } from "@/data/chats";
 import { useSession } from "@/lib/session";
-import { shopStanding, storeApi, type ShopInfo } from "@/lib/store";
+import { opensText, shopStanding, storeApi, type ShopInfo } from "@/lib/store";
 
 const LOOK_EVERY = 60 * 1000;
 
@@ -16,7 +16,7 @@ const threadOf = (shop: ShopInfo): ChatThreadItem => ({
   shopId: shop.id,
   title: shop.name,
   avatarInitials: shop.emoji,
-  subtitle: [shopStanding(shop), shop.verified ? "✔ Verified" : "Shop", shop.city].filter(Boolean).join(" · "),
+  subtitle: [shop.open === false ? `Closed · ${opensText(shop.opensAt)}` : "", shopStanding(shop), shop.verified ? "✔ Verified" : "Shop", shop.city].filter(Boolean).join(" · "),
   tag: "Shop",
   lastMessage: shop.about || "Shop by category and order",
 });

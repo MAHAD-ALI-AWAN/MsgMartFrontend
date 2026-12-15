@@ -55,7 +55,12 @@ export function startNativePush() {
       if (document.visibilityState === "visible") void refreshNativePush().catch(() => undefined);
     });
     // A chat or call notification built by the app itself opens the right page when tapped.
-    const open = ({ url, decline, answer, from, group, reply }: LaunchAction) => {
+    const open = ({ url, decline, answer, from, group, reply, shop }: LaunchAction) => {
+      // A shop's link or QR poster: its chat opens once the shops are listed, or at once when the chats are showing.
+      if (shop && Number(shop) > 0) {
+        sessionStorage.setItem("msgmart:open-thread", `shop-${Number(shop)}`);
+        window.dispatchEvent(new CustomEvent("msgmart:open-shop", { detail: Number(shop) }));
+      }
       // The call page says no (or yes) for the person as soon as the call shows up.
       if (decline) sessionStorage.setItem("msgmart:decline-call", String(Date.now()));
       if (answer) sessionStorage.setItem("msgmart:answer-call", String(Date.now()));

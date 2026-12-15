@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { ReportProblem } from "./ReportProblem";
 import { RiderTrack } from "./RiderTrack";
 import { Unboxing } from "./Unboxing";
+import { useNow } from "@/hooks/use-now";
 
 const STEPS: OrderStatus[] = ["placed", "packed", "shipped", "delivered"];
 
@@ -19,11 +20,15 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
   onRate: (productId: number) => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const now = useNow();
   const [paying, setPaying] = useState(false);
   const [payNote, setPayNote] = useState("");
   const [paidNow, setPaidNow] = useState(false);
   const paid = Boolean(order.paid) || paidNow;
-  const unpaidCard = order.paymentMethod === "card" && !paid && order.status === "placed";
+  const advance = order.paymentMethod === "card" ? 0 : (order.advance ?? 0);
+  /** What is still to be paid online: the whole card order, or a cash order's advance (with its card charge). */
+  const dueOnline = order.paymentMethod === "card" ? order.total : advance ? advance + (order.cardFee ?? 0) : 0;
+  const unpaidCard = dueOnline > 0 && !paid && order.status === "placed";
 
   // The buyer pays in the browser and comes back: ask the server whether the money arrived.
   useEffect(() => {
@@ -112,7 +117,14 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
         <span>{money(order.total)}</span>
       </p>
       {order.split && <p className="text-[11px] text-brand-200">Group order · split between {order.split.length} {order.split.length === 1 ? "person" : "people"}</p>}
-      <p className="text-[11px] text-shade-500">{order.paymentMethod === "card" ? "Paid by card" : "Cash on delivery"} · Deliver to {order.customerName}, {order.address}, {order.city}</p>
+      <p className="text-[11px] text-shade-500">{order.paymentMethod === "card" ? "Paid by card" : advance ? `Cash on delivery, ${money(advance)} advance by card` : "Cash on delivery"} · {order.deliveryBy === "pickup" ? `You pick it up: ${order.address.replace(/^Pickup: /, "")}` : `Deliver to ${order.customerName}, ${order.address}, ${order.city}`}</p>
+      {order.slotFrom && order.slotTo && order.status !== "cancelled" && order.status !== "delivered" && (
+        <p className="text-[11px] text-sky-300">Delivery time: {new Date(order.slotFrom).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} to {new Date(order.slotTo).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
+      )}
+      {order.holdUntil && order.status === "placed" && new Date(order.holdUntil).getTime() > now && (
+        <p className="text-[11px] text-amber-300">The shop is closed now and starts on your order when it opens, {new Date(order.holdUntil).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.</p>
+      )}
+      {order.refusedAt && <p className="text-[11px] text-rose-300">Marked as refused at the door.</p>}
       {order.courier && order.status !== "cancelled" && (
         <p className="flex flex-wrap items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2 py-1.5 text-[11px] text-brand-100">
           <span>Sent with <b>{order.courier}</b>{order.trackingNo ? <> · tracking <b className="font-mono">{order.trackingNo}</b></> : null}</span>
@@ -140,12 +152,12 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           onOpenChange={setReporting}
         />
       )}
-      {order.paymentMethod === "card" && (
+      {dueOnline > 0 && (
         <div className="space-y-1.5">
-          <p className={cn("text-xs", paid ? "text-emerald-300" : "text-amber-300")}>{paid ? "Paid by card" : "Waiting for your card payment"}</p>
+          <p className={cn("text-xs", paid ? "text-emerald-300" : "text-amber-300")}>{advance ? (paid ? `Advance paid. Pay ${money(order.total - dueOnline)} in cash at the door.` : "The shop sends it once you pay the advance") : paid ? "Paid by card" : "Waiting for your card payment"}</p>
           {unpaidCard && (
             <Button type="button" onClick={() => void payNow()} disabled={paying} className="h-9 w-full rounded-full bg-brand-600 text-xs text-white hover:bg-brand-500">
-              <CreditCard className="mr-1.5 size-3.5" /> Pay now · {money(order.total)}
+              <CreditCard className="mr-1.5 size-3.5" /> {advance ? "Pay advance" : "Pay now"} · {money(dueOnline)}
             </Button>
           )}
           {payNote && <p role="alert" className="text-xs text-rose-300">{payNote}</p>}

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banknote, CreditCard, Loader2, MapPin, TicketPercent, X } from "lucide-react";
+import { Banknote, Bike, Clock, CreditCard, Loader2, MapPin, Store, TicketPercent, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useCountry } from "@/lib/country";
-import { money, storeApi, type Price } from "@/lib/store";
+import { money, opensText, storeApi, windowText, type CheckoutOptions, type Price } from "@/lib/store";
 
 export interface Delivery {
   customerName: string;
@@ -27,6 +27,12 @@ const FIELDS: Array<{ key: "customerName" | "contact" | "address" | "city"; labe
 
 export type Payment = "cod" | "card";
 
+/** How the order reaches the buyer, and the delivery window they picked ("" = as soon as possible). */
+export interface Fulfilment {
+  fulfilment: "delivery" | "pickup";
+  slot: string;
+}
+
 export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, cardOk: cardAllowed, onClose, onPlace }: {
   subtotal: number;
   deliveryFee: number;
@@ -40,27 +46,52 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   cardOk?: boolean;
   onClose: () => void;
   /** Throws with the reason when the order is refused. */
-  onPlace: (delivery: Delivery, coupon: string, payment: Payment) => Promise<void>;
+  onPlace: (delivery: Delivery, coupon: string, payment: Payment, how: Fulfilment) => Promise<void>;
 }) {
   // Card and cash are offered as the person's country allows.
   const country = useCountry();
   const cardOk = Boolean(cardAllowed) && country.cardEnabled;
-  const cashOk = country.codEnabled || !cardOk;
+  /** Pickup, delivery windows, whether the shop is open and how paying works; missing from an older server. */
+  const [options, setOptions] = useState<CheckoutOptions>();
+  useEffect(() => {
+    let stale = false;
+    storeApi<CheckoutOptions>(shopId ? `checkout-options?shop=${shopId}` : "checkout-options").then(
+      (next) => !stale && setOptions(next),
+      () => undefined
+    );
+    return () => {
+      stale = true;
+    };
+  }, [shopId]);
+  // Cash stops for a buyer who refused too many cash parcels; card is then the way to pay.
+  const cashOk = (country.codEnabled && options?.codAllowed !== false) || !cardOk;
+  const [fulfilment, setFulfilment] = useState<Fulfilment["fulfilment"]>("delivery");
+  const pickup = fulfilment === "pickup" && Boolean(options?.pickup);
+  const [slot, setSlot] = useState("");
+  const slots = options?.slots ?? [];
   const [code, setCode] = useState(startCode ?? "");
   /** The code in use, and what it was worth for the subtotal it was asked about. */
   const [applied, setApplied] = useState(startCode ?? "");
-  const [quoted, setQuoted] = useState<{ code: string; subtotal: number; price: Price }>();
   const [couponNote, setCouponNote] = useState("");
-  const price = applied && quoted?.code === applied && quoted.subtotal === subtotal ? quoted.price : undefined;
-  const checking = Boolean(applied) && !price;
+  const [chosen, setPayment] = useState<Payment>("cod");
+  const payment: Payment = cashOk ? chosen : "card";
+  const paysOnline = cardOk && payment === "card";
+  const prepaid = options?.prepaid.percent ? options.prepaid : null;
+  /** The server's price for this exact cart, coupon, pickup and way of paying. */
+  const ask = `${subtotal}|${applied}|${pickup ? "pickup" : "delivery"}|${paysOnline && prepaid ? "card" : "cod"}`;
+  const needsQuote = Boolean(applied) || pickup || (paysOnline && Boolean(prepaid));
+  const [quoted, setQuoted] = useState<{ ask: string; price: Price }>();
+  const price = needsQuote && quoted?.ask === ask ? quoted.price : undefined;
+  const checking = needsQuote && !price;
   const total = price?.total ?? subtotal + deliveryFee;
-  // Asked again whenever the cart changes under the sheet.
+  // Asked again whenever the cart, the coupon, pickup or the way of paying changes under the sheet.
   useEffect(() => {
-    if (!applied) return;
+    if (!needsQuote) return;
     let stale = false;
-    storeApi<Price>("coupon", { subtotal, code: applied, ...(shopId ? { shopId } : {}) }).then(
+    const wanted = ask;
+    storeApi<Price>("coupon", { subtotal, code: applied, ...(shopId ? { shopId } : {}), fulfilment: pickup ? "pickup" : "delivery", payment: paysOnline ? "card" : "cod" }).then(
       (next) => {
-        if (!stale) setQuoted({ code: applied, subtotal, price: next });
+        if (!stale) setQuoted({ ask: wanted, price: next });
       },
       (problem: Error) => {
         if (stale) return;
@@ -71,7 +102,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     return () => {
       stale = true;
     };
-  }, [applied, subtotal, shopId]);
+  }, [ask, needsQuote, applied, subtotal, shopId, pickup, paysOnline]);
 
   function apply(next: string) {
     setCode(next);
@@ -101,32 +132,35 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [chosen, setPayment] = useState<Payment>("cod");
-  const payment: Payment = cashOk ? chosen : "card";
-  /** The card company's charge for this total, asked of the server when the buyer picks card. */
+  /** A cash order may start with a small advance paid by card; the rest is cash at the door. */
+  const advance = cardOk && payment === "cod" && options?.codAdvance ? Math.min(options.codAdvance, total) : 0;
+  /** What is paid by card now: the whole order, the advance, or nothing. */
+  const online = paysOnline ? total : advance;
+  /** The card company's charge for that amount, asked of the server. */
   const [cardCharge, setCardCharge] = useState<{ total: number; fee: number }>();
-  const cardFee = cardOk && payment === "card" && cardCharge?.total === total ? cardCharge.fee : 0;
-  const cardChecking = cardOk && payment === "card" && cardCharge?.total !== total;
+  const cardFee = online > 0 && cardCharge?.total === online ? cardCharge.fee : 0;
+  const cardChecking = online > 0 && cardCharge?.total !== online;
   useEffect(() => {
-    if (!cardOk || payment !== "card") return;
+    if (online <= 0) return;
     let stale = false;
-    storeApi<{ cardFee: number }>("card-fee", { total, country: country.code }).then(
+    storeApi<{ cardFee: number }>("card-fee", { total: online, country: country.code }).then(
       (next) => {
-        if (!stale) setCardCharge({ total, fee: next.cardFee });
+        if (!stale) setCardCharge({ total: online, fee: next.cardFee });
       },
       () => undefined
     );
     return () => {
       stale = true;
     };
-  }, [cardOk, payment, total, country.code]);
+  }, [online, country.code]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await onPlace({ ...form, ...(spot ? { lat: spot.lat, lng: spot.lng } : {}) }, price?.coupon ?? "", cardOk ? payment : "cod");
+      const place = pickup ? { ...form, address: "", city: "" } : { ...form, ...(spot ? { lat: spot.lat, lng: spot.lng } : {}) };
+      await onPlace(place, price?.coupon ?? "", cardOk ? payment : "cod", { fulfilment: pickup ? "pickup" : "delivery", slot: pickup ? "" : slot });
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "The order could not be placed.");
       setBusy(false);
@@ -141,10 +175,42 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           <DialogDescription className="text-sm text-shade-400">{cardOk ? "Pay by card now, or in cash when your order arrives." : shopId ? "You pay in cash when your order arrives." : "Demo store: nothing is charged and nothing is shipped."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-2.5">
-          {FIELDS.map(({ key, label, min, max, auto }) => (
+          {options && !options.open && (
+            <p role="status" className="flex items-start gap-2 rounded-2xl bg-amber-500/10 px-3 py-2.5 text-xs text-amber-200">
+              <Clock className="mt-0.5 size-4 shrink-0" />
+              <span>The shop is closed now. {opensText(options.opensAt)}. You can still order: the shop gets it and sends it once it opens.</span>
+            </p>
+          )}
+          {options?.pickup && (
+            <div role="radiogroup" aria-label="How you get your order" className="grid grid-cols-2 gap-2">
+              {([["delivery", "Delivery", Bike], ["pickup", "Pick up myself", Store]] as const).map(([value, label, Icon]) => (
+                <button key={value} type="button" role="radio" aria-checked={fulfilment === value} onClick={() => setFulfilment(value)} className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-sm ${fulfilment === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300"}`}>
+                  <Icon className="size-4 text-brand-300" /> {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {pickup && options?.pickup && (
+            <p className="flex items-start gap-2 rounded-2xl bg-shade-900 px-3 py-2.5 text-xs text-shade-200">
+              <MapPin className="mt-0.5 size-4 shrink-0 text-brand-300" />
+              <span>Collect from {options.pickup.address}, {options.pickup.city}. No delivery charge. The shop tells you in the chat when it is ready.</span>
+            </p>
+          )}
+          {FIELDS.filter(({ key }) => !pickup || key === "customerName" || key === "contact").map(({ key, label, min, max, auto }) => (
             <Input key={key} required minLength={min} maxLength={max} autoComplete={auto} aria-label={label} placeholder={label} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className="h-11 border-shade-700 bg-shade-900 text-white placeholder:text-shade-500" />
           ))}
-          <div className="space-y-1.5 rounded-2xl border border-shade-700 p-3">
+          {!pickup && slots.length > 0 && (
+            <label className="block space-y-1 px-1 text-xs text-shade-400">
+              <span>Delivery time</span>
+              <select value={slot} onChange={(event) => setSlot(event.target.value)} aria-label="Delivery time" className="h-10 w-full rounded-xl border border-shade-700 bg-shade-900 px-3 text-sm text-white">
+                <option value="">{options && !options.open ? "As soon as the shop opens" : "As soon as possible"}</option>
+                {slots.map((item) => (
+                  <option key={item.from} value={item.from}>{windowText(item.from, item.to)}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!pickup && <div className="space-y-1.5 rounded-2xl border border-shade-700 p-3">
             {spot ? (
               <p className="flex items-center gap-2 text-xs text-emerald-300">
                 <MapPin className="size-4 shrink-0" />
@@ -158,11 +224,11 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             )}
             <p className="px-1 text-[11px] leading-snug text-shade-500">Optional. Helps the rider find you. Only your delivery rider sees it, only for this order.</p>
             {spotNote && <p role="alert" className="text-xs text-amber-300">{spotNote}</p>}
-          </div>
+          </div>}
           <div className="space-y-2 rounded-2xl border border-dashed border-shade-700 p-3">
-            {price ? (
+            {price?.coupon ? (
               <p className="flex items-center gap-2 text-sm text-emerald-300">
-                <TicketPercent className="size-4" /> <span className="flex-1">{price.coupon} applied</span>
+                <TicketPercent className="size-4" /> <span className="flex-1">{price.coupon} applied{price.invite ? " (invite reward)" : ""}</span>
                 <button type="button" aria-label="Remove coupon" onClick={() => { setApplied(""); setCode(""); }} className="text-shade-400 hover:text-white">
                   <X className="size-4" />
                 </button>
@@ -170,7 +236,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             ) : (
               <>
                 <div className="flex gap-2">
-                  <Input value={code} maxLength={20} onChange={(event) => setCode(event.target.value.toUpperCase())} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (code.trim().length > 1) apply(code); } }} placeholder="Coupon code" aria-label="Coupon code" className="h-9 border-shade-700 bg-shade-900 text-sm text-white placeholder:text-shade-500" />
+                  <Input value={code} maxLength={20} onChange={(event) => setCode(event.target.value.toUpperCase())} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); if (code.trim().length > 1) apply(code); } }} placeholder="Coupon or invite code" aria-label="Coupon or invite code" className="h-9 border-shade-700 bg-shade-900 text-sm text-white placeholder:text-shade-500" />
                   <Button type="button" variant="outline" disabled={code.trim().length < 2} onClick={() => apply(code)} className="h-9 border-brand-500/50 text-xs text-brand-200">Apply</Button>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -187,16 +253,25 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           <dl className="space-y-1 px-1 text-xs text-shade-400">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(subtotal)}</dd></div>
             {price && price.discount > 0 && <div className="flex justify-between text-emerald-300"><dt>Discount</dt><dd>- {money(price.discount)}</dd></div>}
-            <div className="flex justify-between"><dt>Delivery</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
-            {payment === "card" && cardOk && <div className="flex justify-between"><dt>Card charges</dt><dd>{cardChecking ? "…" : money(cardFee)}</dd></div>}
+            <div className="flex justify-between"><dt>{pickup ? "Pickup" : "Delivery"}</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
+            {online > 0 && <div className="flex justify-between"><dt>Card charges</dt><dd>{cardChecking ? "…" : money(cardFee)}</dd></div>}
             <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total + cardFee)}</dd></div>
+            {advance > 0 && (
+              <>
+                <div className="flex justify-between text-brand-200"><dt>Advance by card now</dt><dd>{money(advance + cardFee)}</dd></div>
+                <div className="flex justify-between"><dt>Cash at the door</dt><dd>{money(total - advance)}</dd></div>
+              </>
+            )}
           </dl>
-          {payment === "card" && cardOk && <p className="px-1 text-[11px] leading-snug text-shade-500">Card charges are the payment company&apos;s fee for taking your card payment. They are added only when you pay by card; cash on delivery has none.</p>}
+          {advance > 0 && <p className="px-1 text-[11px] leading-snug text-shade-500">The shop sends a cash order once a small advance is paid by card. It counts toward your total.</p>}
+          {online > 0 && <p className="px-1 text-[11px] leading-snug text-shade-500">Card charges are the payment company&apos;s fee for taking your card payment. They are added only to what you pay by card.</p>}
+          {cardOk && options && !options.codAllowed && <p className="px-1 text-[11px] leading-snug text-amber-300">Cash on delivery is off for your account because earlier cash parcels were refused at the door. You can pay by card.</p>}
           {cardOk ? (
             <div role="radiogroup" aria-label="How you pay" className={`grid gap-2 ${cashOk ? "grid-cols-2" : "grid-cols-1"}`}>
               {([["cod", "Cash on delivery", Banknote], ["card", "Pay by card", CreditCard]] as const).filter(([value]) => value === "card" || cashOk).map(([value, label, Icon]) => (
                 <button key={value} type="button" role="radio" aria-checked={payment === value} onClick={() => setPayment(value)} className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-sm ${payment === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300"}`}>
                   <Icon className="size-4 text-brand-300" /> {label}
+                  {value === "card" && prepaid && <span className="rounded-full bg-emerald-500/20 px-1.5 text-[10px] font-semibold text-emerald-300">-{prepaid.percent}%</span>}
                 </button>
               ))}
             </div>
@@ -208,7 +283,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
           <Button type="submit" disabled={busy || checking || cardChecking} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
             {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
-            {cardOk && payment === "card" ? "Pay by card" : "Place order"} · {money(total + cardFee)}
+            {paysOnline ? `Pay by card · ${money(total + cardFee)}` : advance > 0 ? `Pay advance · ${money(advance + cardFee)}` : `Place order · ${money(total)}`}
           </Button>
         </form>
       </DialogContent>

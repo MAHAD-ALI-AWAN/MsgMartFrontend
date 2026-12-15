@@ -30,6 +30,14 @@
                 <data android:scheme="msgmart" android:host="pay" />
             </intent-filter>
 
+            <!-- A shop's link or QR poster opens that shop's chat. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="msgmart" android:host="shop" />
+            </intent-filter>
+
         </activity>
 
         <!-- Shown over the lock screen when a call comes in. -->

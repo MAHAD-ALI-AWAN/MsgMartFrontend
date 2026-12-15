@@ -12,6 +12,8 @@ export interface LaunchAction {
   from?: string;
   group?: string;
   reply?: string;
+  /** A shop's link opened the app: the id of the shop whose chat opens. */
+  shop?: string;
 }
 
 export interface MsgMartNative {

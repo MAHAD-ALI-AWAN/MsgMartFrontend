@@ -73,6 +73,9 @@ export interface Delivery {
   accepted: boolean;
   /** The buyer's shared place; only after the rider accepts. */
   dest: { lat: number; lng: number } | null;
+  /** The delivery window the buyer picked, if any. */
+  slotFrom?: string | null;
+  slotTo?: string | null;
 }
 
 export interface Deliveries {

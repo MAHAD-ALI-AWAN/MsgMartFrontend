@@ -21,7 +21,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const blocked = isClient && !token && !open;
 
   useEffect(() => {
-    if (blocked) router.replace("/login");
+    if (!blocked) return;
+    // A shop's link or QR poster opens that shop once they have signed in.
+    const shop = Number(new URLSearchParams(window.location.search).get("shop"));
+    if (Number.isInteger(shop) && shop > 0) sessionStorage.setItem("msgmart:open-thread", `shop-${shop}`);
+    router.replace("/login");
   }, [blocked, router]);
 
   // Signed in already: the sign-in pages (reached with the back button) lead on to the app, not to a login screen that looks like being signed out.

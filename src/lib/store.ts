@@ -62,6 +62,53 @@ export interface ShopInfo {
   /** On probation: ranked after established shops. */
   isNew?: boolean;
   of?: number;
+  /** Open now; when closed, opensAt is the next opening (missing from an older server). */
+  open?: boolean;
+  opensAt?: string | null;
+  hours?: ShopHours | null;
+  /** Where buyers can collect their order themselves; empty when the shop only delivers. */
+  pickupAddress?: string;
+}
+
+/** Opening hours as "HH:MM" in Pakistan time; closing before opening runs past midnight. */
+export interface ShopHours {
+  open: string;
+  close: string;
+  /** Weekdays the shop stays shut: 0 = Sunday ... 6 = Saturday. */
+  closedDays: number[];
+}
+
+/** "Opens Wed 9:00 AM": when a closed shop opens next, in the phone's own time. */
+export const opensText = (opensAt: string | null | undefined) =>
+  opensAt ? `Opens ${new Date(opensAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : "Closed for now";
+
+/** "Wed 5:00 PM to 7:00 PM": a delivery window. */
+export const windowText = (from: string, to: string) =>
+  `${new Date(from).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })} to ${new Date(to).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+
+/** What checkout offers for a shop, from the server. */
+export interface CheckoutOptions {
+  open: boolean;
+  opensAt: string | null;
+  pickup: { address: string; city: string } | null;
+  /** Two-hour delivery windows for today and tomorrow. */
+  slots: Array<{ from: string; to: string }>;
+  /** The small amount paid online before a cash order is sent; 0 when not asked. */
+  codAdvance: number;
+  /** MsgMart's discount for paying the whole order online. */
+  prepaid: { percent: number; max: number };
+  /** False once this buyer refused too many cash parcels at the door. */
+  codAllowed: boolean;
+}
+
+/** The buyer's own invite code and what it earned. */
+export interface Referral {
+  code: string;
+  amount: number;
+  minimum: number;
+  invited: number;
+  earned: number;
+  available: number;
 }
 
 /** "🏆 Top shop #1" for the best three, else "Score 72/100". */
@@ -94,6 +141,10 @@ export interface Price {
   discount: number;
   deliveryFee: number;
   total: number;
+  /** The part of discount MsgMart pays: an invite reward or the pay-online discount. */
+  msgmartDiscount?: number;
+  /** 'friend' or 'inviter' when an invite code was used. */
+  invite?: string | null;
 }
 
 export type OrderStatus = "placed" | "packed" | "shipped" | "delivered" | "cancelled";
@@ -105,7 +156,7 @@ export interface StoreOrder {
   paymentMethod?: "cod" | "card";
   paid?: boolean;
   /** Who delivers this order, and MsgMart's delivery charge inside deliveryFee. */
-  deliveryBy?: "shop" | "msgmart";
+  deliveryBy?: "shop" | "msgmart" | "pickup";
   serviceFee?: number;
   /** The card company's charge inside the total (card orders only). */
   cardFee?: number;
@@ -143,6 +194,16 @@ export interface StoreOrder {
   /** The seller's shop it is from; 0 or missing for MsgMart Store. */
   shopId?: number;
   shopName?: string;
+  /** Placed while the shop was closed: it is sent once the shop opens at this time. */
+  holdUntil?: string | null;
+  /** The delivery window the buyer picked. */
+  slotFrom?: string | null;
+  slotTo?: string | null;
+  /** Paid online before a cash order is sent; the rest is cash at the door. */
+  advance?: number;
+  msgmartDiscount?: number;
+  /** When the buyer refused the parcel at the door. */
+  refusedAt?: string | null;
 }
 
 export type ReturnReason = "wrong" | "broken" | "missing" | "other" | "unreceived";
