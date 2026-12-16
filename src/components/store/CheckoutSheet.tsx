@@ -193,7 +193,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           {pickup && options?.pickup && (
             <p className="flex items-start gap-2 rounded-2xl bg-shade-900 px-3 py-2.5 text-xs text-shade-200">
               <MapPin className="mt-0.5 size-4 shrink-0 text-brand-300" />
-              <span>Collect from {options.pickup.address}, {options.pickup.city}. No delivery charge. The shop tells you in the chat when it is ready.</span>
+              <span>Collect from {options.pickup.address}, {options.pickup.city}. No delivery charge, only MsgMart&apos;s service charge. The shop tells you in the chat when it is ready.</span>
             </p>
           )}
           {FIELDS.filter(({ key }) => !pickup || key === "customerName" || key === "contact").map(({ key, label, min, max, auto }) => (
@@ -253,7 +253,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           <dl className="space-y-1 px-1 text-xs text-shade-400">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(subtotal)}</dd></div>
             {price && price.discount > 0 && <div className="flex justify-between text-emerald-300"><dt>Discount</dt><dd>- {money(price.discount)}</dd></div>}
-            <div className="flex justify-between"><dt>{pickup ? "Pickup" : "Delivery"}</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
+            <div className="flex justify-between"><dt>{pickup ? "MsgMart service charge" : "Delivery"}</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
             {online > 0 && <div className="flex justify-between"><dt>Card charges</dt><dd>{cardChecking ? "…" : money(cardFee)}</dd></div>}
             <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total + cardFee)}</dd></div>
             {advance > 0 && (
