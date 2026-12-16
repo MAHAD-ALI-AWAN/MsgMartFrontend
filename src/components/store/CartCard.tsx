@@ -2,7 +2,7 @@
 
 import { Minus, Plus, Trash2, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MAX_QTY, money, type Catalog, type StoreProduct } from "@/lib/store";
+import { MAX_QTY, money, serviceFeeOf, type Catalog, type StoreProduct } from "@/lib/store";
 
 export interface CartLine {
   product: StoreProduct;
@@ -20,9 +20,9 @@ export const needsSize = (line: CartLine) => Boolean(line.product.variants?.leng
 
 export const totalsOf = (lines: CartLine[], delivery: Catalog["delivery"]) => {
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
-  // The shop's own charge goes when the cart is big enough; MsgMart's delivery charge stays.
+  // The shop's own charge goes when the cart is big enough; MsgMart's service charge stays on orders over its limit.
   const shipping = !lines.length || subtotal >= delivery.freeFrom ? 0 : delivery.fee;
-  const fee = shipping + (lines.length ? (delivery.service ?? 0) : 0);
+  const fee = shipping + (lines.length ? serviceFeeOf(delivery, subtotal) : 0);
   return { subtotal, fee, shipping, total: subtotal + fee };
 };
 

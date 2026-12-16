@@ -35,8 +35,8 @@ export interface Catalog {
   banner?: string;
   categories: StoreCategory[];
   products: StoreProduct[];
-  /** fee is the shop's own delivery charge; service is MsgMart's, added to every order. */
-  delivery: { fee: number; freeFrom: number; service?: number };
+  /** fee is the shop's own delivery charge; service is MsgMart's, added to orders whose items come to more than serviceAbove. */
+  delivery: { fee: number; freeFrom: number; service?: number; serviceAbove?: number };
   coupons: Array<{ code: string; about: string }>;
   /** The offer box, as the store's staff set it. Missing from an older server. */
   front?: StoreFront;
@@ -546,3 +546,6 @@ export function findProducts(products: StoreProduct[], query: ProductQuery, sort
       return (main ? Number(b.emoji === main) - Number(a.emoji === main) : 0) || ORDER[sort](a, b);
     });
 }
+
+/** MsgMart's service charge on items worth this much: none at or below the limit (an older server sends no limit and charges every order). */
+export const serviceFeeOf = (delivery: { service?: number; serviceAbove?: number }, subtotal: number) => (subtotal > (delivery.serviceAbove ?? 0) ? (delivery.service ?? 0) : 0);

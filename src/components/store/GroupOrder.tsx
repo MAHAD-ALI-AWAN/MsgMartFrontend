@@ -13,7 +13,7 @@ import { useUserKey } from "@/hooks/use-user-data";
 import { useStoredState } from "@/lib/local-store";
 import { getCountry } from "@/lib/country";
 import { storeKey, useSession } from "@/lib/session";
-import { findProducts, MAX_QTY, money, readRequest, storeApi, type Catalog, type GroupCart, type StoreOrder, type StoreProduct } from "@/lib/store";
+import { findProducts, MAX_QTY, money, readRequest, serviceFeeOf, storeApi, type Catalog, type GroupCart, type StoreOrder, type StoreProduct } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { CheckoutSheet, type Delivery, type Fulfilment, type Payment } from "./CheckoutSheet";
 import { CommitteePanel } from "./Committee";
@@ -88,7 +88,7 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
     return product ? [{ ...item, product }] : [];
   });
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
-  const fee = catalog ? (subtotal < catalog.delivery.freeFrom ? catalog.delivery.fee : 0) + (catalog.delivery.service ?? 0) : 0;
+  const fee = catalog ? (subtotal < catalog.delivery.freeFrom ? catalog.delivery.fee : 0) + serviceFeeOf(catalog.delivery, subtotal) : 0;
   const owners = [...new Set(lines.map((line) => line.userId))];
   const isHost = cart?.hostId === cart?.me;
 

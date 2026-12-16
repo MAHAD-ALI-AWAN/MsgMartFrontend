@@ -193,7 +193,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           {pickup && options?.pickup && (
             <p className="flex items-start gap-2 rounded-2xl bg-shade-900 px-3 py-2.5 text-xs text-shade-200">
               <MapPin className="mt-0.5 size-4 shrink-0 text-brand-300" />
-              <span>Collect from {options.pickup.address}, {options.pickup.city}. No delivery charge, only MsgMart&apos;s service charge. The shop tells you in the chat when it is ready.</span>
+              <span>Collect from {options.pickup.address}, {options.pickup.city}. No delivery charge; MsgMart&apos;s service charge applies only to orders over PKR 1,000. The shop tells you in the chat when it is ready.</span>
             </p>
           )}
           {FIELDS.filter(({ key }) => !pickup || key === "customerName" || key === "contact").map(({ key, label, min, max, auto }) => (

@@ -6,7 +6,7 @@ import { Banknote, Check, GitCompareArrows, Minus, Plus, Send, ShoppingCart, Tru
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useNow } from "@/hooks/use-now";
-import { discountOf, findProducts, timeLeft, LOW_STOCK, MAX_QTY, money, type Catalog, type StoreProduct } from "@/lib/store";
+import { discountOf, findProducts, timeLeft, LOW_STOCK, MAX_QTY, money, serviceFeeOf, type Catalog, type StoreProduct } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ProductArt, SaveButton, Stars } from "./ProductArt";
 import type { Shop } from "./ProductResults";
@@ -90,7 +90,7 @@ export function ProductDialog({ product, start = "details", catalog, shop, defau
                   ))}
                 </ul>
                 <ul className="grid grid-cols-2 gap-2 text-[11px] text-shade-300">
-                  <li className="flex items-center gap-2 rounded-xl bg-shade-900 p-2.5"><Truck className="size-4 shrink-0 text-brand-300" /> {(() => { const charge = (product.price >= catalog.delivery.freeFrom ? 0 : catalog.delivery.fee) + (catalog.delivery.service ?? 0); return charge ? `Delivery ${money(charge)}` : "Free delivery"; })()}</li>
+                  <li className="flex items-center gap-2 rounded-xl bg-shade-900 p-2.5"><Truck className="size-4 shrink-0 text-brand-300" /> {(() => { const charge = (product.price >= catalog.delivery.freeFrom ? 0 : catalog.delivery.fee) + serviceFeeOf(catalog.delivery, product.price); return charge ? `Delivery ${money(charge)}` : "Free delivery"; })()}</li>
                   <li className="flex items-center gap-2 rounded-xl bg-shade-900 p-2.5"><Banknote className="size-4 shrink-0 text-brand-300" /> Cash on delivery or card</li>
                 </ul>
               </>
