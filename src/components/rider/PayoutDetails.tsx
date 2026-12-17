@@ -10,7 +10,6 @@ import { riderApi, type Payout, type PayoutOption } from "@/lib/rider";
 import { cn } from "@/lib/utils";
 
 const WAYS: Array<{ method: PayoutOption["method"]; label: string; note: string; icon: typeof Banknote }> = [
-  { method: "cash", label: "Cash", note: "Paid in hand", icon: Banknote },
   { method: "jazzcash", label: "JazzCash", note: "Mobile wallet", icon: Smartphone },
   { method: "easypaisa", label: "Easypaisa", note: "Mobile wallet", icon: Smartphone },
   { method: "bank", label: "Bank account", note: "Bank transfer", icon: Building2 },
@@ -64,7 +63,7 @@ export function PayoutDetails() {
                 <way.icon className="mt-0.5 size-5 shrink-0 text-brand-300" />
                 <div className="min-w-0">
                   <p className="font-semibold text-white">{way.label}{option.bank ? ` · ${option.bank}` : ""}</p>
-                  {option.method === "cash" ? <p className="text-xs text-shade-400">Paid to you in hand</p> : <><p className="text-xs text-shade-300">{option.name}</p><p className="font-mono text-xs text-shade-200">{option.account}</p></>}
+                  <p className="text-xs text-shade-300">{option.name}</p><p className="font-mono text-xs text-shade-200">{option.account}</p>
                 </div>
               </div>
             );
@@ -86,7 +85,7 @@ export function PayoutDetails() {
               );
             })}
           </div>
-          {WAYS.filter(({ method }) => method !== "cash" && on(method)).map(({ method, label }) => {
+          {WAYS.filter(({ method }) => on(method)).map(({ method, label }) => {
             const option = on(method)!;
             const wallet = method !== "bank";
             return (

@@ -265,6 +265,13 @@ export async function receiptUrl(settlementId: number) {
   return URL.createObjectURL(await response.blob());
 }
 
+/** The receipt of the transfer MsgMart sent for one order, as a picture URL for this page. */
+export async function moneyReceiptUrl(orderId: number) {
+  const response = await fetch(`/api/seller/money/${orderId}/receipt`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  if (!response.ok) throw new Error("The receipt could not be opened.");
+  return URL.createObjectURL(await response.blob());
+}
+
 /** Uploads a product's photo; answers with its file name. */
 export async function uploadProductPhoto(productId: number, photo: Blob) {
   const response = await fetch(`/api/seller/products/${productId}/image`, {

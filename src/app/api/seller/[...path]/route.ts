@@ -1,7 +1,7 @@
 // Passes the seller console's calls to the backend.
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const ROUTES: Record<string, RegExp> = {
-  GET: /^(money|creator-share|reels|shop|stats|score|products|orders|returns|coupons|reviews|demand|payments|statements|settlements|settlements\/\d+\/receipt|messages(\/\d+)?|orders\/\d+\/(unboxing|packing-video)|video-tags\/MM-[A-Z0-9]{4}-[A-Z0-9]{4})$/,
+  GET: /^(money|creator-share|reels|shop|stats|score|products|orders|returns|coupons|reviews|demand|payments|statements|settlements|settlements\/\d+\/receipt|money\/\d+\/receipt|messages(\/\d+)?|orders\/\d+\/(unboxing|packing-video)|video-tags\/MM-[A-Z0-9]{4}-[A-Z0-9]{4})$/,
   POST: /^(money\/\d+\/received|money\/confirm|orders\/\d+\/(video-tag|packing-video)|reels|products(\/\d+\/image)?|settlements(\/\d+\/receipt)?|ai\/(product|tips)|returns\/check|reviews\/\d+\/draft|messages\/\d+)$/,
   DELETE: /^(reels\/\d+|products\/\d+\/image|coupons\/[A-Z0-9]{3,20})$/,
   PUT: /^(payout|location|creator-share|shop|look|discount|coupons|products\/\d+|orders\/\d+|returns\/\d+|reviews\/\d+\/reply)$/,

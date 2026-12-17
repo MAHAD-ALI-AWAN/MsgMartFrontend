@@ -59,6 +59,13 @@ export async function riderApi<T>(path: string, body?: unknown, method = body ==
   return data as T;
 }
 
+/** A receipt as a picture URL for this page (the request needs the sign-in). */
+export async function riderReceiptUrl(kind: "rider-pay" | "rider-in", key: string) {
+  const response = await fetch(`/api/riders/receipts/${kind}/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  if (!response.ok) throw new Error("The receipt could not be opened.");
+  return URL.createObjectURL(await response.blob());
+}
+
 /** One order on the road with the rider. */
 export interface Delivery {
   id: number;
@@ -154,12 +161,12 @@ export interface RiderMoney {
   /** Above zero MsgMart owes the rider; below zero the rider owes MsgMart. */
   net: number;
   orders: Array<{ id: number; customerName: string; receivedBy: string | null; deliveredAt: string | null; earn: number; cash: number; counted: boolean }>;
-  payments: Array<{ id: number; direction: "out" | "in"; amount: number; method: string; note: string; createdAt: string; reversed: boolean }>;
+  payments: Array<{ id: number; direction: "out" | "in"; amount: number; method: string; note: string; reference?: string; hasReceipt?: boolean; createdAt: string; reversed: boolean }>;
 }
 
 /** One way the rider accepts being paid. */
 export interface PayoutOption {
-  method: "cash" | "bank" | "jazzcash" | "easypaisa";
+  method: "bank" | "jazzcash" | "easypaisa";
   name: string;
   account: string;
   bank: string;

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Wallet } from "lucide-react";
 import { Card } from "@/components/PageShell";
 import { money } from "@/components/ToolFields";
-import { riderApi, type RiderMoney } from "@/lib/rider";
+import { riderApi, riderReceiptUrl, type RiderMoney } from "@/lib/rider";
 import { cn } from "@/lib/utils";
 
 /** Deliveries a rider aims for in a week, nearest first. */
@@ -87,6 +87,7 @@ export function Earnings() {
               <li key={row.id} className={cn("rounded-xl border border-shade-800 px-3 py-2 text-xs", row.reversed && "opacity-50")}>
                 <p className="flex justify-between gap-2 font-semibold text-shade-100"><span>{row.direction === "out" ? "MsgMart paid me" : "I handed cash to MsgMart"}</span><span className={row.direction === "out" ? "text-emerald-300" : "text-amber-300"}>{money(row.amount)}</span></p>
                 <p className="text-shade-400">{new Date(row.createdAt).toLocaleDateString()} · {row.method}{row.note ? ` · ${row.note}` : ""}{row.reversed ? " · undone by staff" : ""}</p>
+                {row.reference && <p className="text-shade-400">Transaction id {row.reference.toUpperCase()}{row.hasReceipt && <button type="button" className="ml-2 text-brand-300 underline" onClick={() => void riderReceiptUrl("rider-pay", row.reference!).then((url) => window.open(url, "_blank"), () => undefined)}>View receipt</button>}</p>}
               </li>
             ))}
           </ul>

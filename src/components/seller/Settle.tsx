@@ -154,7 +154,7 @@ export function Settle({ onPaid }: { onPaid?: () => void }) {
                 </select>
               </label>
               <label className="text-xs text-shade-400">Account you paid from
-                <input className={`${small} mt-1 w-full`} required={method !== "Cash to MsgMart"} minLength={6} maxLength={34} value={account} onChange={(event) => setAccount(event.target.value)} placeholder="JazzCash / Easypaisa number or bank account" autoComplete="off" />
+                <input className={`${small} mt-1 w-full`} required minLength={6} maxLength={34} value={account} onChange={(event) => setAccount(event.target.value)} placeholder="JazzCash / Easypaisa number or bank account" autoComplete="off" />
               </label>
               <label className="text-xs text-shade-400">Transaction id on the receipt
                 <input className={`${small} mt-1 w-full`} required minLength={3} maxLength={60} pattern="[A-Za-z0-9 #/\-]+" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="e.g. 0123456789" />

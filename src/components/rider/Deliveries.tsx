@@ -9,7 +9,7 @@ import { RiderMap } from "@/components/store/RiderMap";
 import { money } from "@/components/ToolFields";
 import { riderApi, type AvailableOrder, type Deliveries as Data, type Split } from "@/lib/rider";
 import { getAccessToken } from "@/lib/session";
-import { toSearchImage } from "@/lib/photo";
+import { toReceiptImage, toSearchImage } from "@/lib/photo";
 import { AppTools, hasAppTools } from "@/lib/app-tools";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +28,8 @@ export function Deliveries() {
   const [waiting, setWaiting] = useState<AvailableOrder[]>([]);
   /** Delivered orders whose money the rider still has to send the shop and MsgMart. */
   const [split, setSplit] = useState<Split | null>(null);
+  /** The photo or screenshot of the transfer to MsgMart, which goes with its transaction id. */
+  const [receipt, setReceipt] = useState("");
   const [refs, setRefs] = useState<Record<number, string>>({});
   const watch = useRef<number | null>(null);
   const last = useRef(0);
@@ -71,11 +73,14 @@ export function Deliveries() {
 
   /** The rider says today's cash was sent to MsgMart in one transfer, with its transaction id. */
   async function sendMoney() {
+    if (!(refs[0] ?? "").trim()) return setNote("Write the transaction id of the transfer.");
+    if (!receipt) return setNote("Add the photo or screenshot of the transfer receipt.");
     setAccepting(-1);
     setNote("");
     try {
-      setSplit(await riderApi<Split>("split-all", { msgmartRef: refs[0] ?? "" }));
+      setSplit(await riderApi<Split>("split-all", { msgmartRef: refs[0] ?? "", receipt }));
       setRefs({});
+      setReceipt("");
       setNote("Thank you. MsgMart will confirm when the money reaches its account.");
     } catch (problem) {
       setNote(problem instanceof Error ? problem.message : "Could not save it.");
@@ -244,7 +249,7 @@ export function Deliveries() {
                   {split.summary.toGive.total >= split.summary.limit ? `You hold PKR ${split.summary.toGive.total.toLocaleString()}, the limit is PKR ${split.summary.limit.toLocaleString()}. Pay MsgMart now to take new orders.` : `You hold PKR ${split.summary.toGive.total.toLocaleString()} of MsgMart's cash. At PKR ${split.summary.limit.toLocaleString()} you must pay before taking more orders.`}
                 </p>
               )}
-              {split.msgmart && <p className="text-xs text-amber-100">Pay to <b>{split.msgmart.method}: {split.msgmart.account}</b> ({split.msgmart.name}), in one transfer. Then write the transaction id once. Keep your own delivery charges.</p>}
+              {split.msgmart && <p className="text-xs text-amber-100">Pay to <b>{split.msgmart.method}: {split.msgmart.account}</b> ({split.msgmart.name}), in one transfer. Then write the transaction id once and add the receipt photo. Keep your own delivery charges.</p>}
               <p className="text-sm text-white">Total payable to MsgMart: <b>PKR {split.rows.reduce((sum, row) => sum + row.msgmartAmount, 0).toLocaleString()}</b> for {split.rows.length} order{split.rows.length === 1 ? "" : "s"}</p>
               <details className="rounded-xl border border-shade-800 p-2 text-xs text-shade-300">
                 <summary className="cursor-pointer">Which orders</summary>
@@ -253,7 +258,15 @@ export function Deliveries() {
                 </ul>
               </details>
               <input className="h-9 w-full rounded-lg border border-shade-700 bg-shade-900 px-2 text-sm text-white" placeholder="Transaction id" value={refs[0] ?? ""} onChange={(event) => setRefs({ 0: event.target.value })} />
-              <Button className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500" disabled={accepting === -1} onClick={() => void sendMoney()}>{accepting === -1 ? "Saving…" : "Confirm payment sent"}</Button>
+              <label className="block text-xs text-amber-100">Receipt of the transfer (photo or screenshot)
+                <input type="file" accept="image/*" className="mt-1 block w-full text-xs text-shade-200 file:mr-2 file:rounded-full file:border-0 file:bg-shade-800 file:px-3 file:py-1.5 file:text-white" onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return setReceipt("");
+                  toReceiptImage(file).then((image) => { setReceipt(image); setNote(""); }, (problem: Error) => { setReceipt(""); setNote(problem.message); });
+                }} />
+              </label>
+              {receipt && <p className="text-[11px] text-emerald-300">Receipt added.</p>}
+              <Button className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500" disabled={accepting === -1 || !receipt || !(refs[0] ?? "").trim()} onClick={() => void sendMoney()}>{accepting === -1 ? "Saving…" : "Confirm payment sent"}</Button>
             </div>
           )}
           {(sharing || waiting.length > 0) && (

@@ -8,7 +8,7 @@ import { Message, small } from "@/components/seller/ui";
 import { Button } from "@/components/ui/button";
 import { AppTools, base64Of, hasAppTools } from "@/lib/app-tools";
 import { isNativeApp } from "@/lib/native-push";
-import { sellerApi, type Shop } from "@/lib/seller";
+import { moneyReceiptUrl, sellerApi, type Shop } from "@/lib/seller";
 import { opensText, type ShopHours } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -120,7 +120,7 @@ export function OpenSwitch() {
   );
 }
 
-interface MoneyRow { orderId: number; state: "waiting" | "hold" | "sent" | "received"; amount: number; waitingForRider: boolean; reference: string; confirmed: boolean }
+interface MoneyRow { orderId: number; state: "waiting" | "hold" | "sent" | "received"; amount: number; waitingForRider: boolean; reference: string; confirmed: boolean; hasReceipt?: boolean }
 interface MoneyData { on: boolean; toReceive: number; onHold: number; sent: number; received: number; owesMsgmart: number; rows: MoneyRow[] }
 
 /** Where MsgMart sends this shop its money. Lives in the shop's settings. */
@@ -169,9 +169,9 @@ export function MoneyBoard({ shop, onSetup }: { shop: Shop | null; onSetup?: () 
     sellerApi<MoneyData>("money/confirm", { reference }).then(setData, (problem: Error) => setError(problem.message)).finally(() => setBusy(false));
   }
   if (!data?.on) return null;
-  const transfers = [...new Map(data.rows.filter((row) => row.state === "sent" && row.reference).map((row) => [row.reference, { reference: row.reference, amount: 0, orders: 0 }])).values()].map((transfer) => {
+  const transfers = [...new Map(data.rows.filter((row) => row.state === "sent" && row.reference).map((row) => [row.reference, { reference: row.reference, amount: 0, orders: 0, receiptOrder: 0 }])).values()].map((transfer) => {
     const mine = data.rows.filter((row) => row.state === "sent" && row.reference === transfer.reference);
-    return { ...transfer, amount: mine.reduce((sum, row) => sum + row.amount, 0), orders: mine.length };
+    return { ...transfer, amount: mine.reduce((sum, row) => sum + row.amount, 0), orders: mine.length, receiptOrder: mine.find((row) => row.hasReceipt)?.orderId ?? 0 };
   });
   const label = (row: MoneyRow) => (row.state === "hold" ? "on hold while a return request is decided" : row.state === "waiting" ? (row.waitingForRider ? "MsgMart pays after the rider hands in the cash" : "MsgMart will send it") : row.state === "sent" ? "MsgMart sent it" : "received");
   return (
@@ -190,6 +190,7 @@ export function MoneyBoard({ shop, onSetup }: { shop: Shop | null; onSetup?: () 
         {transfers.map((transfer) => (
           <div key={transfer.reference} className="space-y-1 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-100">
             <p>MsgMart sent PKR {transfer.amount.toLocaleString()} for {transfer.orders} order{transfer.orders === 1 ? "" : "s"} · transaction id {transfer.reference.toUpperCase()}</p>
+            {transfer.receiptOrder > 0 && <button type="button" className="font-semibold underline" onClick={() => void moneyReceiptUrl(transfer.receiptOrder).then((url) => window.open(url, "_blank"), () => undefined)}>View MsgMart's receipt</button>}
             <Button type="button" disabled={busy} onClick={() => confirmAll(transfer.reference)} className="h-8 rounded-full px-3 text-xs">Confirm received</Button>
           </div>
         ))}
