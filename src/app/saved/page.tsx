@@ -15,6 +15,7 @@ import { useIsClient } from "@/lib/local-store";
 import { getAccessToken } from "@/lib/session";
 import { whatsAppLink } from "@/lib/share";
 import { cn } from "@/lib/utils";
+import { apiFetch } from "@/lib/api-client";
 
 const money = (value: number) => `${getCountry().currency} ${value.toLocaleString("en-US")}`;
 // The most pages one price check reads.
@@ -119,7 +120,7 @@ export default function SavedPage() {
     setChecking(true);
     setNote("");
     try {
-      const res = await fetch("/api/ai/price-check", {
+      const res = await apiFetch("/api/ai/price-check", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
         body: JSON.stringify({ urls: items.slice(0, CHECK_LIMIT).map((item) => item.sourceUrl) }),

@@ -3,6 +3,7 @@
 import { getCountry } from "@/lib/country";
 import { useEffect, useState } from "react";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 interface Point {
   day: string;
@@ -24,7 +25,7 @@ export function PriceHistory({ url }: { url: string }) {
 
   useEffect(() => {
     let current = true;
-    fetch("/api/ai/price-history", {
+    apiFetch("/api/ai/price-history", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
       body: JSON.stringify({ url }),

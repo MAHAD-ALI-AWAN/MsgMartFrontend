@@ -1,6 +1,7 @@
 // "@mart" in a group: the AI reads the discussion and answers everyone.
 import type { ChatMessageItem, ChatProductCard, ChatThreadItem } from "@/data/chats";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 /** What travels with the AI's answer, encrypted like any other message. */
 export interface MartAnswer {
@@ -100,7 +101,7 @@ export function cleanMart(value: unknown): MartAnswer | undefined {
 
 export async function askMart(thread: ChatThreadItem, myId: number, latest: string, image?: string): Promise<Pick<ChatMessageItem, "text" | "mart" | "products">> {
   const { body, read } = martCall(thread, myId, latest);
-  const response = await fetch("/api/ai/group", {
+  const response = await apiFetch("/api/ai/group", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
     body: JSON.stringify({ ...body, image }),

@@ -1,4 +1,5 @@
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 export type CaseRole = "buyer" | "seller" | "rider";
 export type CaseStatus = "open" | "answered" | "resolved" | "rejected";
@@ -38,7 +39,7 @@ export const TOPICS: Record<CaseRole, Array<{ id: string; label: string }>> = {
 };
 
 export async function supportApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
-  const response = await fetch(`/api/support/${path}`, {
+  const response = await apiFetch(`/api/support/${path}`, {
     method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
     body: body === undefined ? undefined : JSON.stringify(body),

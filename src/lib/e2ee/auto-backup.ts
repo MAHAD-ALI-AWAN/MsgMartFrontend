@@ -5,6 +5,7 @@ import { getAccessToken, storeKey } from "@/lib/session";
 import { backupKey, openWithKey, saltOf, sealWithKey, type BackupKey } from "./crypto-files";
 import { applyExtras, collectExtras, type Extras } from "./backup-extras";
 import { applyErasures, isKept, type Erasure } from "./merge";
+import { apiFetch } from "@/lib/api-client";
 
 export interface Backup {
   /** 1 held only the chats; 2 also holds what is saved on the phone and a record of the account. */
@@ -20,7 +21,7 @@ export const EVERY_MS = { hourly: HOUR_MS, daily: 24 * HOUR_MS, weekly: 7 * 24 *
 export type Every = keyof typeof EVERY_MS;
 
 export async function backupCall(path: string, method: string, body?: BodyInit) {
-  const response = await fetch(`/api/messages/${path}`, {
+  const response = await apiFetch(`/api/messages/${path}`, {
     method,
     headers: { Authorization: `Bearer ${getAccessToken()}`, ...(body ? { "Content-Type": "application/octet-stream" } : {}) },
     body,

@@ -1,5 +1,6 @@
 import { getCountry } from "@/lib/country";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 export interface RiderRule {
   countryCode: string;
@@ -53,7 +54,7 @@ export const FACE_CHALLENGES: Array<{ id: string; text: string }> = [
 ];
 
 export async function riderApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
-  const response = await fetch(`/api/riders/${path}`, {
+  const response = await apiFetch(`/api/riders/${path}`, {
     method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`, "X-Country": getCountry().code },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -65,7 +66,7 @@ export async function riderApi<T>(path: string, body?: unknown, method = body ==
 
 /** A receipt as a picture URL for this page (the request needs the sign-in). */
 export async function riderReceiptUrl(kind: "rider-pay" | "rider-in", key: string) {
-  const response = await fetch(`/api/riders/receipts/${kind}/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  const response = await apiFetch(`/api/riders/receipts/${kind}/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
   if (!response.ok) throw new Error("The receipt could not be opened.");
   return URL.createObjectURL(await response.blob());
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-client";
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -629,7 +630,7 @@ function Orders() {
 
 /** The video comes with the seller's sign-in, so it is fetched, not linked. */
 async function openVideo(path: string) {
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  const response = await apiFetch(path, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
   if (!response.ok) return window.alert("The video could not be opened.");
   window.open(URL.createObjectURL(await response.blob()), "_blank", "noopener");
 }

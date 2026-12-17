@@ -10,6 +10,7 @@ import { ReportProblem } from "./ReportProblem";
 import { RiderTrack } from "./RiderTrack";
 import { Unboxing } from "./Unboxing";
 import { useNow } from "@/hooks/use-now";
+import { apiFetch } from "@/lib/api-client";
 
 const STEPS: OrderStatus[] = ["placed", "packed", "shipped", "delivered"];
 
@@ -195,7 +196,7 @@ function PackingVideo({ orderId, tag }: { orderId: number; tag: string }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/store/orders/${orderId}/packing-video`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+      const response = await apiFetch(`/api/store/orders/${orderId}/packing-video`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
       if (!response.ok) throw new Error("The video could not be opened.");
       setUrl(URL.createObjectURL(await response.blob()));
     } catch (problem) {

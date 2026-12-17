@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ChatProductCard } from "@/data/chats";
 import { getAccessToken } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { apiFetch } from "@/lib/api-client";
 
 const MAX_COMPARED = 3;
 
@@ -42,7 +43,7 @@ export function LocalComparisonCard({ focusId, products }: LocalComparisonCardPr
     // A short pause so that changing several chips asks only once.
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch("/api/ai/compare", {
+        const res = await apiFetch("/api/ai/compare", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
           body: JSON.stringify({

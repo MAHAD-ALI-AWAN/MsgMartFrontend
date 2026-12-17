@@ -1,5 +1,6 @@
 // The person's bell: the latest notes about their orders, returns, shop and rider requests (kept by the server).
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 export interface Notice {
   id: number;
@@ -15,7 +16,7 @@ export interface NoticeList {
 }
 
 async function call(path: string, method = "GET") {
-  const response = await fetch(`/api/push/${path}`, { method, headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  const response = await apiFetch(`/api/push/${path}`, { method, headers: { Authorization: `Bearer ${getAccessToken()}` } });
   if (!response.ok) throw new Error("Could not load notifications.");
   return (await response.json()) as NoticeList;
 }

@@ -12,6 +12,7 @@ import { useIsClient } from "@/lib/local-store";
 import { addMonths, isoDate, savingPlan } from "@/lib/money-plans";
 import { GoalCard, MAX_MONEY, type Goal } from "./GoalCard";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 const NO_GOALS: Goal[] = [];
 // The most the account keeps.
@@ -58,7 +59,7 @@ function GoalsContent() {
   async function checkPrice(goal: Goal) {
     setNote("Checking...");
     try {
-      const response = await fetch("/api/ai/price-check", {
+      const response = await apiFetch("/api/ai/price-check", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
         body: JSON.stringify({ urls: [goal.url] }),

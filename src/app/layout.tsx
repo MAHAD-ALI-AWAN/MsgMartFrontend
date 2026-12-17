@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { AuthGate } from "@/components/AuthGate";
 import { MessagingProvider } from "@/components/messaging/MessagingProvider";
 import { ServiceWorker } from "@/components/ServiceWorker";
-import { DirectApi } from "@/components/DirectApi";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { UpdateNotice } from "@/components/UpdateNotice";
 import { ClickTracker } from "@/components/ClickTracker";
@@ -49,7 +48,6 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col app-backdrop text-shade-100">
         <div className="flex-1 flex flex-col">
-          <DirectApi />
           <CountryGate>
             <MessagingProvider>
               <Suspense>

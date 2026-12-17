@@ -4,9 +4,10 @@ import { apiClient } from "@/lib/api";
 import { notifyPermission } from "@/lib/notify";
 import { isNativeApp, registerNativePush, stopNativePush } from "@/lib/native-push";
 import { clearSession, getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 function call(path: string, method: string, token: string, body?: unknown) {
-  return fetch(`/api/push/${path}`, {
+  return apiFetch(`/api/push/${path}`, {
     method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: body ? JSON.stringify(body) : undefined,

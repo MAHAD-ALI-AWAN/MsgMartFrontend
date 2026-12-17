@@ -5,6 +5,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useUserKey } from "@/hooks/use-user-data";
 import { readStored, useStoredState, writeStored } from "@/lib/local-store";
 import { getAccessToken, storeKey, useSession } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 export type SyncState = "local" | "saving" | "saved" | "failed";
 
@@ -33,7 +34,7 @@ async function sync(name: string, userKey: string) {
   const syncedKey = storeKey(userKey, `${name}-synced`);
   const local = () => readStored<unknown[] | null>(key, null);
   const call = async (method: "GET" | "PUT", list?: unknown[]) => {
-    const response = await fetch(`/api/${path}`, {
+    const response = await apiFetch(`/api/${path}`, {
       method,
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
       body: list && JSON.stringify({ [field]: list }),

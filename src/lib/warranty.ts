@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/api-client";
 // Receipts and warranty dates.
 export interface Warranty {
   id: string;
@@ -30,7 +31,7 @@ export const receiptKey = (id: string) => `receipt-${id}`;
 
 /** Sends a JPEG data URL to the account and returns its address. */
 export async function uploadReceipt(image: string, token: string): Promise<string> {
-  const response = await fetch("/api/warranties/receipts", {
+  const response = await apiFetch("/api/warranties/receipts", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ image }),

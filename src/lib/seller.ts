@@ -2,6 +2,7 @@
 import { getCountry } from "@/lib/country";
 import { getAccessToken } from "@/lib/session";
 import type { OrderStatus, StoreCategory, StoreFront, StoreOrder, StoreProduct } from "@/lib/store";
+import { apiFetch } from "@/lib/api-client";
 
 export interface Shop {
   id: number;
@@ -169,7 +170,7 @@ export interface ProductForm {
 export type { StoreCategory };
 
 export async function sellerApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
-  const response = await fetch(`/api/seller/${path}`, {
+  const response = await apiFetch(`/api/seller/${path}`, {
     method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`, "X-Country": getCountry().code },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -249,7 +250,7 @@ export interface ShopScore {
 
 /** Sends the photo or screenshot of a commission payment's receipt. */
 export async function uploadReceipt(settlementId: number, photo: Blob) {
-  const response = await fetch(`/api/seller/settlements/${settlementId}/receipt`, {
+  const response = await apiFetch(`/api/seller/settlements/${settlementId}/receipt`, {
     method: "POST",
     headers: { "Content-Type": photo.type || "image/jpeg", Authorization: `Bearer ${getAccessToken()}` },
     body: photo,
@@ -260,21 +261,21 @@ export async function uploadReceipt(settlementId: number, photo: Blob) {
 
 /** A receipt as a picture URL for this page (the request needs the sign-in). */
 export async function receiptUrl(settlementId: number) {
-  const response = await fetch(`/api/seller/settlements/${settlementId}/receipt`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  const response = await apiFetch(`/api/seller/settlements/${settlementId}/receipt`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
   if (!response.ok) throw new Error("The receipt could not be opened.");
   return URL.createObjectURL(await response.blob());
 }
 
 /** The receipt of the transfer MsgMart sent for one order, as a picture URL for this page. */
 export async function moneyReceiptUrl(orderId: number) {
-  const response = await fetch(`/api/seller/money/${orderId}/receipt`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
+  const response = await apiFetch(`/api/seller/money/${orderId}/receipt`, { headers: { Authorization: `Bearer ${getAccessToken()}` } });
   if (!response.ok) throw new Error("The receipt could not be opened.");
   return URL.createObjectURL(await response.blob());
 }
 
 /** Uploads a product's photo; answers with its file name. */
 export async function uploadProductPhoto(productId: number, photo: Blob) {
-  const response = await fetch(`/api/seller/products/${productId}/image`, {
+  const response = await apiFetch(`/api/seller/products/${productId}/image`, {
     method: "POST",
     headers: { "Content-Type": photo.type || "image/jpeg", Authorization: `Bearer ${getAccessToken()}` },
     body: photo,

@@ -1,9 +1,10 @@
 // Uploading, downloading and keeping the files of encrypted chats.
 import { getCountry } from "@/lib/country";
-import { backendPath } from "@/lib/direct-api";
+import { backendPath } from "@/lib/api-client";
 import { getAccessToken } from "@/lib/session";
 import { decryptFile, encryptFile, safeType } from "./crypto-files";
 import type { MediaInfo } from "./engine";
+import { apiFetch } from "@/lib/api-client";
 
 export const MAX_FILE = 64 * 1024 * 1024;
 
@@ -107,7 +108,7 @@ export async function loadMedia(userKey: string, info: MediaInfo): Promise<Blob>
     .catch(() => undefined);
   if (saved) return saved;
   if (!/^[a-f0-9]{32}$/.test(info.mediaId)) throw new Error("Unknown file.");
-  const response = await fetch(`/api/messages/media/${info.mediaId}`, { headers: authorized() });
+  const response = await apiFetch(`/api/messages/media/${info.mediaId}`, { headers: authorized() });
   if (!response.ok) await fail(response);
   const blob = await decryptFile(await response.arrayBuffer(), info);
   await keep(userKey, info.mediaId, blob).catch(() => undefined);

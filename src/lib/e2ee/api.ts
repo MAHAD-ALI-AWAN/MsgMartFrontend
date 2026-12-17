@@ -1,8 +1,9 @@
 import { getAccessToken } from "@/lib/session";
 import type { Api } from "./engine";
+import { apiFetch } from "@/lib/api-client";
 
 export const messagesApi: Api = async <T>(path: string, body?: unknown): Promise<T> => {
-  const response = await fetch(`/api/messages/${path}`, {
+  const response = await apiFetch(`/api/messages/${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
     body: body === undefined ? undefined : JSON.stringify(body),

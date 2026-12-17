@@ -2,6 +2,7 @@
 
 // Filming the parcel being opened, kept with the order in case something is wrong.
 // It is recorded in the app (never picked from the gallery) with MsgMart's mark and a one-time code on the picture.
+import { apiFetch } from "@/lib/api-client";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Loader2, Play, Trash2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export function Unboxing({ order, savedAt, onSaved, keep, onBusy }: { order: Sto
   }
 
   async function request(init?: RequestInit) {
-    const response = await fetch(path, { ...init, headers: { ...init?.headers, Authorization: `Bearer ${getAccessToken()}` } });
+    const response = await apiFetch(path, { ...init, headers: { ...init?.headers, Authorization: `Bearer ${getAccessToken()}` } });
     if (!response.ok) {
       const data = (await response.json().catch(() => ({}))) as { message?: string };
       throw new Error(data.message ?? "The video could not be reached.");

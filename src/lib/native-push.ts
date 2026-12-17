@@ -2,6 +2,7 @@
 import { Capacitor } from "@capacitor/core";
 import type { LaunchAction } from "@/lib/notify-key";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 const TOKEN_KEY = "msgmart:fcm-token";
 const PERMISSION_KEY = "msgmart:native-push";
@@ -12,7 +13,7 @@ export const isNativeApp = () => typeof window !== "undefined" && Capacitor.isNa
 export const nativePermission = () => (localStorage.getItem(PERMISSION_KEY) as "granted" | "denied" | null) ?? "default";
 
 function send(method: "POST" | "DELETE", token: string) {
-  return fetch("/api/push/device", {
+  return apiFetch("/api/push/device", {
     method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
     body: JSON.stringify({ token }),

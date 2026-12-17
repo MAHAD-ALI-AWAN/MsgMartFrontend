@@ -1,4 +1,4 @@
-import { backendPath } from "@/lib/direct-api";
+import { backendPath } from "@/lib/api-client";
 import { getAccessToken } from "@/lib/session";
 
 const MAX_MB = 60;

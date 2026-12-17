@@ -5,6 +5,7 @@ import { useNotifications, useSettings } from "@/hooks/use-social";
 import { useAlerts } from "@/hooks/use-user-data";
 import { showNotification } from "@/lib/notify";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 // Store prices change about once a day, so each alert is read once a day.
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -63,7 +64,7 @@ export function usePriceWatch(onDrop: (drops: PriceDrop[]) => void) {
       if (watched.length === 0 || busy.current) return;
       busy.current = true;
       try {
-        const res = await fetch("/api/ai/price-check", {
+        const res = await apiFetch("/api/ai/price-check", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
           body: JSON.stringify({ urls: watched.map((alert) => alert.sourceUrl) }),

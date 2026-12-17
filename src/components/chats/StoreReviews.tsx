@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { ChatProductCard } from "@/data/chats";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 type Review = NonNullable<ChatProductCard["reviews"]>[number];
 
@@ -32,7 +33,7 @@ export function StoreReviews({ reviews }: { reviews: Review[] }) {
     let active = true;
     void (async () => {
       try {
-        const res = await fetch("/api/ai/review-summary", {
+        const res = await apiFetch("/api/ai/review-summary", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
           body: JSON.stringify({

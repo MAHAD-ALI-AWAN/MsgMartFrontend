@@ -34,6 +34,7 @@ import { showNotification } from "@/lib/notify";
 import { nowTime } from "@/lib/time";
 import { toSearchImage } from "@/lib/photo";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 const AI_THREAD_ID = "ai-shopper";
 const MIN_TYPING_MS = 500;
@@ -288,7 +289,7 @@ export function useChats(initialQuery: string) {
     setPendingAi((n) => n + 1);
     try {
       const [res] = await Promise.all([
-        fetch("/api/ai", {
+        apiFetch("/api/ai", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -460,7 +461,7 @@ export function useChats(initialQuery: string) {
     }
 
     try {
-      const res = await fetch("/api/ai/enrich-product", {
+      const res = await apiFetch("/api/ai/enrich-product", {
         method: "POST",
         signal: AbortSignal.timeout(20_000),
         headers: {
@@ -632,7 +633,7 @@ export function useChats(initialQuery: string) {
     if (!checkoutTarget) return { ok: false, error: "Nothing to check out." };
     const { messageId, selection } = checkoutTarget;
     try {
-      const res = await fetch("/api/orders", {
+      const res = await apiFetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
         body: JSON.stringify({
@@ -748,7 +749,7 @@ export function useChats(initialQuery: string) {
     alertsCheckedFor.current = userKey;
     void (async () => {
       try {
-        const res = await fetch("/api/alerts/check", {
+        const res = await apiFetch("/api/alerts/check", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
           body: JSON.stringify({ alerts }),

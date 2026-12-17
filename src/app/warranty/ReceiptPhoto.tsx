@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-client";
 import { useEffect, useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { getAccessToken } from "@/lib/session";
@@ -11,7 +12,7 @@ export function ReceiptPhoto({ url, name }: { url: string; name: string }) {
   useEffect(() => {
     let address = "";
     let stopped = false;
-    fetch(url, { headers: { Authorization: `Bearer ${getAccessToken()}` } })
+    apiFetch(url, { headers: { Authorization: `Bearer ${getAccessToken()}` } })
       .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("not found"))))
       .then((blob) => {
         if (stopped) return;

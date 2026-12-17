@@ -1,6 +1,7 @@
 // The app's own demo store: what it sells, and how a typed request is read.
 import { getCountry } from "@/lib/country";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 export interface StoreCategory {
   id: string;
@@ -319,7 +320,7 @@ const TINTS: Record<string, string> = {
 export const tintOf = (category: string) => TINTS[category] ?? "from-brand-500/30";
 
 export async function storeApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
-  const response = await fetch(`/api/store/${path}`, {
+  const response = await apiFetch(`/api/store/${path}`, {
     method,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`, "X-Country": getCountry().code },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -354,7 +355,7 @@ const refusal = (status: number | undefined, message: string) => (status === 400
  * Throws when it cannot answer, so the caller can fall back.
  */
 export async function askStore(body: { text: string; image?: string; history: Array<{ from: string; text: string }>; cart: Array<{ productId: number; qty: number }> }, onText: (text: string) => void): Promise<AssistantAnswer> {
-  const response = await fetch("/api/store/assistant/stream", {
+  const response = await apiFetch("/api/store/assistant/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}`, "X-Country": getCountry().code },
     body: JSON.stringify(body),

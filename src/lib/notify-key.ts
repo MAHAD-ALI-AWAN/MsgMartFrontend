@@ -4,6 +4,7 @@
 import { registerPlugin } from "@capacitor/core";
 import { isNativeApp } from "@/lib/native-push";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 export interface LaunchAction {
   url?: string;
@@ -38,7 +39,7 @@ export async function publishNotifyKey(deviceId: string) {
   if (!isNativeApp()) return;
   try {
     const { publicKey } = await MsgMartNativePlugin.notifyKey();
-    await fetch("/api/messages/notify-key", { method: "PUT", headers: auth(), body: JSON.stringify({ deviceId, key: publicKey }) });
+    await apiFetch("/api/messages/notify-key", { method: "PUT", headers: auth(), body: JSON.stringify({ deviceId, key: publicKey }) });
   } catch {
     // Without it the notification just says "New message".
   }
@@ -56,7 +57,7 @@ async function keysOf(userId: number) {
   if (known && Date.now() - known.at < FRESH_MS) return known.keys;
   const keys: Record<string, CryptoKey> = {};
   try {
-    const response = await fetch(`/api/messages/notify-keys/${userId}`, { headers: auth() });
+    const response = await apiFetch(`/api/messages/notify-keys/${userId}`, { headers: auth() });
     const data = (await response.json()) as { keys?: Record<string, string> };
     for (const [deviceId, key] of Object.entries(data.keys ?? {})) {
       keys[deviceId] = await crypto.subtle.importKey("spki", fromBase64(key), { name: "RSA-OAEP", hash: "SHA-1" }, false, ["encrypt"]);

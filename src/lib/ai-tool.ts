@@ -1,8 +1,9 @@
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 /** Calls one of the small AI tools: Scam Shield, Group Deal, a tied vote or a voice note. */
 export async function aiTool<T>(tool: "shield" | "deal" | "pick" | "transcribe" | "sell" | "gift" | "rates", body: unknown): Promise<T> {
-  const response = await fetch(`/api/ai/${tool}`, {
+  const response = await apiFetch(`/api/ai/${tool}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
     body: JSON.stringify(body),

@@ -2,6 +2,7 @@
 import { getCountry } from "@/lib/country";
 import type { ChatMessageItem, ChatThreadItem } from "@/data/chats";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 const CHECK_MS = 6 * 60 * 60 * 1000;
 const WATCH_MS = 30 * 24 * 60 * 60 * 1000;
@@ -33,7 +34,7 @@ export async function findDrops(threads: ChatThreadItem[], checked: Record<strin
     .slice(0, 10);
   if (!due.length) return [];
 
-  const response = await fetch("/api/ai/price-check", {
+  const response = await apiFetch("/api/ai/price-check", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAccessToken()}` },
     body: JSON.stringify({ urls: [...new Set(due.map(({ message }) => message.products![0].sourceUrl!))] }),

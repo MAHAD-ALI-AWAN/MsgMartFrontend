@@ -1,5 +1,6 @@
 // Short videos from shops and users: the types, and the upload.
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -59,7 +60,7 @@ async function answer<T>(response: Response, fallback: string): Promise<T> {
 
 export async function loadFeed(before?: number, following = false) {
   const query = new URLSearchParams({ ...(before ? { before: String(before) } : {}), ...(following ? { following: "1" } : {}) }).toString();
-  const response = await fetch(`/api/store/reels${query ? `?${query}` : ""}`, { headers: auth() });
+  const response = await apiFetch(`/api/store/reels${query ? `?${query}` : ""}`, { headers: auth() });
   return answer<{ reels: Reel[]; next: number | null }>(response, "Reels could not be loaded.");
 }
 
@@ -94,72 +95,72 @@ export interface ProfileReel {
 }
 
 export async function likeReel(id: number, on: boolean) {
-  const response = await fetch(`/api/store/reels/${id}/like`, { method: on ? "POST" : "DELETE", headers: auth() });
+  const response = await apiFetch(`/api/store/reels/${id}/like`, { method: on ? "POST" : "DELETE", headers: auth() });
   return answer<{ liked: boolean; likes: number }>(response, "The like was not saved.");
 }
 
 export async function loadComments(id: number, before?: number) {
-  const response = await fetch(`/api/store/reels/${id}/comments${before ? `?before=${before}` : ""}`, { headers: auth() });
+  const response = await apiFetch(`/api/store/reels/${id}/comments${before ? `?before=${before}` : ""}`, { headers: auth() });
   return answer<{ comments: ReelComment[]; next: number | null }>(response, "Comments could not be loaded.");
 }
 
 export async function addComment(id: number, text: string) {
-  const response = await fetch(`/api/store/reels/${id}/comments`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  const response = await apiFetch(`/api/store/reels/${id}/comments`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
   return answer<{ id: number; comments: number }>(response, "The comment was not sent.");
 }
 
 export async function removeComment(commentId: number) {
-  await answer(await fetch(`/api/store/reels/comments/${commentId}`, { method: "DELETE", headers: auth() }), "The comment was not deleted.");
+  await answer(await apiFetch(`/api/store/reels/comments/${commentId}`, { method: "DELETE", headers: auth() }), "The comment was not deleted.");
 }
 
-export const countView = (id: number) => void fetch(`/api/store/reels/${id}/view`, { method: "POST", headers: auth() }).catch(() => undefined);
+export const countView = (id: number) => void apiFetch(`/api/store/reels/${id}/view`, { method: "POST", headers: auth() }).catch(() => undefined);
 
 export async function reportReel(id: number, reason: string) {
-  const response = await fetch(`/api/store/reels/${id}/report`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
+  const response = await apiFetch(`/api/store/reels/${id}/report`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
   await answer(response, "The report was not sent.");
 }
 
 export async function myReels() {
-  return answer<MyReel[]>(await fetch("/api/seller/reels", { headers: auth() }), "Your reels could not be loaded.");
+  return answer<MyReel[]>(await apiFetch("/api/seller/reels", { headers: auth() }), "Your reels could not be loaded.");
 }
 
 export async function deleteReel(id: number) {
-  await answer(await fetch(`/api/seller/reels/${id}`, { method: "DELETE", headers: auth() }), "The reel was not deleted.");
+  await answer(await apiFetch(`/api/seller/reels/${id}`, { method: "DELETE", headers: auth() }), "The reel was not deleted.");
 }
 
 export async function uploadReel(video: Blob, details: { caption: string; productId?: number; seconds: number }) {
   const query = new URLSearchParams({ caption: details.caption, seconds: String(Math.round(details.seconds)) });
   if (details.productId) query.set("productId", String(details.productId));
-  const response = await fetch(`/api/seller/reels?${query}`, { method: "POST", headers: { ...auth(), "Content-Type": video.type || "video/mp4" }, body: video });
+  const response = await apiFetch(`/api/seller/reels?${query}`, { method: "POST", headers: { ...auth(), "Content-Type": video.type || "video/mp4" }, body: video });
   return answer<{ id: number }>(response, "The reel was not saved.");
 }
 
 export async function loadMyProfile() {
-  return answer<ProfileData>(await fetch("/api/store/reels/mine", { headers: auth() }), "Your reels could not be loaded.");
+  return answer<ProfileData>(await apiFetch("/api/store/reels/mine", { headers: auth() }), "Your reels could not be loaded.");
 }
 
 export async function loadCreator(creatorId: number) {
-  return answer<ProfileData & { following: boolean; mine: boolean; blocked: boolean }>(await fetch(`/api/store/reels/creators/${creatorId}`, { headers: auth() }), "This profile could not be loaded.");
+  return answer<ProfileData & { following: boolean; mine: boolean; blocked: boolean }>(await apiFetch(`/api/store/reels/creators/${creatorId}`, { headers: auth() }), "This profile could not be loaded.");
 }
 
 export async function followCreator(creatorId: number, on: boolean) {
-  const response = await fetch(`/api/store/reels/creators/${creatorId}/follow`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  const response = await apiFetch(`/api/store/reels/creators/${creatorId}/follow`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
   return answer<{ following: boolean; followers: number }>(response, "That did not work.");
 }
 
 /** Blocking hides that person's reels and comments from you. */
 export async function blockCreator(creatorId: number, on: boolean) {
-  const response = await fetch(`/api/store/reels/creators/${creatorId}/block`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  const response = await apiFetch(`/api/store/reels/creators/${creatorId}/block`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
   return answer<{ blocked: boolean }>(response, "That did not work.");
 }
 
 export async function blockedCreators() {
-  return answer<{ creatorId: number; name: string }[]>(await fetch("/api/store/reels/blocked", { headers: auth() }), "The list could not be loaded.");
+  return answer<{ creatorId: number; name: string }[]>(await apiFetch("/api/store/reels/blocked", { headers: auth() }), "The list could not be loaded.");
 }
 
 /** How long one viewing lasted, so its creator can see an average. */
 export const reelWatched = (id: number, seconds: number) =>
-  void fetch(`/api/store/reels/${id}/watched`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ seconds }) }).catch(() => undefined);
+  void apiFetch(`/api/store/reels/${id}/watched`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ seconds }) }).catch(() => undefined);
 
 export interface ReelInsights {
   views: number;
@@ -173,11 +174,11 @@ export interface ReelInsights {
 }
 
 export async function reelInsights(id: number) {
-  return answer<ReelInsights>(await fetch(`/api/store/reels/${id}/insights`, { headers: auth() }), "The numbers could not be loaded.");
+  return answer<ReelInsights>(await apiFetch(`/api/store/reels/${id}/insights`, { headers: auth() }), "The numbers could not be loaded.");
 }
 
 export async function deleteMyReel(id: number) {
-  await answer(await fetch(`/api/store/reels/${id}`, { method: "DELETE", headers: auth() }), "The reel was not deleted.");
+  await answer(await apiFetch(`/api/store/reels/${id}`, { method: "DELETE", headers: auth() }), "The reel was not deleted.");
 }
 
 /** A product anyone may show in their reel, and what they earn when it sells. */
@@ -192,7 +193,7 @@ export interface PromotableProduct {
 }
 
 export async function promotableProducts() {
-  return answer<PromotableProduct[]>(await fetch("/api/store/reels/products", { headers: auth() }), "Products could not be loaded.");
+  return answer<PromotableProduct[]>(await apiFetch("/api/store/reels/products", { headers: auth() }), "Products could not be loaded.");
 }
 
 export interface CreatorEarnings {
@@ -204,25 +205,25 @@ export interface CreatorEarnings {
 }
 
 export async function creatorEarnings() {
-  return answer<CreatorEarnings>(await fetch("/api/store/reels/earnings", { headers: auth() }), "Your earnings could not be loaded.");
+  return answer<CreatorEarnings>(await apiFetch("/api/store/reels/earnings", { headers: auth() }), "Your earnings could not be loaded.");
 }
 
 /** Tells the server the product was opened from this reel, so its creator is credited. */
-export const productClicked = (reelId: number) => fetch(`/api/store/reels/${reelId}/product-click`, { method: "POST", headers: auth() }).catch(() => undefined);
+export const productClicked = (reelId: number) => apiFetch(`/api/store/reels/${reelId}/product-click`, { method: "POST", headers: auth() }).catch(() => undefined);
 
 export async function postReel(video: Blob, details: { caption: string; seconds: number; productId?: number }) {
   const query = new URLSearchParams({ caption: details.caption, seconds: String(Math.round(details.seconds)) });
   if (details.productId) query.set("productId", String(details.productId));
-  const response = await fetch(`/api/store/reels?${query}`, { method: "POST", headers: { ...auth(), "Content-Type": video.type || "video/mp4" }, body: video });
+  const response = await apiFetch(`/api/store/reels?${query}`, { method: "POST", headers: { ...auth(), "Content-Type": video.type || "video/mp4" }, body: video });
   return answer<{ id: number }>(response, "The reel was not shared.");
 }
 
 export async function followedShops() {
-  return answer<number[]>(await fetch("/api/store/shops/following", { headers: auth() }), "");
+  return answer<number[]>(await apiFetch("/api/store/shops/following", { headers: auth() }), "");
 }
 
 export async function followShop(shopId: number, on: boolean) {
-  const response = await fetch(`/api/store/shops/${shopId}/follow`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  const response = await apiFetch(`/api/store/shops/${shopId}/follow`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
   await answer(response, "That did not work.");
 }
 

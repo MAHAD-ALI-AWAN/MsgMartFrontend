@@ -5,6 +5,7 @@
 // private area (chats, messages, forms with personal details) only "(private)".
 import { useEffect } from "react";
 import { getAccessToken } from "@/lib/session";
+import { apiFetch } from "@/lib/api-client";
 
 const SEND_EVERY = 5000;
 const MAX_QUEUE = 50;
@@ -51,7 +52,7 @@ export function ClickTracker() {
       const clicks = queue.slice(0, MAX_QUEUE);
       queue = queue.slice(MAX_QUEUE);
       const token = getAccessToken();
-      void fetch("/api/track", {
+      void apiFetch("/api/track", {
         method: "POST",
         keepalive: leaving,
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
