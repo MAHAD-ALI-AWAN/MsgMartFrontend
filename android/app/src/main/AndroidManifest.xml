@@ -60,6 +60,9 @@
 
         <receiver android:name=".DismissReceiver" android:exported="false" />
 
+        <!-- A rider on duty keeps sharing their place with the screen off. -->
+        <service android:name=".LocationService" android:exported="false" android:foregroundServiceType="location" />
+
         <!-- Takes the place of the push plugin's own service, which it still feeds. -->
         <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />
         <service android:name=".MsgMartMessagingService" android:exported="false">
@@ -87,6 +90,8 @@
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installing a newer MsgMart downloaded from msgmart.online -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android 13 and later ask the person before any notification is shown -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A call rings over the lock screen -->
@@ -100,6 +105,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- On duty, the place keeps going with the screen off (a notification shows the whole time) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- The latest pictures and videos in the chat camera -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />

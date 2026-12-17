@@ -5,6 +5,12 @@ import type { OrderStatus, StoreCategory, StoreFront, StoreOrder, StoreProduct }
 
 export interface Shop {
   id: number;
+  /** Where the shop is, once the owner has saved it from the shop. */
+  payoutMethod?: string;
+  payoutAccount?: string;
+  payoutName?: string;
+  lat?: number | null;
+  lng?: number | null;
   name: string;
   about: string;
   emoji: string;
@@ -56,11 +62,23 @@ export interface SellerThread {
   unread: number;
 }
 
+/** A product a seller offers inside a chat message. */
+export interface OfferedProduct {
+  id: number;
+  name: string;
+  emoji: string;
+  price: number;
+  oldPrice: number | null;
+  stock: number;
+  available: boolean;
+}
+
 export interface ShopMessage {
   id: number;
   from: "buyer" | "seller";
   text: string;
   at: string;
+  product?: OfferedProduct | null;
 }
 
 export const COURIERS = ["TCS", "Leopards", "M&P", "Trax", "PostEx", "Call Courier", "Pakistan Post", "Own rider", "Other"] as const;

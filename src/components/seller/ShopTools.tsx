@@ -2,16 +2,17 @@
 
 // The seller's open/closed switch with opening hours, and the shop's own link with a QR poster to print or send.
 import { useEffect, useState } from "react";
-import { Clock, Copy, Download, Loader2, QrCode, Share2 } from "lucide-react";
+import { Clock, Copy, Download, Loader2, MapPin, QrCode, Share2 } from "lucide-react";
 import { Card } from "@/components/PageShell";
 import { Message, small } from "@/components/seller/ui";
 import { Button } from "@/components/ui/button";
+import { AppTools, base64Of, hasAppTools } from "@/lib/app-tools";
 import { isNativeApp } from "@/lib/native-push";
 import { sellerApi, type Shop } from "@/lib/seller";
 import { opensText, type ShopHours } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+const SITE_URL = "https://msgmart.online";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Whether the shop takes orders now, as the server worked it out from the switch and the hours. */
@@ -22,7 +23,7 @@ export interface OpenState {
 }
 
 /** The address a shop's link and QR poster open: a page that opens the shop's chat in the app. */
-export const shopLink = (shopId: number) => `${API_URL.replace(/\/+$/, "")}/s/${shopId}`;
+export const shopLink = (shopId: number) => `${SITE_URL}/s/${shopId}`;
 
 export function OpenSwitch() {
   const [state, setState] = useState<OpenState | null>(null);
@@ -30,10 +31,12 @@ export function OpenSwitch() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const [placed, setPlaced] = useState(false);
 
   useEffect(() => {
-    sellerApi<{ state: OpenState | null }>("shop").then(
-      ({ state: now }) => {
+    sellerApi<{ shop: Shop | null; state: OpenState | null }>("shop").then(
+      ({ shop, state: now }) => {
+        setPlaced(typeof shop?.lat === "number" && typeof shop?.lng === "number");
         setState(now);
         if (now?.hours) setHours(now.hours);
       },
@@ -56,6 +59,27 @@ export function OpenSwitch() {
     }
   }
 
+  /** The owner stands in the shop and saves where it is, so MsgMart can tell which riders can reach it before it closes. */
+  function saveHere() {
+    if (!navigator.geolocation) return setError("This phone cannot find its location.");
+    setBusy(true);
+    setError("");
+    setSaved("");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        sellerApi("location", { lat: position.coords.latitude, lng: position.coords.longitude }, "PUT").then(
+          () => { setPlaced(true); setSaved("Shop location saved."); },
+          (problem: Error) => setError(problem.message)
+        ).finally(() => setBusy(false));
+      },
+      (problem) => {
+        setBusy(false);
+        setError(problem.code === problem.PERMISSION_DENIED ? "Location is off for MsgMart. Turn it on in the phone's settings, then try again." : "Your location could not be found. Go near a window or outside.");
+      },
+      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 }
+    );
+  }
+
   if (!state) return error ? <Message error={error} /> : null;
   const toggleDay = (day: number) => setHours((old) => ({ ...old, closedDays: old.closedDays.includes(day) ? old.closedDays.filter((item) => item !== day) : [...old.closedDays, day].sort() }));
   return (
@@ -65,11 +89,11 @@ export function OpenSwitch() {
           {busy && <Loader2 className="size-4 animate-spin" />}
           {state.open ? "Close shop for now" : "Open shop now"}
         </Button>
-        <fieldset className="space-y-2 rounded-2xl border border-shade-800 p-3">
+        <fieldset className="min-w-0 space-y-2 rounded-2xl border border-shade-800 p-3">
           <legend className="px-1 text-xs text-shade-400">Opening hours (Pakistan time)</legend>
-          <div className="flex items-center gap-2 text-xs text-shade-300">
-            <label className="flex items-center gap-1">Opens<input type="time" className={small} value={hours.open} onChange={(event) => setHours({ ...hours, open: event.target.value })} /></label>
-            <label className="flex items-center gap-1">Closes<input type="time" className={small} value={hours.close} onChange={(event) => setHours({ ...hours, close: event.target.value })} /></label>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-shade-300">
+            <label className="flex items-center gap-1">Opens<input type="time" className={cn(small, "w-32")} value={hours.open} onChange={(event) => setHours({ ...hours, open: event.target.value })} /></label>
+            <label className="flex items-center gap-1">Closes<input type="time" className={cn(small, "w-32")} value={hours.close} onChange={(event) => setHours({ ...hours, close: event.target.value })} /></label>
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days open">
             {DAYS.map((label, day) => (
@@ -84,8 +108,106 @@ export function OpenSwitch() {
             {state.hours && <Button type="button" variant="outline" disabled={busy} onClick={() => void call("hours", undefined, "DELETE", "Hours removed: open all the time.")} className="h-9 rounded-full text-xs">Remove hours</Button>}
           </div>
         </fieldset>
+        <fieldset className="min-w-0 space-y-2 rounded-2xl border border-shade-800 p-3">
+          <legend className="px-1 text-xs text-shade-400">Where your shop is</legend>
+          <p className="text-[11px] text-shade-500">{placed ? "Saved. If you moved the shop, stand in it and save again." : "Stand inside your shop and save its place. MsgMart uses it to pick a rider who can reach you before you close. Buyers never see it."}</p>
+          <Button type="button" variant="outline" disabled={busy} onClick={saveHere} className="h-10 w-full rounded-full"><MapPin className="mr-1 size-4" />{placed ? "Update my shop's location" : "Save my shop's location"}</Button>
+        </fieldset>
         <Message error={error} />
         {saved && <p className="text-sm text-emerald-300">{saved}</p>}
+      </div>
+    </Card>
+  );
+}
+
+interface MoneyRow { orderId: number; state: "waiting" | "hold" | "sent" | "received"; amount: number; waitingForRider: boolean; reference: string; confirmed: boolean }
+interface MoneyData { on: boolean; toReceive: number; onHold: number; sent: number; received: number; owesMsgmart: number; rows: MoneyRow[] }
+
+/** Where MsgMart sends this shop its money. Lives in the shop's settings. */
+export function PayoutAccount({ shop }: { shop: Shop | null }) {
+  const [payout, setPayout] = useState({ method: shop?.payoutMethod || "JazzCash", account: shop?.payoutAccount ?? "", name: shop?.payoutName ?? "" });
+  const [saved, setSaved] = useState(Boolean(shop?.payoutAccount));
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const set = (next: Partial<typeof payout>) => { setPayout({ ...payout, ...next }); setSaved(false); setNote(""); };
+  function save() {
+    setBusy(true);
+    setError("");
+    sellerApi("payout", { method: payout.method, account: payout.account.trim(), name: payout.name.trim() }, "PUT").then(
+      () => { setSaved(true); setNote("Your payout account is saved."); },
+      (problem: Error) => setError(problem.message)
+    ).finally(() => setBusy(false));
+  }
+  return (
+    <Card title="Where MsgMart sends your money" description="Your JazzCash, Easypaisa, bank or Raast account. MsgMart pays you here after every delivered order. Without it your shop cannot take orders. Only you and MsgMart see it.">
+      <div className="space-y-2">
+        <select className={cn(small, "w-full")} value={payout.method} onChange={(event) => set({ method: event.target.value })} aria-label="Payout method">
+          {["JazzCash", "Easypaisa", "Bank transfer", "Raast"].map((method) => <option key={method}>{method}</option>)}
+        </select>
+        <input className={cn(small, "w-full")} placeholder="Account or phone number" value={payout.account} onChange={(event) => set({ account: event.target.value })} aria-label="Account number" />
+        <input className={cn(small, "w-full")} placeholder="Name on the account" value={payout.name} onChange={(event) => set({ name: event.target.value })} aria-label="Account holder" />
+        <Button type="button" disabled={busy || saved || payout.account.trim().length < 6 || payout.name.trim().length < 2} onClick={save} className="h-10 w-full rounded-full">{saved ? "Saved" : "Save payout account"}</Button>
+        <Message error={error} />
+        {note && <p className="text-sm text-emerald-300">{note}</p>}
+      </div>
+    </Card>
+  );
+}
+
+/** The shop's money in one place: what MsgMart still has to send, what was sent, what the shop owes. */
+export function MoneyBoard({ shop, onSetup }: { shop: Shop | null; onSetup?: () => void }) {
+  const [data, setData] = useState<MoneyData | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    sellerApi<MoneyData>("money").then(setData, () => undefined);
+  }, []);
+  function confirmAll(reference: string) {
+    setBusy(true);
+    setError("");
+    sellerApi<MoneyData>("money/confirm", { reference }).then(setData, (problem: Error) => setError(problem.message)).finally(() => setBusy(false));
+  }
+  if (!data?.on) return null;
+  const transfers = [...new Map(data.rows.filter((row) => row.state === "sent" && row.reference).map((row) => [row.reference, { reference: row.reference, amount: 0, orders: 0 }])).values()].map((transfer) => {
+    const mine = data.rows.filter((row) => row.state === "sent" && row.reference === transfer.reference);
+    return { ...transfer, amount: mine.reduce((sum, row) => sum + row.amount, 0), orders: mine.length };
+  });
+  const label = (row: MoneyRow) => (row.state === "hold" ? "on hold while a return request is decided" : row.state === "waiting" ? (row.waitingForRider ? "MsgMart pays after the rider hands in the cash" : "MsgMart will send it") : row.state === "sent" ? "MsgMart sent it" : "received");
+  return (
+    <Card title="My money" description="MsgMart pays you for every delivered order. You do not deal with riders.">
+      <div className="space-y-3">
+        {!shop?.payoutAccount && (
+          <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+            Set up your payout account or your shop cannot take orders. {onSetup && <button type="button" className="font-semibold underline" onClick={onSetup}>Set it up</button>}
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+          <div className="rounded-xl bg-amber-500/15 p-2"><p className="text-shade-300">To receive from MsgMart</p><p className="text-base font-bold text-amber-200">PKR {(data.toReceive + data.sent).toLocaleString()}</p></div>
+          <div className="rounded-xl bg-emerald-500/15 p-2"><p className="text-shade-300">Received</p><p className="text-base font-bold text-emerald-200">PKR {data.received.toLocaleString()}</p></div>
+          <div className="rounded-xl bg-rose-500/15 p-2"><p className="text-shade-300">Payable to MsgMart</p><p className="text-base font-bold text-rose-200">PKR {data.owesMsgmart.toLocaleString()}</p></div>
+        </div>
+        {transfers.map((transfer) => (
+          <div key={transfer.reference} className="space-y-1 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-100">
+            <p>MsgMart sent PKR {transfer.amount.toLocaleString()} for {transfer.orders} order{transfer.orders === 1 ? "" : "s"} · transaction id {transfer.reference.toUpperCase()}</p>
+            <Button type="button" disabled={busy} onClick={() => confirmAll(transfer.reference)} className="h-8 rounded-full px-3 text-xs">Confirm received</Button>
+          </div>
+        ))}
+        {data.onHold > 0 && <p className="text-xs text-shade-400">PKR {data.onHold.toLocaleString()} is on hold while a return request is decided.</p>}
+        <Message error={error} />
+        {data.rows.length > 0 && (
+          <details className="rounded-xl border border-shade-800 p-2 text-xs" open={data.sent > 0}>
+            <summary className="cursor-pointer text-shade-200">Order by order</summary>
+            <ul className="mt-2 space-y-1.5">
+              {data.rows.map((row) => (
+                <li key={row.orderId} className="rounded-lg border border-shade-800 p-2">
+                  <p className="text-white">Order #{row.orderId} · PKR {row.amount.toLocaleString()} <span className="text-shade-400">· {label(row)}</span></p>
+                  {row.reference && <p className="text-[11px] text-shade-400">Transaction id: {row.reference.toUpperCase()}</p>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
     </Card>
   );
@@ -144,6 +266,42 @@ export function ShareShop({ shop }: { shop: Shop }) {
     };
   }, [shop, link]);
 
+  /** Saves the poster: straight into the phone's Gallery in the app, a download on a computer. */
+  async function savePoster() {
+    const name = `${shop.name.replace(/[^A-Za-z0-9]+/g, "-")}-msgmart-poster.png`;
+    if (hasAppTools()) {
+      try {
+        await AppTools.savePicture({ data: base64Of(poster), name });
+        setNote("Poster saved in your Gallery (Pictures/MsgMart).");
+      } catch (problem) {
+        // Older phones cannot save silently: the share sheet lets them save it instead.
+        if ((problem as { code?: string }).code === "unsupported") await sharePoster(false);
+        else setNote((problem as Error).message);
+      }
+      return;
+    }
+    const anchor = document.createElement("a");
+    anchor.href = poster;
+    anchor.download = name;
+    anchor.click();
+  }
+
+  /** The poster picture itself, with the shop link as its caption, sent to WhatsApp (or any app from the share sheet). */
+  async function sharePoster(whatsapp: boolean) {
+    const name = `${shop.name.replace(/[^A-Za-z0-9]+/g, "-")}-msgmart-poster.png`;
+    try {
+      if (hasAppTools()) {
+        await AppTools.shareImage({ data: base64Of(poster), name, text: message, app: whatsapp ? "whatsapp" : undefined });
+        return;
+      }
+      const file = new File([await (await fetch(poster)).blob()], name, { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: message });
+      else window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
+    } catch (problem) {
+      if ((problem as Error).name !== "AbortError") setNote((problem as Error).message || "The poster could not be shared.");
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -159,9 +317,9 @@ export function ShareShop({ shop }: { shop: Shop }) {
         <p className="select-all break-all rounded-2xl bg-shade-950/60 px-3 py-2 text-sm text-brand-200">{link}</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => void copy()} className="h-9 rounded-full text-xs"><Copy className="size-4" /> Copy link</Button>
-          <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-medium text-white hover:bg-emerald-500"><Share2 className="size-4" /> Send on WhatsApp</a>
+          <button type="button" disabled={!poster} onClick={() => void sharePoster(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"><Share2 className="size-4" /> Send on WhatsApp</button>
           {poster && (
-            <a href={poster} download={`${shop.name.replace(/[^A-Za-z0-9]+/g, "-")}-msgmart-poster.png`} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-xs font-medium text-white hover:bg-brand-500"><Download className="size-4" /> Download poster</a>
+            <button type="button" onClick={() => void savePoster()} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-xs font-medium text-white hover:bg-brand-500"><Download className="size-4" /> Download poster</button>
           )}
         </div>
         {note && <p className="text-xs text-emerald-300">{note}</p>}
@@ -171,7 +329,7 @@ export function ShareShop({ shop }: { shop: Shop }) {
         ) : (
           <Loader2 className="mx-auto size-6 animate-spin text-shade-400" />
         )}
-        {isNativeApp() && <p className="text-[11px] text-shade-500">In the app, if Download does nothing, take a screenshot of the poster, or open MsgMart on a computer to download and print it.</p>}
+        {isNativeApp() && <p className="text-[11px] text-shade-500">Download saves the poster in your Gallery. Send on WhatsApp shares the poster picture with your shop link.</p>}
       </div>
     </Card>
   );

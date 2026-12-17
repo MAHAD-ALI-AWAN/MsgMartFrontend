@@ -52,6 +52,9 @@ export function RiderTrack({ orderId }: { orderId: number }) {
   }
   return (
     <div className="space-y-1.5">
+      {typeof track.etaMinutes === "number" && !track.stale && (
+        <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200">Arriving in about {track.etaMinutes < 2 ? "a minute" : `${track.etaMinutes} minutes`} <span className="font-normal text-emerald-200/70">· a guess from where the rider is</span></p>
+      )}
       <RiderMap rider={{ lat: track.lat, lng: track.lng }} dest={track.dest} label={`${track.rider?.name ?? "Your rider"} is here`} />
       <p className="flex items-center gap-2 text-xs text-shade-300">
         <Bike className="size-4 text-brand-300" />

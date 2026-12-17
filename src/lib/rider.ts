@@ -81,7 +81,50 @@ export interface Delivery {
 export interface Deliveries {
   rider: boolean;
   sharing?: boolean;
+  /** On duty: the phone shares its place even with no order. */
+  onDuty?: boolean;
   orders: Delivery[];
+}
+
+/** One delivered shop cash order whose cash the rider still has to hand to MsgMart. */
+export interface SplitRow {
+  orderId: number;
+  shop: string;
+  cash: number;
+  keeps: number;
+  msgmartAmount: number;
+}
+
+export interface MoneySummary {
+  toGive: { total: number; orders: number };
+  /** The cash a rider may hold before they must pay MsgMart (0 = no limit). */
+  limit: number;
+  given: { total: number; orders: number; confirmed: number };
+  keptCharge: number;
+  msgmartOwesYou: number;
+  youOweMsgmart: number;
+}
+
+export interface Split {
+  summary?: MoneySummary;
+  on: boolean;
+  msgmart: { method: string; account: string; name: string } | null;
+  rows: SplitRow[];
+}
+
+/** An order staff sent to the riders on duty; the first to accept it takes it. */
+export interface AvailableOrder {
+  id: number;
+  /** The shop to collect from. */
+  pickup: string;
+  dropCity: string;
+  items: number;
+  earn: number;
+  collect: number;
+  slotFrom: string | null;
+  slotTo: string | null;
+  /** How far the shop is from the rider now; null when either place is unknown. */
+  km: number | null;
 }
 
 /** What the buyer is shown of their order's delivery. */
@@ -94,6 +137,8 @@ export interface Tracking {
   lng?: number;
   updatedAt?: string;
   stale?: boolean;
+  /** About how many minutes until the rider arrives (a guess from their speed); missing when unknown. */
+  etaMinutes?: number;
   accepted?: boolean;
   /** The place the buyer shared when ordering. */
   dest?: { lat: number; lng: number } | null;

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, Lock, MoreVertical, Search, SquarePen, Trash2, UserPlus, Users, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Bell, Lock, MoreVertical, Search, SquarePen, Trash2, UserPlus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChatThreadItem } from "@/data/chats";
+import { loadNotices } from "@/lib/notices";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { ThreadListItem } from "./ThreadListItem";
@@ -95,6 +97,7 @@ export function ChatSidebar({
         </div>
 
         <div className="flex items-center gap-1">
+          <BellLink />
           <Button
             type="button"
             variant="ghost"
@@ -316,5 +319,26 @@ export function ChatSidebar({
         )}
       </ScrollArea>
     </aside>
+  );
+}
+
+/** The bell: opens the notifications page, with the number not yet read. */
+function BellLink() {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let stale = false;
+    const look = () => loadNotices().then((found) => !stale && setUnread(found.unread), () => undefined);
+    void look();
+    const timer = window.setInterval(() => void look(), 60_000);
+    return () => {
+      stale = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+  return (
+    <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} title="Notifications" className="relative grid size-9 place-items-center rounded-full text-shade-300 hover:bg-shade-800 hover:text-white">
+      <Bell className="size-5" />
+      {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{unread > 9 ? "9+" : unread}</span>}
+    </Link>
   );
 }

@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- pictures taken a moment ago, held in memory */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Bike, CheckCircle2, Clock, IdCard, Loader2, ScanFace, XCircle } from "lucide-react";
 import { Card, PageShell } from "@/components/PageShell";
 import { Deliveries } from "@/components/rider/Deliveries";
@@ -107,6 +108,17 @@ export default function RiderPage() {
     return (
       <PageShell title="Become a rider" icon={Bike}>
         <Card><p className="text-sm text-shade-300">Sign in to MsgMart first, then come back here.</p></Card>
+      </PageShell>
+    );
+  }
+
+  // The rider request and its approval are filed under the phone number, so the number comes first.
+  if (session.phoneSet === false && !app) {
+    return (
+      <PageShell title="Become a rider" icon={Bike}>
+        <Card icon={IdCard} title="Add your phone number first" description="MsgMart needs your phone number to keep your rider request and to reach you about deliveries.">
+          <Link href="/chats?tab=settings" className="flex h-11 items-center justify-center rounded-full bg-brand-600 text-sm font-medium text-white hover:bg-brand-500">Go to Settings and add it</Link>
+        </Card>
       </PageShell>
     );
   }

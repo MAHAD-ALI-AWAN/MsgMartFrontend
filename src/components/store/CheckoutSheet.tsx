@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Banknote, Bike, Clock, CreditCard, Loader2, MapPin, Store, TicketPercent, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -33,7 +33,9 @@ export interface Fulfilment {
   slot: string;
 }
 
-export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, cardOk: cardAllowed, onClose, onPlace }: {
+export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, cardOk: cardAllowed, inline, onClose, onPlace }: {
+  /** Drawn inside the chat as a card instead of a pop-up. */
+  inline?: boolean;
   subtotal: number;
   deliveryFee: number;
   coupons: Array<{ code: string; about: string }>;
@@ -64,7 +66,10 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     };
   }, [shopId]);
   // Cash stops for a buyer who refused too many cash parcels; card is then the way to pay.
-  const cashOk = (country.codEnabled && options?.codAllowed !== false) || !cardOk;
+  // MsgMart's riders take cash only up to a limit; bigger orders are paid by card.
+  const dueBase = subtotal + deliveryFee;
+  const overCash = Boolean(options?.codMax) && cardOk && dueBase - Math.min(options?.codAdvance ?? 0, dueBase) > (options?.codMax ?? 0);
+  const cashOk = ((country.codEnabled && options?.codAllowed !== false) || !cardOk) && !overCash;
   const [fulfilment, setFulfilment] = useState<Fulfilment["fulfilment"]>("delivery");
   const pickup = fulfilment === "pickup" && Boolean(options?.pickup);
   const [slot, setSlot] = useState("");
@@ -78,8 +83,12 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   const paysOnline = cardOk && payment === "card";
   const prepaid = options?.prepaid.percent ? options.prepaid : null;
   /** The server's price for this exact cart, coupon, pickup and way of paying. */
-  const ask = `${subtotal}|${applied}|${pickup ? "pickup" : "delivery"}|${paysOnline && prepaid ? "card" : "cod"}`;
-  const needsQuote = Boolean(applied) || pickup || (paysOnline && Boolean(prepaid));
+  // The buyer's place, only when they tap the button: never taken on its own, and never kept for the next order.
+  const [spot, setSpot] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  /** MsgMart prices this shop's delivery by distance: it needs the buyer's place. */
+  const byDistance = Boolean(options?.byDistance) && !pickup;
+  const ask = `${subtotal}|${applied}|${pickup ? "pickup" : "delivery"}|${paysOnline && prepaid ? "card" : "cod"}|${byDistance && spot ? `${spot.lat.toFixed(4)},${spot.lng.toFixed(4)}` : ""}`;
+  const needsQuote = Boolean(applied) || pickup || (paysOnline && Boolean(prepaid)) || (byDistance && Boolean(spot));
   const [quoted, setQuoted] = useState<{ ask: string; price: Price }>();
   const price = needsQuote && quoted?.ask === ask ? quoted.price : undefined;
   const checking = needsQuote && !price;
@@ -89,7 +98,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     if (!needsQuote) return;
     let stale = false;
     const wanted = ask;
-    storeApi<Price>("coupon", { subtotal, code: applied, ...(shopId ? { shopId } : {}), fulfilment: pickup ? "pickup" : "delivery", payment: paysOnline ? "card" : "cod" }).then(
+    storeApi<Price>("coupon", { subtotal, code: applied, ...(shopId ? { shopId } : {}), fulfilment: pickup ? "pickup" : "delivery", payment: paysOnline ? "card" : "cod", ...(byDistance && spot ? { lat: spot.lat, lng: spot.lng } : {}) }).then(
       (next) => {
         if (!stale) setQuoted({ ask: wanted, price: next });
       },
@@ -102,7 +111,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     return () => {
       stale = true;
     };
-  }, [ask, needsQuote, applied, subtotal, shopId, pickup, paysOnline]);
+  }, [ask, needsQuote, applied, subtotal, shopId, pickup, paysOnline, byDistance, spot]);
 
   function apply(next: string) {
     setCode(next);
@@ -110,8 +119,6 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     setApplied(next);
   }
   const [form, setForm] = useState({ customerName: start.customerName, contact: start.contact, address: start.address, city: start.city });
-  // The buyer's place, only when they tap the button: never taken on its own, and never kept for the next order.
-  const [spot, setSpot] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [spotNote, setSpotNote] = useState("");
   function useMyPlace() {
@@ -124,12 +131,20 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
         setLocating(false);
       },
       (problem) => {
-        setSpotNote(problem.code === problem.PERMISSION_DENIED ? "Location is off for MsgMart. You can still place the order with your address." : "Your location could not be found. You can still place the order with your address.");
+        setSpotNote(problem.code === problem.PERMISSION_DENIED ? "Location is off for MsgMart." : "Your location could not be found.");
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 }
     );
   }
+  // The place is always taken for a delivery order: the rider needs it, and the delivery charge may depend on it.
+  const triedPlace = useRef(false);
+  useEffect(() => {
+    if (pickup || spot || triedPlace.current) return;
+    triedPlace.current = true;
+    useMyPlace();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickup]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   /** A cash order may start with a small advance paid by card; the rest is cash at the door. */
@@ -167,13 +182,8 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     }
   }
 
-  return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto border-shade-800 bg-shade-950 text-shade-100">
-        <DialogHeader>
-          <DialogTitle className="text-base text-white">Checkout</DialogTitle>
-          <DialogDescription className="text-sm text-shade-400">{cardOk ? "Pay by card now, or in cash when your order arrives." : shopId ? "You pay in cash when your order arrives." : "Demo store: nothing is charged and nothing is shipped."}</DialogDescription>
-        </DialogHeader>
+  const heading = <p className="text-xs text-shade-400">{cardOk ? "Pay by card now, or in cash when your order arrives." : shopId ? "You pay in cash when your order arrives." : "Demo store: nothing is charged and nothing is shipped."}</p>;
+  const formEl = (
         <form onSubmit={submit} className="space-y-2.5">
           {options && !options.open && (
             <p role="status" className="flex items-start gap-2 rounded-2xl bg-amber-500/10 px-3 py-2.5 text-xs text-amber-200">
@@ -210,21 +220,23 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
               </select>
             </label>
           )}
-          {!pickup && <div className="space-y-1.5 rounded-2xl border border-shade-700 p-3">
-            {spot ? (
-              <p className="flex items-center gap-2 text-xs text-emerald-300">
-                <MapPin className="size-4 shrink-0" />
-                <span className="flex-1">Your location is added (about {spot.accuracy} m). The rider sees it on a map once they accept your order.</span>
-                <button type="button" aria-label="Remove my location" onClick={() => setSpot(null)} className="text-shade-400 hover:text-white"><X className="size-4" /></button>
-              </p>
-            ) : (
-              <Button type="button" variant="outline" disabled={locating} onClick={useMyPlace} className="h-9 w-full rounded-full border-brand-500/50 text-xs text-brand-200">
-                {locating ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <MapPin className="mr-1.5 size-4" />}Use my location for delivery
-              </Button>
-            )}
-            <p className="px-1 text-[11px] leading-snug text-shade-500">Optional. Helps the rider find you. Only your delivery rider sees it, only for this order.</p>
-            {spotNote && <p role="alert" className="text-xs text-amber-300">{spotNote}</p>}
-          </div>}
+          {!pickup && (
+            <div className="space-y-1.5 rounded-2xl border border-shade-700 p-3">
+              {spot ? (
+                <p className="flex items-center gap-2 text-xs text-emerald-300">
+                  <MapPin className="size-4 shrink-0" />
+                  <span className="flex-1">Your location is added (about {spot.accuracy} m). Only your delivery rider sees it, only for this order.</span>
+                </p>
+              ) : locating ? (
+                <p className="flex items-center gap-2 text-xs text-shade-300"><Loader2 className="size-4 animate-spin" /> Getting your location…</p>
+              ) : (
+                <>
+                  <p role="alert" className="text-xs text-amber-300">{spotNote || "Your location is needed to deliver."} Turn on location for MsgMart in your phone&apos;s settings, then try again.</p>
+                  <Button type="button" variant="outline" onClick={useMyPlace} className="h-9 w-full rounded-full border-brand-500/50 text-xs text-brand-200"><MapPin className="mr-1.5 size-4" />Try again</Button>
+                </>
+              )}
+            </div>
+          )}
           <div className="space-y-2 rounded-2xl border border-dashed border-shade-700 p-3">
             {price?.coupon ? (
               <p className="flex items-center gap-2 text-sm text-emerald-300">
@@ -253,7 +265,8 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
           <dl className="space-y-1 px-1 text-xs text-shade-400">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{money(subtotal)}</dd></div>
             {price && price.discount > 0 && <div className="flex justify-between text-emerald-300"><dt>Discount</dt><dd>- {money(price.discount)}</dd></div>}
-            <div className="flex justify-between"><dt>{pickup ? "MsgMart service charge" : "Delivery"}</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
+            <div className="flex justify-between"><dt>{pickup ? "MsgMart service charge" : price?.distanceKm ? `Delivery · about ${price.distanceKm} km` : "Delivery"}</dt><dd>{(price?.deliveryFee ?? deliveryFee) ? money(price?.deliveryFee ?? deliveryFee) : "Free"}</dd></div>
+            {!pickup && !spot && <div className="text-amber-300">Turn on your location to place the order.</div>}
             {online > 0 && <div className="flex justify-between"><dt>Card charges</dt><dd>{cardChecking ? "…" : money(cardFee)}</dd></div>}
             <div className="flex justify-between text-sm font-bold text-white"><dt>To pay</dt><dd>{money(total + cardFee)}</dd></div>
             {advance > 0 && (
@@ -280,12 +293,38 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
               <Banknote className="size-4 text-brand-300" /> Cash on delivery
             </p>
           )}
+          {overCash && <p className="rounded-2xl bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Cash on delivery is only for orders up to PKR {(options?.codMax ?? 0).toLocaleString()}. This order is paid by card.</p>}
           {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
-          <Button type="submit" disabled={busy || checking || cardChecking} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
+          <Button type="submit" disabled={busy || checking || cardChecking || (!pickup && !spot)} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
             {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
             {paysOnline ? `Pay by card · ${money(total + cardFee)}` : advance > 0 ? `Pay advance · ${money(advance + cardFee)}` : `Place order · ${money(total)}`}
           </Button>
         </form>
+  );
+  if (inline) {
+    return (
+      <div className="flex justify-start">
+        <div className="w-full max-w-md space-y-3 rounded-2xl rounded-bl-md border border-shade-800 bg-shade-900 p-3 text-shade-100">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-base font-semibold text-white">Your order details</p>
+              {heading}
+            </div>
+            <button type="button" aria-label="Close checkout" disabled={busy} onClick={onClose} className="text-shade-400 hover:text-white"><X className="size-4" /></button>
+          </div>
+          {formEl}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto border-shade-800 bg-shade-950 text-shade-100">
+        <DialogHeader>
+          <DialogTitle className="text-base text-white">Checkout</DialogTitle>
+          <DialogDescription className="text-sm text-shade-400">{cardOk ? "Pay by card now, or in cash when your order arrives." : shopId ? "You pay in cash when your order arrives." : "Demo store: nothing is charged and nothing is shipped."}</DialogDescription>
+        </DialogHeader>
+        {formEl}
       </DialogContent>
     </Dialog>
   );

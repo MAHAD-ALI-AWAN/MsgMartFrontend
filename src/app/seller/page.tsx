@@ -17,7 +17,7 @@ import { Messages } from "@/components/seller/Messages";
 import { Money } from "@/components/seller/Money";
 import { Score } from "@/components/seller/Score";
 import { Settle } from "@/components/seller/Settle";
-import { OpenSwitch, ShareShop } from "@/components/seller/ShopTools";
+import { MoneyBoard, OpenSwitch, PayoutAccount, ShareShop } from "@/components/seller/ShopTools";
 import { Tips } from "@/components/seller/Tips";
 import { Message, small } from "@/components/seller/ui";
 import { field, money, primary, SignInGate } from "@/components/ToolFields";
@@ -675,12 +675,13 @@ function Home({ stats, onTab }: { stats: SellerStats | null; onTab: (tab: Tab) =
           </button>
         ))}
       </div>
-      {stats.products > 0 && !stats.onSale && (
+      {!stats.onSale && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
-          <span className="min-w-0 flex-1">Buyers cannot see your shop yet: none of your products is on sale. Put one on sale and your shop shows up in their chat lists.</span>
-          <Button className="rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => onTab("products")}>Go to products</Button>
+          <span className="min-w-0 flex-1">{stats.products > 0 ? "Buyers cannot see your shop yet: none of your products is on sale. Put one on sale and your shop shows up in their chat lists." : "Buyers cannot see your shop yet: it has no products. Add your first product and your shop shows up in their chat lists."}</span>
+          <Button className="rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => onTab("products")}>{stats.products > 0 ? "Go to products" : "Add a product"}</Button>
         </div>
       )}
+      <MoneyBoard shop={stats.shop} onSetup={() => onTab("shop")} />
       <OpenSwitch />
       <ShareShop shop={stats.shop} />
       <Score />
@@ -782,12 +783,13 @@ function Console() {
       {tab === "coupons" && <Coupons />}
       {tab === "look" && <Look shop={shop} onSaved={setShop} />}
       {tab === "reviews" && <Reviews />}
-      {tab === "money" && <><Settle onPaid={refreshStats} /><Money /></>}
+      {tab === "money" && <><MoneyBoard shop={shop} onSetup={() => go("shop")} /><Settle onPaid={refreshStats} /><Money /></>}
       {tab === "shop" && (
         <Card title="Shop details">
           <ShopForm shop={shop} onSaved={setShop} />
         </Card>
       )}
+      {tab === "shop" && <PayoutAccount key={shop?.id ?? 0} shop={shop} />}
       {/* Room for the bar below, so nothing is hidden behind it. */}
       <div aria-hidden="true" className="h-24" />
 

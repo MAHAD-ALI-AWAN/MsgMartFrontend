@@ -8,6 +8,45 @@ import { money } from "@/components/ToolFields";
 import { riderApi, type RiderMoney } from "@/lib/rider";
 import { cn } from "@/lib/utils";
 
+/** Deliveries a rider aims for in a week, nearest first. */
+const GOALS = [10, 25, 50];
+
+/** Start of today and of this week (Monday), on the phone's clock. */
+function starts(now = new Date()) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const week = new Date(day);
+  week.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  return { day: day.getTime(), week: week.getTime() };
+}
+
+/** What the rider did today and this week, and how near the next goal is. */
+function Progress({ orders }: { orders: RiderMoney["orders"] }) {
+  const { day, week } = starts();
+  const at = (order: RiderMoney["orders"][number]) => (order.deliveredAt ? new Date(order.deliveredAt).getTime() : 0);
+  const today = orders.filter((order) => at(order) >= day);
+  const thisWeek = orders.filter((order) => at(order) >= week);
+  const sum = (list: typeof orders) => list.reduce((total, order) => total + order.earn, 0);
+  const goal = GOALS.find((target) => thisWeek.length < target);
+  const left = goal ? goal - thisWeek.length : 0;
+  return (
+    <div className="space-y-2 rounded-2xl border border-brand-500/30 bg-brand-500/10 p-3">
+      <p className="text-xs font-semibold text-brand-100">My progress</p>
+      <dl className="grid grid-cols-2 gap-2 text-sm">
+        <div><dt className="text-[11px] text-shade-400">Today</dt><dd className="font-bold text-white">{today.length} deliver{today.length === 1 ? "y" : "ies"} · {money(sum(today))}</dd></div>
+        <div><dt className="text-[11px] text-shade-400">This week</dt><dd className="font-bold text-white">{thisWeek.length} deliver{thisWeek.length === 1 ? "y" : "ies"} · {money(sum(thisWeek))}</dd></div>
+      </dl>
+      {goal ? (
+        <div>
+          <div className="h-2 overflow-hidden rounded-full bg-shade-800"><div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.min(100, Math.round((thisWeek.length / goal) * 100))}%` }} /></div>
+          <p className="mt-1 text-[11px] text-shade-300">{left} more deliver{left === 1 ? "y" : "ies"} to reach {goal} this week.</p>
+        </div>
+      ) : (
+        <p className="text-[11px] text-emerald-300">You passed {GOALS[GOALS.length - 1]} deliveries this week. Well done.</p>
+      )}
+    </div>
+  );
+}
+
 export function Earnings() {
   const [data, setData] = useState<RiderMoney | null>(null);
   const [error, setError] = useState("");
@@ -30,6 +69,7 @@ export function Earnings() {
           <p className="text-xs text-shade-400">You keep the delivery charge the buyer paid, except MsgMart&apos;s service fee.</p>
         </div>
       </div>
+      <Progress orders={data.orders} />
       <dl className="grid grid-cols-2 gap-2 text-sm">
         <div className="rounded-xl bg-shade-900 p-3"><dt className="text-[11px] text-shade-400">Delivered in all</dt><dd className="text-lg font-bold text-white">{data.delivered}</dd></div>
         <div className="rounded-xl bg-shade-900 p-3"><dt className="text-[11px] text-shade-400">MsgMart paid me</dt><dd className="text-lg font-bold text-white">{money(data.paidOut)}</dd></div>

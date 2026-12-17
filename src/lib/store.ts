@@ -95,6 +95,10 @@ export interface CheckoutOptions {
   slots: Array<{ from: string; to: string }>;
   /** The small amount paid online before a cash order is sent; 0 when not asked. */
   codAdvance: number;
+  /** MsgMart's rider takes cash only up to this many rupees; above it the buyer pays by card. 0 = no limit. */
+  codMax?: number;
+  /** True when this shop's delivery is priced by distance, so checkout needs the buyer's place. */
+  byDistance?: boolean;
   /** MsgMart's discount for paying the whole order online. */
   prepaid: { percent: number; max: number };
   /** False once this buyer refused too many cash parcels at the door. */
@@ -141,6 +145,8 @@ export interface Price {
   discount: number;
   deliveryFee: number;
   total: number;
+  /** Road distance used for the delivery charge, when it is priced by distance. */
+  distanceKm?: number;
   /** The part of discount MsgMart pays: an invite reward or the pay-online discount. */
   msgmartDiscount?: number;
   /** 'friend' or 'inviter' when an invite code was used. */

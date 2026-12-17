@@ -101,6 +101,11 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
   const [error, setError] = useState("");
   const [opened, setOpened] = useState<{ product: StoreProduct; start?: "reviews" } | null>(null);
   const [checkout, setCheckout] = useState(false);
+  /** The checkout card sits in the chat; it is brought into view when it opens. */
+  const checkoutBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (checkout) window.setTimeout(() => checkoutBox.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  }, [checkout]);
   /** A coupon chosen from the chat, tried when checkout opens. */
   const [checkoutCode, setCheckoutCode] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
@@ -247,6 +252,14 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     setQty(last.id, last.qty + total - inCart(id));
   };
   const add = (product: StoreProduct, qty: number) => setTotal(product.id, Math.min(inCart(product.id) + qty, product.stock));
+  /** "Buy now" on a product the seller offered in the chat: into the cart, then straight to checkout. */
+  const buyFromChat = (productId: number) => {
+    const product = (catalog?.products ?? []).find((item) => item.id === productId);
+    setAsking(false);
+    if (!product || product.stock < 1) return;
+    if (!inCart(product.id)) add(product, 1);
+    setCheckout(true);
+  };
   const savedIds = savedItems.map((item) => Number(item.id));
   const shop: Shop = {
     inCart,
@@ -678,6 +691,25 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
             {entry.offer && index === entries.length - 1 && !thinking && offerButtons(entry.offer)}
           </div>
         ))}
+        <div ref={checkoutBox}>
+        {checkout && catalog && lines.length > 0 && (
+          <CheckoutSheet
+            inline
+            subtotal={totalsOf(lines, catalog.delivery).subtotal}
+            deliveryFee={totalsOf(lines, catalog.delivery).fee}
+            coupons={catalog.coupons}
+            startCode={checkoutCode || undefined}
+            shopId={shopId || undefined}
+            cardOk
+            start={{ ...delivery, contact: delivery.contact || (session?.phoneSet ? session.phone.replace(/\s/g, "") : "") }}
+            onClose={() => {
+              setCheckout(false);
+              setCheckoutCode("");
+            }}
+            onPlace={place}
+          />
+        )}
+        </div>
         {thinking && live && bubble({ from: "store", text: live, at: "", assistant: true })}
         {thinking && !live && (
           <div className="flex justify-start" role="status" aria-label="The store is typing">
@@ -712,22 +744,6 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
         />
       )}
       {inviting && <InviteFriends onClose={() => setInviting(false)} />}
-      {checkout && catalog && lines.length > 0 && (
-        <CheckoutSheet
-          subtotal={totalsOf(lines, catalog.delivery).subtotal}
-          deliveryFee={totalsOf(lines, catalog.delivery).fee}
-          coupons={catalog.coupons}
-          startCode={checkoutCode || undefined}
-          shopId={shopId || undefined}
-          cardOk
-          start={{ ...delivery, contact: delivery.contact || (session?.phoneSet ? session.phone.replace(/\s/g, "") : "") }}
-          onClose={() => {
-            setCheckout(false);
-            setCheckoutCode("");
-          }}
-          onPlace={place}
-        />
-      )}
       {comparing && comparedProducts.length > 1 && (
         <CompareDialog
           products={comparedProducts}
@@ -763,7 +779,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
         </DialogContent>
       </Dialog>
       {shopId > 0 && reporting && <ReportDialog kind="shop" targetId={shopId} onClose={() => setReporting(false)} />}
-      {shopId > 0 && asking && <AskSeller shopId={shopId} shopName={catalog?.shop?.name ?? "the seller"} open={asking} onOpenChange={setAsking} onRead={markRead} />}
+      {shopId > 0 && asking && <AskSeller shopId={shopId} shopName={catalog?.shop?.name ?? "the seller"} open={asking} onOpenChange={setAsking} onRead={markRead} onBuy={buyFromChat} />}
       {searching && <SearchAll open={searching} onOpenChange={setSearching} />}
       <Dialog open={confirmReset} onOpenChange={setConfirmReset}>
         <DialogContent className="max-w-sm border-shade-800 bg-shade-950 text-shade-100">

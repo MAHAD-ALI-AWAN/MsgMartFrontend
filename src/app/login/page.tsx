@@ -28,8 +28,9 @@ const SECURITY_NOTES = [
   "A code is emailed each time you sign in, for safety",
 ];
 
-function goToCode(router: ReturnType<typeof useRouter>, username: string, sent: { message: string; developmentCode?: string }) {
+function goToCode(router: ReturnType<typeof useRouter>, username: string, sent: { message: string; developmentCode?: string }, replace = false) {
   const params = new URLSearchParams({ username, sent: sent.message });
+  if (replace) params.set("replace", "1");
   if (sent.developmentCode) params.set("code", sent.developmentCode);
   router.push(`/verify-login-code?${params.toString()}`);
 }
@@ -154,9 +155,11 @@ export default function LoginPage() {
   const [offerCreate, setOfferCreate] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [scanning, setScanning] = useState(false);
+  /** The account is signed in on another phone: offer to sign that one out. */
+  const [elsewhere, setElsewhere] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement> | null, replaceOther = false) {
+    e?.preventDefault();
     const name = username.trim();
     if (!isValidUsername(name)) {
       setIsError(true);
@@ -172,7 +175,8 @@ export default function LoginPage() {
     setIsSubmitting(true);
     setIsError(false);
     setStatusMessage("");
-    const outcome = await usernameLogin(name, password);
+    setElsewhere(false);
+    const outcome = await usernameLogin(name, password, replaceOther);
     setIsSubmitting(false);
 
     if (!outcome.ok) {
@@ -182,11 +186,12 @@ export default function LoginPage() {
       }
       setIsError(true);
       setStatusMessage(outcome.message);
+      setElsewhere(Boolean(outcome.elsewhere));
       return;
     }
     // A sign-in confirmed with its code is let straight in; only a scanned code waits for approval.
     writeStored(LINK_KEY, false);
-    goToCode(router, name, outcome.result);
+    goToCode(router, name, outcome.result, replaceOther);
   }
 
   return (
@@ -246,6 +251,11 @@ export default function LoginPage() {
                 <p className={cn("text-xs", isError ? "text-rose-400" : "text-brand-400")}>{statusMessage}</p>
               )}
 
+              {elsewhere && (
+                <Button type="button" disabled={isSubmitting} onClick={() => void handleSubmit(null, true)} className="h-10 w-full rounded-xl bg-rose-600 text-sm font-medium text-white hover:bg-rose-500">
+                  Sign out the other phone and sign in here
+                </Button>
+              )}
               <Button type="submit" disabled={isSubmitting} className="h-10 w-full gap-1.5 rounded-xl bg-brand-500 text-sm font-medium text-shade-950 hover:bg-brand-400">
                 <span>{isSubmitting ? "Checking..." : "Continue"}</span>
                 <ArrowRight className="h-4 w-4" />

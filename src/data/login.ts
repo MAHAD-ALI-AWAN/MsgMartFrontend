@@ -13,16 +13,17 @@ interface LoginResult {
 }
 
 /** Tried first on submit. A 404 means no account has this username. */
-export async function usernameLogin(username: string, password: string): Promise<
-  { ok: true; result: LoginResult } | { ok: false; noAccount: true } | { ok: false; noAccount: false; message: string }
+export async function usernameLogin(username: string, password: string, replaceOther = false): Promise<
+  { ok: true; result: LoginResult } | { ok: false; noAccount: true } | { ok: false; noAccount: false; message: string; elsewhere?: boolean }
 > {
   try {
-    const result = await api<LoginResult>("/auth/login", { method: "POST", body: { username, password } });
+    const result = await api<LoginResult>("/auth/login", { method: "POST", body: { username, password, ...(replaceOther ? { replaceOther } : {}) } });
     return { ok: true, result };
   } catch (error) {
     const status = (error as Error & { status?: number }).status;
     if (status === 404) return { ok: false, noAccount: true };
-    return { ok: false, noAccount: false, message: error instanceof Error ? error.message : "Could not sign in." };
+    // 409: the account is signed in on another phone.
+    return { ok: false, noAccount: false, elsewhere: status === 409, message: error instanceof Error ? error.message : "Could not sign in." };
   }
 }
 
@@ -42,6 +43,7 @@ export async function usernameSignup(
 export async function verifyLoginCode(
   username: string,
   code: string,
+  replaceOther = false,
 ): Promise<{
   verified: boolean;
   message: string;
@@ -52,7 +54,7 @@ export async function verifyLoginCode(
     const result = await apiClient.post<{
       accessToken: string;
       user: { id: number; username: string; email: string; phone: string; phoneSet: boolean };
-    }>("/auth/login/verify", { username, code });
+    }>("/auth/login/verify", { username, code, ...(replaceOther ? { replaceOther } : {}) });
     return { verified: true, message: "Signed in successfully.", accessToken: result.accessToken, user: result.user };
   } catch (error) {
     return { verified: false, message: error instanceof Error ? error.message : "Invalid code." };

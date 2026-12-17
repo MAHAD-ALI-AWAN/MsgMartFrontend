@@ -20,6 +20,7 @@ function VerifyLoginCodeContent() {
   const username = searchParams.get("username")?.trim() ?? "";
   const developmentCode = searchParams.get("code")?.trim();
   const sentMessage = searchParams.get("sent")?.trim();
+  const replaceOther = searchParams.get("replace") === "1";
 
   const [code, setCode] = useState<string>(developmentCode ?? "");
   const [statusMessage, setStatusMessage] = useState<string>(
@@ -40,7 +41,7 @@ function VerifyLoginCodeContent() {
       return;
     }
     setIsSubmitting(true);
-    const res = await verifyLoginCode(username, code);
+    const res = await verifyLoginCode(username, code, replaceOther);
     setIsSubmitting(false);
 
     if (!res.verified || !res.user) {

@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ReelStudioPlugin.class);
         registerPlugin(GalleryPlugin.class);
         registerPlugin(BiometricPlugin.class);
+        registerPlugin(AppToolsPlugin.class);
         super.onCreate(state);
         // Made now, so a notification that arrives while the app is closed can use it.
         NativeNotifications.channels(this);
