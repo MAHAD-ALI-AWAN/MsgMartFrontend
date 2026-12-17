@@ -300,6 +300,12 @@ export function Deliveries() {
               )}
             </div>
           )}
+          {(data.lockedSettled ?? []).map((done) => (
+            <div key={`settled-${done.id}`} role="status" className="space-y-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-100">
+              <p className="font-semibold">Order #{done.id}: the locked code is settled.</p>
+              <p>{done.by === "buyer" ? "The buyer confirmed the delivery code in their app, so this delivery is complete." : "MsgMart support confirmed with the buyer, so this delivery is complete."} {done.contacted ? "Thank you for reaching out to admin support." : "Next time, reach out to admin support as soon as a code locks."}</p>
+            </div>
+          ))}
           {orders.length > 0 && <ul className="space-y-2">
             {orders.map((order) => (
               <li key={order.id} className="rounded-2xl border border-shade-800 bg-shade-900/70 p-3 text-sm">

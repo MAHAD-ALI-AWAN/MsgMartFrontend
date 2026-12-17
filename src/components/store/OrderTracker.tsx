@@ -98,35 +98,6 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
 
   return (
     <section aria-label={`Order ${order.id}`} className="w-full max-w-md space-y-3 rounded-2xl border border-shade-800 bg-shade-900 p-3">
-      {(order.doorCheck === "asked" || doorStep === "done") && (
-        <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
-          {doorStep === "done" ? (
-            <p>{doorNote}</p>
-          ) : (
-            <>
-              <p className="font-semibold">MsgMart AI: did you get your parcel?</p>
-              <p>The delivery code was typed wrong too many times at your door. Is the rider with you now?</p>
-              {doorStep === "code" ? (
-                <div className="space-y-2">
-                  <label className="block">Type the delivery code shown in this order (your 4 digits):</label>
-                  <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-center text-lg tracking-[0.5em] text-white" inputMode="numeric" maxLength={6} value={doorCode} onChange={(event) => setDoorCode(event.target.value.replace(/\D/g, ""))} />
-                  <Button type="button" className="h-9 w-full rounded-full bg-emerald-600 text-xs text-white hover:bg-emerald-500" disabled={doorBusy || doorCode.length < 4} onClick={() => void doorAnswer("here")}>
-                    {doorBusy && <Loader2 className="mr-1.5 size-3.5 animate-spin" />} Confirm delivery
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <Button type="button" className="h-9 flex-1 rounded-full bg-emerald-600 text-xs text-white hover:bg-emerald-500" onClick={() => setDoorStep("code")}>Yes, the rider is here</Button>
-                  <Button type="button" variant="outline" className="h-9 flex-1 rounded-full text-xs" disabled={doorBusy} onClick={() => void doorAnswer("missing")}>
-                    {doorBusy && <Loader2 className="mr-1.5 size-3.5 animate-spin" />} No, not yet
-                  </Button>
-                </div>
-              )}
-              {doorNote && <p className="text-rose-300">{doorNote}</p>}
-            </>
-          )}
-        </div>
-      )}
       <div className="flex items-center gap-2">
         {order.status === "cancelled" ? <XCircle className="size-4 text-rose-300" /> : <PackageCheck className="size-4 text-brand-300" />}
         <p className="flex-1 text-sm font-semibold text-white">Order #{order.id}</p>
@@ -238,6 +209,35 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           </Button>
         )}
       </div>
+      {(order.doorCheck === "asked" || doorStep === "done") && (
+        <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+          {doorStep === "done" ? (
+            <p>{doorNote}</p>
+          ) : (
+            <>
+              <p className="font-semibold">MsgMart AI: did you get your parcel?</p>
+              <p>The delivery code was typed wrong too many times at your door. Is the rider with you now?</p>
+              {doorStep === "code" ? (
+                <div className="space-y-2">
+                  <label className="block">Type the delivery code shown in this order (your 4 digits):</label>
+                  <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-center text-lg tracking-[0.5em] text-white" inputMode="numeric" maxLength={6} value={doorCode} onChange={(event) => setDoorCode(event.target.value.replace(/\D/g, ""))} />
+                  <Button type="button" className="h-9 w-full rounded-full bg-emerald-600 text-xs text-white hover:bg-emerald-500" disabled={doorBusy || doorCode.length < 4} onClick={() => void doorAnswer("here")}>
+                    {doorBusy && <Loader2 className="mr-1.5 size-3.5 animate-spin" />} Confirm delivery
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Button type="button" className="h-9 flex-1 rounded-full bg-emerald-600 text-xs text-white hover:bg-emerald-500" onClick={() => setDoorStep("code")}>Yes, the rider is here</Button>
+                  <Button type="button" variant="outline" className="h-9 flex-1 rounded-full text-xs" disabled={doorBusy} onClick={() => void doorAnswer("missing")}>
+                    {doorBusy && <Loader2 className="mr-1.5 size-3.5 animate-spin" />} No, not yet
+                  </Button>
+                </div>
+              )}
+              {doorNote && <p className="text-rose-300">{doorNote}</p>}
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }
