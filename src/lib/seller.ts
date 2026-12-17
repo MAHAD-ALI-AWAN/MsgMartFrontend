@@ -136,7 +136,7 @@ export interface Variant {
 }
 
 export type SellerProduct = StoreProduct & { active: boolean; stock: number; variants?: Variant[] | null; held?: boolean; heldReason?: string; dealEndsAt?: string | null };
-export type SellerOrder = StoreOrder & { next: Array<OrderStatus | "refused">; returnState: string | null };
+export type SellerOrder = StoreOrder & { next: Array<OrderStatus | "refused" | "itemproblem">; returnState: string | null };
 
 export interface SellerReturn {
   id: number;

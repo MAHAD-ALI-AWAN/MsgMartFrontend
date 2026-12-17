@@ -26,7 +26,7 @@ import { getAccessToken } from "@/lib/session";
 import { VideoRecorder } from "@/components/store/VideoRecorder";
 import { uploadVideo } from "@/lib/video-upload";
 import { COURIERS, sellerApi, uploadProductPhoto, type ProductForm, type Variant, type SellerOrder, type SellerProduct, type SellerReturn, type SellerStats, type Shop, type StoreCategory } from "@/lib/seller";
-import { toProductPhoto } from "@/lib/photo";
+import { toProductPhoto, toSearchImage } from "@/lib/photo";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
 
@@ -53,7 +53,7 @@ const MORE: Array<{ id: Tab; label: string; about: string; icon: Icon }> = [
 ];
 const TITLE: Record<Tab, string> = { home: "Dashboard", messages: "Messages", products: "Products", reels: "Reels", orders: "Orders", returns: "Returns", coupons: "Coupons", look: "Shop look", reviews: "Reviews", money: "Money", shop: "Shop details" };
 const STATUS_LABEL: Record<string, string> = { placed: "New", packed: "Packed", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
-const NEXT_LABEL: Record<string, string> = { packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel order", refused: "Buyer refused it" };
+const NEXT_LABEL: Record<string, string> = { packed: "Mark packed", shipped: "Mark shipped", delivered: "Mark delivered", cancelled: "Cancel order", refused: "Buyer refused it", itemproblem: "Item wrong or damaged" };
 /** "Wed 5:00 PM", in the phone's own time. */
 const when = (at: string) => new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
 
@@ -468,7 +468,40 @@ function Orders() {
   const load = useCallback(() => sellerApi<{ orders: SellerOrder[] }>(`orders${filter ? `?status=${filter}` : ""}`).then(({ orders: rows }) => setOrders(rows), (problem: Error) => setError(problem.message)), [filter]);
   useEffect(() => void load(), [load]);
 
+  /** An order the shop delivers itself: the buyer's 4-digit code is asked for before it is marked delivered. */
+  const [delivering, setDelivering] = useState<{ id: number; code: string } | null>(null);
+  /** The buyer opened the parcel and the item was wrong or damaged: why, and photos. */
+  const [problem, setProblem] = useState<{ id: number; reason: string; photos: string[] } | null>(null);
+  async function addProofPhoto(file: File | undefined) {
+    if (!file || !problem || problem.photos.length >= 3) return;
+    try {
+      const image = await toSearchImage(file);
+      setProblem((old) => old && { ...old, photos: [...old.photos, image] });
+    } catch {
+      setError("That photo could not be read. Try again.");
+    }
+  }
+  async function sendProblem() {
+    if (!problem) return;
+    if (problem.reason.trim().length < 3) return setError("Write what is wrong with the item.");
+    if (!problem.photos.length) return setError("Take at least one photo of the problem.");
+    setBusy(problem.id);
+    setError("");
+    try {
+      await sellerApi(`orders/${problem.id}/item-problem`, { reason: problem.reason.trim(), images: problem.photos });
+      setProblem(null);
+      await load();
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy(0);
+    }
+  }
+
   async function move(order: SellerOrder, status: string) {
+    if (status === "itemproblem") return setProblem({ id: order.id, reason: "", photos: [] });
+    if (status === "delivered" && order.deliveryBy === "shop" && delivering?.id !== order.id) return setDelivering({ id: order.id, code: "" });
+    if (status === "delivered" && order.deliveryBy === "shop" && !/^\d{4}$/.test(delivering?.code ?? "")) return setError("Ask the buyer for their 4-digit delivery code.");
     if (status === "cancelled" && !window.confirm(`Cancel order #${order.id}? The buyer is told and the stock goes back.`)) return;
     if (status === "refused" && !window.confirm(`Did the buyer refuse order #${order.id} at the door? It is cancelled, the stock goes back, and refusals count against the buyer's cash on delivery.`)) return;
     // Shipping asks who carries it first.
@@ -476,8 +509,9 @@ function Orders() {
     setBusy(order.id);
     setError("");
     try {
-      await sellerApi(`orders/${order.id}`, { status, ...(status === "shipped" && shipping ? { courier: shipping.courier, trackingNo: shipping.trackingNo.trim() } : {}) }, "PUT");
+      await sellerApi(`orders/${order.id}`, { status, ...(status === "shipped" && shipping ? { courier: shipping.courier, trackingNo: shipping.trackingNo.trim() } : {}), ...(status === "delivered" && delivering ? { code: delivering.code } : {}) }, "PUT");
       setShipping(null);
+      setDelivering(null);
       await load();
     } catch (problem) {
       setError((problem as Error).message);
@@ -546,10 +580,40 @@ function Orders() {
               )}
               {order.returnState && <p className="mt-1 text-xs text-amber-300">Problem report: {order.returnState}</p>}
               {order.unboxingAt && <a className="mt-1 inline-block text-xs text-brand-300 underline" href="#" onClick={(event) => { event.preventDefault(); void openVideo(`/api/seller/orders/${order.id}/unboxing`); }}>Watch the buyer&apos;s parcel video</a>}
+              {delivering?.id === order.id && (
+                <div className="mt-3 space-y-2 rounded-xl border border-emerald-500/40 p-3">
+                  <label className="block text-xs text-shade-300">Delivery code: the buyer shows 4 digits in their MsgMart order. Ask for it only when the parcel is in their hands.</label>
+                  <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-center text-lg tracking-[0.5em] text-white" inputMode="numeric" maxLength={4} value={delivering.code} onChange={(event) => setDelivering({ id: order.id, code: event.target.value.replace(/\D/g, "") })} aria-label="Buyer's delivery code" />
+                  <Button variant="outline" className="rounded-full" onClick={() => setDelivering(null)}>Back</Button>
+                </div>
+              )}
+              {problem?.id === order.id && (
+                <div className="mt-3 space-y-2 rounded-xl border border-rose-500/40 p-3">
+                  <label className="block text-xs text-shade-300">What is wrong with the item? The buyer opened the parcel in front of you.</label>
+                  <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-sm text-white" maxLength={200} value={problem.reason} onChange={(event) => setProblem({ ...problem, reason: event.target.value })} aria-label="What is wrong with the item" />
+                  <div className="flex flex-wrap gap-2">
+                    {problem.photos.map((photo, n) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={n} src={photo} alt={`Problem photo ${n + 1}`} className="size-16 rounded-lg object-cover" />
+                    ))}
+                    {problem.photos.length < 3 && (
+                      <label className="flex size-16 cursor-pointer items-center justify-center rounded-lg border border-dashed border-shade-600 text-center text-[11px] text-shade-300">
+                        + Photo
+                        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => { void addProofPhoto(event.target.files?.[0]); event.target.value = ""; }} />
+                      </label>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button className="flex-1 rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={busy === order.id} onClick={() => void sendProblem()}>{busy === order.id ? "Saving…" : "Cancel the order"}</Button>
+                    <Button variant="outline" className="rounded-full" disabled={busy === order.id} onClick={() => setProblem(null)}>Back</Button>
+                  </div>
+                  <p className="text-[11px] text-shade-500">The order is cancelled and the stock goes back. This does not count against the buyer. MsgMart staff see your photos.</p>
+                </div>
+              )}
               {!!order.next.length && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {order.next.filter((status) => status === "cancelled" || (order.paymentMethod !== "card" && !order.advance) || order.paid).map((status) => (
-                    <Button key={status} variant={status === "cancelled" || status === "refused" ? "outline" : "default"} className={cn("rounded-full", status === "cancelled" || status === "refused" ? "text-rose-300" : "bg-brand-600 text-white hover:bg-brand-500")} disabled={busy === order.id} onClick={() => void move(order, status)}>
+                    <Button key={status} variant={status === "cancelled" || status === "refused" || status === "itemproblem" ? "outline" : "default"} className={cn("rounded-full", status === "cancelled" || status === "refused" || status === "itemproblem" ? "text-rose-300" : "bg-brand-600 text-white hover:bg-brand-500")} disabled={busy === order.id} onClick={() => void move(order, status)}>
                       {NEXT_LABEL[status] ?? status}
                     </Button>
                   ))}
