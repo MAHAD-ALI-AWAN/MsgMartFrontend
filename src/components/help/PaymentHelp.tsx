@@ -56,6 +56,18 @@ export function PaymentHelp() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (session?.accessToken) void load();
   }, [session?.accessToken, load]);
+  // A request just sent is answered by MsgMart AI in the background: look again a few times until it has a reply.
+  const waiting = cases.some((row) => row.status === "open" && !row.reply);
+  useEffect(() => {
+    if (!waiting) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      void load();
+      if (tries >= 8) clearInterval(timer);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [waiting, load]);
 
   if (!session?.accessToken) {
     return <Card icon={LifeBuoy} title="A payment went wrong?" description="Sign in to MsgMart to send us a payment problem and read our answer."><span /></Card>;
@@ -67,7 +79,7 @@ export function PaymentHelp() {
     setError("");
     try {
       const made = await supportApi<HelpCase>("cases", { role, topic, orderId: orderId ? Number(orderId) : 0, reference, message, ...(photo ? { photo } : {}) });
-      setSent(made.status === "open" ? "Sent. The MsgMart team will look at it and answer here. You get a notification." : "MsgMart AI checked your payment. Its answer is below.");
+      setSent(made.status === "open" ? "Sent. MsgMart AI is checking your payment now: its answer appears below in a few seconds. If it cannot settle it, the MsgMart team answers here and you get a notification." : "MsgMart AI checked your payment. Its answer is below.");
       setOpening(false);
       setMessage("");
       setOrderId("");
