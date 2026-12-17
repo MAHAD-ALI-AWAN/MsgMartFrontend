@@ -83,6 +83,12 @@ export interface Delivery {
   /** Cash the rider takes at the door; 0 when the buyer paid by card. */
   collect: number;
   accepted: boolean;
+  /** Five wrong delivery codes: only MsgMart support can finish or unlock it. */
+  doorLocked?: boolean;
+  /** When it locked: the rider has 5 minutes from then to reach admin support. */
+  doorLockedAt?: string | null;
+  /** The rider already reached out. */
+  doorContacted?: boolean;
   /** The buyer's shared place; only after the rider accepts. */
   dest: { lat: number; lng: number } | null;
   /** The delivery window the buyer picked, if any. */

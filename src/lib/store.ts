@@ -162,6 +162,8 @@ export interface StoreOrder {
   /** 'card' orders are paid online first and are packed once the payment is confirmed. */
   paymentMethod?: "cod" | "card";
   paid?: boolean;
+  /** 'asked': the delivery code locked and the helper is waiting for the buyer's answer. */
+  doorCheck?: string;
   /** Who delivers this order, and MsgMart's delivery charge inside deliveryFee. */
   deliveryBy?: "shop" | "msgmart" | "pickup";
   serviceFee?: number;

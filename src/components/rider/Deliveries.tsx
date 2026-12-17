@@ -7,6 +7,7 @@ import { Card } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { RiderMap } from "@/components/store/RiderMap";
 import { money } from "@/components/ToolFields";
+import { supportApi } from "@/lib/support";
 import { riderApi, type AvailableOrder, type Deliveries as Data, type Split } from "@/lib/rider";
 import { getAccessToken } from "@/lib/session";
 import { toSearchImage } from "@/lib/photo";
@@ -103,6 +104,18 @@ export function Deliveries() {
     setAccepting(0);
   }
 
+  /** The rider tells admin support about a locked code; the profile is no longer at risk. */
+  async function reachSupport(id: number) {
+    setAccepting(id);
+    try {
+      await supportApi(`door-check/${id}/rider-contact`, {});
+      await load();
+    } catch (problem) {
+      setNote(problem instanceof Error ? problem.message : "Could not reach support. Try again now.");
+    }
+    setAccepting(0);
+  }
+
   /** The order being handed over, and who the rider says took it. */
   const [handing, setHanding] = useState<{ id: number; name: string; code: string; opened: boolean } | null>(null);
   async function finish(id: number, receivedBy: string, code: string, opened: boolean) {
@@ -117,6 +130,9 @@ export function Deliveries() {
       setHanding(null);
     } catch (problem) {
       setNote(problem instanceof Error ? problem.message : "Could not finish.");
+      // The fifth wrong code locks the order: close the form and reload so the support box shows at once.
+      if (problem instanceof Error && /too many wrong codes/i.test(problem.message)) setHanding(null);
+      void load();
     }
     setAccepting(0);
   }
@@ -325,7 +341,20 @@ export function Deliveries() {
                     <p className="text-[11px] text-shade-500">The order is cancelled and you take the parcel back to the shop. This does not count against the buyer. Staff see your photos.</p>
                   </div>
                 )}
-                {order.accepted && handing?.id !== order.id && problem?.id !== order.id && (
+                {order.doorLocked && (
+                  <div role="alert" className="mt-2 space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-100">
+                    <p className="font-semibold">Too many OTP code failure attempts, reach out to admin support within 5 minutes, or your profile will be deactivated.</p>
+                    {order.doorContacted ? (
+                      <p>Admin support has your message and can see your name. Stay with the parcel until they tell you what to do.</p>
+                    ) : (
+                      <>
+                        <p>Do not hand over the parcel. Tell admin support now:</p>
+                        <Button className="h-10 w-full rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={accepting === order.id} onClick={() => void reachSupport(order.id)}>Reach out to admin support</Button>
+                      </>
+                    )}
+                  </div>
+                )}
+                {order.accepted && !order.doorLocked && handing?.id !== order.id && problem?.id !== order.id && (
                   <Button className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => setHanding({ id: order.id, name: order.customerName, code: "", opened: false })}>
                     {order.collect ? `Delivered · I took PKR ${order.collect.toLocaleString()}` : "Delivered to the buyer"}
                   </Button>
