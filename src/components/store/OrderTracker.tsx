@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, CreditCard, PackageCheck, RotateCcw, Star, XCircle } from "lucide-react";
+import { Check, CreditCard, Loader2, PackageCheck, RotateCcw, Star, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAccessToken } from "@/lib/session";
 import { money, storeApi, type OrderStatus, type StoreOrder } from "@/lib/store";
@@ -40,9 +40,14 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
     };
     document.addEventListener("visibilitychange", look);
     window.addEventListener("focus", look);
+    // The money can reach the server a little after the buyer is back: keep asking for a couple of minutes.
+    const again = setInterval(look, 4000);
+    const stop = setTimeout(() => clearInterval(again), 150_000);
     return () => {
       document.removeEventListener("visibilitychange", look);
       window.removeEventListener("focus", look);
+      clearInterval(again);
+      clearTimeout(stop);
     };
   }, [unpaidCard, order.id]);
 
@@ -51,8 +56,11 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
     setPayNote("");
     try {
       const result = await storeApi<{ paid: boolean; url?: string }>(`orders/${order.id}/pay`, {});
-      if (result.url) window.location.assign(result.url);
-      else setPayNote("Payment received.");
+      if (result.url) {
+        window.location.assign(result.url);
+        return;
+      }
+      setPayNote("Payment received.");
     } catch (problem) {
       setPayNote(problem instanceof Error ? problem.message : "The payment could not start.");
     }
@@ -166,7 +174,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           <p className={cn("text-xs", paid ? "text-emerald-300" : "text-amber-300")}>{advance ? (paid ? `Advance paid. Pay ${money(order.total - dueOnline)} in cash at the door.` : "The shop sends it once you pay the advance") : paid ? "Paid by card" : "Waiting for your card payment"}</p>
           {unpaidCard && (
             <Button type="button" onClick={() => void payNow()} disabled={paying} className="h-9 w-full rounded-full bg-brand-600 text-xs text-white hover:bg-brand-500">
-              <CreditCard className="mr-1.5 size-3.5" /> {advance ? "Pay advance" : "Pay now"} · {money(dueOnline)}
+              {paying ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <CreditCard className="mr-1.5 size-3.5" />} {paying ? "Opening payment…" : `${advance ? "Pay advance" : "Pay now"} · ${money(dueOnline)}`}
             </Button>
           )}
           {payNote && <p role="alert" className="text-xs text-rose-300">{payNote}</p>}

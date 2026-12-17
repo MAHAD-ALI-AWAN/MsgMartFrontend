@@ -469,6 +469,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
 
   /** Sends the buyer to the card payment page; they come back to /pay-return. */
   async function payByCard(orderId: number) {
+    say({ from: "store", text: "Opening the secure payment page…" });
     try {
       const result = await storeApi<{ paid: boolean; url?: string }>(`orders/${orderId}/pay`, {});
       if (result.url) window.location.assign(result.url);
