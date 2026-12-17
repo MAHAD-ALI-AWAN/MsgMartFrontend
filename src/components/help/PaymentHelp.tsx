@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, LifeBuoy } from "lucide-react";
 import { Card } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
-import { toReceiptImage } from "@/lib/photo";
+import { ReceiptField } from "@/components/ReceiptField";
 import { useSession } from "@/lib/session";
 import { supportApi, TOPICS, type CaseRole, type HelpCase } from "@/lib/support";
 import { cn } from "@/lib/utils";
@@ -110,13 +110,7 @@ export function PaymentHelp() {
             <label className="block space-y-1 text-xs text-shade-300">Tell us what happened
               <textarea className={field} rows={4} maxLength={1000} required minLength={10} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="When did you pay, how much, and what did you see?" />
             </label>
-            <label className="block space-y-1 text-xs text-shade-300">Screenshot of the payment (optional, but it helps us a lot)
-              <input type="file" accept="image/*" className="block w-full text-xs text-shade-200 file:mr-2 file:rounded-full file:border-0 file:bg-shade-800 file:px-3 file:py-1.5 file:text-white" onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (!file) return setPhoto("");
-                toReceiptImage(file).then(setPhoto, (problem: Error) => { setPhoto(""); setError(problem.message); });
-              }} />
-            </label>
+            <ReceiptField label="Screenshot of the payment (optional, but it helps us a lot)" value={photo} onChange={setPhoto} onError={setError} required={false} />
             {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={() => setOpening(false)} className="rounded-full border-shade-700">Cancel</Button>

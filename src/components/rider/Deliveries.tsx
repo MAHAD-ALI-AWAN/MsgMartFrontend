@@ -9,7 +9,8 @@ import { RiderMap } from "@/components/store/RiderMap";
 import { money } from "@/components/ToolFields";
 import { riderApi, type AvailableOrder, type Deliveries as Data, type Split } from "@/lib/rider";
 import { getAccessToken } from "@/lib/session";
-import { toReceiptImage, toSearchImage } from "@/lib/photo";
+import { toSearchImage } from "@/lib/photo";
+import { ReceiptField } from "@/components/ReceiptField";
 import { AppTools, hasAppTools } from "@/lib/app-tools";
 import { cn } from "@/lib/utils";
 
@@ -258,14 +259,7 @@ export function Deliveries() {
                 </ul>
               </details>
               <input className="h-9 w-full rounded-lg border border-shade-700 bg-shade-900 px-2 text-sm text-white" placeholder="Transaction id" value={refs[0] ?? ""} onChange={(event) => setRefs({ 0: event.target.value })} />
-              <label className="block text-xs text-amber-100">Receipt of the transfer (photo or screenshot)
-                <input type="file" accept="image/*" className="mt-1 block w-full text-xs text-shade-200 file:mr-2 file:rounded-full file:border-0 file:bg-shade-800 file:px-3 file:py-1.5 file:text-white" onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return setReceipt("");
-                  toReceiptImage(file).then((image) => { setReceipt(image); setNote(""); }, (problem: Error) => { setReceipt(""); setNote(problem.message); });
-                }} />
-              </label>
-              {receipt && <p className="text-[11px] text-emerald-300">Receipt added.</p>}
+              <ReceiptField label="Receipt of the transfer (photo or screenshot)" value={receipt} onChange={(image) => { setReceipt(image); if (image) setNote(""); }} onError={setNote} />
               <Button className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500" disabled={accepting === -1 || !receipt || !(refs[0] ?? "").trim()} onClick={() => void sendMoney()}>{accepting === -1 ? "Saving…" : "Confirm payment sent"}</Button>
             </div>
           )}
