@@ -25,13 +25,16 @@ export interface RiderApplication {
   vehicleType: string;
   vehicleNumber: string;
   licenseNumber: string;
+  licenseExpiry?: string;
+  registrationOwner?: string;
+  chassisNumber?: string;
   emergencyContact: string;
   extra: Record<string, string>;
   createdAt: string;
   decidedAt: string | null;
 }
 
-export type PhotoKind = "face" | "id";
+export type PhotoKind = "face" | "face-left" | "face-right" | "id" | "id-back" | "license" | "vehicle" | "registration";
 
 export interface RiderState {
   rule: RiderRule;
@@ -46,6 +49,7 @@ export const FACE_CHALLENGES: Array<{ id: string; text: string }> = [
   { id: "smile", text: "Smile" },
   { id: "look-up", text: "Look up, then back at the camera" },
   { id: "blink-twice", text: "Blink twice" },
+  { id: "turn-both", text: "Look straight, then turn your head left and right" },
 ];
 
 export async function riderApi<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {

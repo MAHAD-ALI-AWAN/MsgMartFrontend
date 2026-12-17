@@ -4,17 +4,18 @@
 // The face scan asks for a movement and counts down before it takes the picture.
 import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, ScanFace, X } from "lucide-react";
+import type { PhotoKind } from "@/lib/rider";
 
-const SIDE = 960;
+const SIDE = 1280;
 const MAX_CHARS = 690_000;
 
-export function LiveCapture({ mode, instruction, onDone, onClose }: { mode: "face" | "id"; instruction: string; onDone: (image: string) => void; onClose: () => void }) {
+export function LiveCapture({ mode, instruction, onDone, onClose }: { mode: PhotoKind; instruction: string; onDone: (image: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [count, setCount] = useState<number | null>(null);
-  const face = mode === "face";
+  const face = mode.startsWith("face");
 
   useEffect(() => {
     let active = true;

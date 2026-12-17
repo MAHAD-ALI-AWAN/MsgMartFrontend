@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bike, CheckCircle2, Clock, IdCard, Loader2, ScanFace, XCircle } from "lucide-react";
+import { Bike, CheckCircle2, Clock, FileText, IdCard, Loader2, ScanFace, Truck, XCircle } from "lucide-react";
 import { Card, PageShell } from "@/components/PageShell";
 import { Deliveries } from "@/components/rider/Deliveries";
 import { Earnings } from "@/components/rider/Earnings";
@@ -12,7 +12,7 @@ import { LiveCapture } from "@/components/rider/LiveCapture";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCountry } from "@/lib/country";
-import { FACE_CHALLENGES, riderApi, type PhotoKind, type RiderState } from "@/lib/rider";
+import { riderApi, type PhotoKind, type RiderState } from "@/lib/rider";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +27,7 @@ function Label({ text, children }: { text: string; children: React.ReactNode }) 
   );
 }
 
-const EMPTY = { fullName: "", idNumber: "", birthDate: "", city: "", address: "", emergencyContact: "", vehicleType: "", vehicleNumber: "", licenseNumber: "" };
+const EMPTY = { fullName: "", idNumber: "", birthDate: "", city: "", address: "", emergencyContact: "", vehicleType: "", vehicleNumber: "", licenseNumber: "", licenseExpiry: "", registrationOwner: "", chassisNumber: "" };
 
 export default function RiderPage() {
   const session = useSession();
@@ -40,9 +40,8 @@ export default function RiderPage() {
   const [previews, setPreviews] = useState<Partial<Record<PhotoKind, string>>>({});
   const [sending, setSending] = useState<PhotoKind | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
-  // One movement is asked for the whole scan; it is told to the server with the picture.
-  const [challenge] = useState(() => FACE_CHALLENGES[Math.floor(Math.random() * FACE_CHALLENGES.length)]);
 
   const load = useCallback(async () => {
     try {
@@ -50,7 +49,7 @@ export default function RiderPage() {
       setState(next);
       setLoadError("");
       const old = next.application;
-      setForm((prev) => (old ? { ...prev, fullName: old.fullName, idNumber: old.idNumber, birthDate: old.birthDate, city: old.city, address: old.address, emergencyContact: old.emergencyContact, vehicleType: old.vehicleType, vehicleNumber: old.vehicleNumber, licenseNumber: old.licenseNumber } : { ...prev, vehicleType: prev.vehicleType || next.rule.vehicleTypes[0] || "" }));
+      setForm((prev) => (old ? { ...prev, fullName: old.fullName, idNumber: old.idNumber, birthDate: old.birthDate, city: old.city, address: old.address, emergencyContact: old.emergencyContact, vehicleType: old.vehicleType, vehicleNumber: old.vehicleNumber, licenseNumber: old.licenseNumber, licenseExpiry: old.licenseExpiry ?? "", registrationOwner: old.registrationOwner ?? "", chassisNumber: old.chassisNumber ?? "" } : { ...prev, vehicleType: prev.vehicleType || next.rule.vehicleTypes[0] || "" }));
       if (old) setExtra(old.extra);
     } catch (problem) {
       setLoadError(problem instanceof Error ? problem.message : "Could not load.");
@@ -69,10 +68,18 @@ export default function RiderPage() {
   const steps = useMemo(() => {
     if (!rule) return [];
     return [
-      rule.requireIdPhoto && { kind: "id" as const, title: `${rule.idLabel} photo`, text: `Take a clear photo of the front of your ${rule.idLabel}.`, icon: IdCard, instruction: `Put your ${rule.idLabel} flat, fill the screen, no glare.` },
-      rule.requireFace && { kind: "face" as const, title: "Live face scan", text: "A live scan of your face. Photos from your gallery are not accepted.", icon: ScanFace, instruction: `${challenge.text}, then hold still.` },
+      rule.requireIdPhoto && { kind: "id" as const, title: `${rule.idLabel}, front`, text: `Take a clear photo of the front of your ${rule.idLabel}.`, icon: IdCard, instruction: `Put your ${rule.idLabel} flat, fill the screen, no glare. All four corners and the numbers must be readable.` },
+      rule.requireIdPhoto && { kind: "id-back" as const, title: `${rule.idLabel}, back`, text: `The back of your ${rule.idLabel}.`, icon: IdCard, instruction: `Turn the ${rule.idLabel} over, fill the screen, no glare.` },
+      rule.requireFace && { kind: "face" as const, title: "Face scan 1: look straight", text: "A live scan of your face, in three steps. Photos from your gallery are not accepted. Take off glasses and any mask or cap.", icon: ScanFace, instruction: "Look straight at the camera and hold still." },
+      rule.requireFace && { kind: "face-left" as const, title: "Face scan 2: turn left", text: "Turn your head to YOUR LEFT.", icon: ScanFace, instruction: "Slowly turn your head to YOUR LEFT, then hold still." },
+      rule.requireFace && { kind: "face-right" as const, title: "Face scan 3: turn right", text: "Turn your head to YOUR RIGHT.", icon: ScanFace, instruction: "Slowly turn your head to YOUR RIGHT, then hold still." },
+      ...(rule.requireLicense && !bicycle ? [
+        { kind: "license" as const, title: "Driving licence", text: "The front of your driving licence. It must not be expired.", icon: IdCard, instruction: "Put your licence flat, fill the screen, no glare. The number and expiry date must be readable." },
+        { kind: "vehicle" as const, title: "Your vehicle", text: "A photo of the vehicle you will ride, with the number plate readable.", icon: Truck, instruction: "Stand a few steps back so the whole vehicle and its number plate are in the picture." },
+        { kind: "registration" as const, title: "Vehicle registration", text: "The registration book or smart card of the vehicle.", icon: FileText, instruction: "Put the registration flat, fill the screen. The owner name, number and chassis number must be readable." },
+      ] : []),
     ].filter(Boolean) as Array<{ kind: PhotoKind; title: string; text: string; icon: React.ComponentType<{ className?: string }>; instruction: string }>;
-  }, [rule, challenge]);
+  }, [rule, bicycle]);
 
   async function sendPhoto(kind: PhotoKind, image: string) {
     setCapturing(null);
@@ -82,7 +89,12 @@ export default function RiderPage() {
       await riderApi("photo", { kind, image });
       setPreviews((prev) => ({ ...prev, [kind]: image }));
       setState((prev) => prev && { ...prev, photos: { ...prev.photos, [kind]: true } });
+      // The face scan runs on by itself: straight, then left, then right.
+      const next = kind === "face" ? "face-left" : kind === "face-left" ? "face-right" : null;
+      if (next && scanning) setCapturing(next);
+      else setScanning(false);
     } catch (problem) {
+      setScanning(false);
       setError(problem instanceof Error ? problem.message : "The photo could not be sent.");
     } finally {
       setSending(null);
@@ -94,7 +106,7 @@ export default function RiderPage() {
     setBusy(true);
     setError("");
     try {
-      const next = await riderApi<RiderState>("apply", { ...form, extra, faceChallenge: challenge.id, country: country.code }, "PUT");
+      const next = await riderApi<RiderState>("apply", { ...form, extra, faceChallenge: "turn-both", country: country.code }, "PUT");
       setState(next);
       window.scrollTo({ top: 0 });
     } catch (problem) {
@@ -176,6 +188,9 @@ export default function RiderPage() {
               </Label>
               {!bicycle && <Label text="Vehicle number"><Input value={form.vehicleNumber} onChange={set("vehicleNumber")} maxLength={30} required className={field} /></Label>}
               {!bicycle && rule.requireLicense && <Label text="Driving licence number"><Input value={form.licenseNumber} onChange={set("licenseNumber")} maxLength={40} required className={field} /></Label>}
+              {!bicycle && rule.requireLicense && <Label text="Licence expiry date"><Input type="date" value={form.licenseExpiry} onChange={set("licenseExpiry")} required className={field} /></Label>}
+              {!bicycle && rule.requireLicense && <Label text="Owner name on the vehicle registration"><Input value={form.registrationOwner} onChange={set("registrationOwner")} maxLength={80} required className={field} /></Label>}
+              {!bicycle && rule.requireLicense && <Label text="Chassis number (on the registration)"><Input value={form.chassisNumber} onChange={set("chassisNumber")} maxLength={40} required className={field} /></Label>}
             </div>
           </Card>
 
@@ -189,10 +204,10 @@ export default function RiderPage() {
                       <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", done ? "bg-emerald-500/15 text-emerald-300" : "bg-brand-500/15 text-brand-300")}><Icon className="size-5" /></span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-white">{title} {done && <span className="text-xs text-emerald-300">· done</span>}</p>
-                        <p className="text-[11px] leading-snug text-shade-400">{kind === "face" && !done ? `${text} You will be asked: ${challenge.text.toLowerCase()}.` : text}</p>
+                        <p className="text-[11px] leading-snug text-shade-400">{text}</p>
                       </div>
                       {previews[kind] && <img src={previews[kind]} alt="" className="size-11 shrink-0 rounded-lg object-cover" />}
-                      <Button type="button" variant="outline" disabled={sending !== null} onClick={() => { setError(""); setCapturing(kind) }} className="shrink-0 rounded-full border-shade-700 text-xs">
+                      <Button type="button" variant="outline" disabled={sending !== null} onClick={() => { setError(""); setScanning(kind === "face"); setCapturing(kind); }} className="shrink-0 rounded-full border-shade-700 text-xs">
                         {sending === kind ? <Loader2 className="size-4 animate-spin" /> : done ? "Retake" : "Start"}
                       </Button>
                     </div>
@@ -210,7 +225,7 @@ export default function RiderPage() {
         </form>
       )}
 
-      {capturing && <LiveCapture mode={capturing} instruction={steps.find((step) => step.kind === capturing)?.instruction ?? ""} onDone={(image) => void sendPhoto(capturing, image)} onClose={() => setCapturing(null)} />}
+      {capturing && <LiveCapture mode={capturing} instruction={steps.find((step) => step.kind === capturing)?.instruction ?? ""} onDone={(image) => void sendPhoto(capturing, image)} onClose={() => { setCapturing(null); setScanning(false); }} />}
     </PageShell>
   );
 }
