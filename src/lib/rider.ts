@@ -102,7 +102,7 @@ export interface Deliveries {
   /** On duty: the phone shares its place even with no order. */
   onDuty?: boolean;
   /** Locked orders the buyer or staff settled in the last hour: the rider still sees what happened. */
-  lockedSettled?: Array<{ id: number; customerName: string; by: 'buyer' | 'support'; at: string | null; contacted: boolean }>;
+  lockedSettled?: Array<{ id: number; customerName: string; by: 'buyer' | 'support'; at: string | null; contacted: boolean; needsContact?: boolean; lockedAt?: string | null }>;
   orders: Delivery[];
 }
 

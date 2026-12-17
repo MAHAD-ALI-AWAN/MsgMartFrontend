@@ -300,10 +300,16 @@ export function Deliveries() {
               )}
             </div>
           )}
-          {(data.lockedSettled ?? []).map((done) => (
+          {(data.lockedSettled ?? []).map((done) => done.needsContact ? (
+            <div key={`settled-${done.id}`} role="alert" className="space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-100">
+              <p className="font-semibold">Too many OTP code failure attempts, reach out to admin support within 5 minutes, or your profile will be deactivated.</p>
+              <p>Order #{done.id}: the buyer confirmed the code in their app, so the delivery is complete. Admin support still needs to ask you why the code failed at the door.</p>
+              <Button className="h-10 w-full rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={accepting === done.id} onClick={() => void reachSupport(done.id)}>Reach out to admin support</Button>
+            </div>
+          ) : (
             <div key={`settled-${done.id}`} role="status" className="space-y-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-100">
               <p className="font-semibold">Order #{done.id}: the locked code is settled.</p>
-              <p>{done.by === "buyer" ? "The buyer confirmed the delivery code in their app, so this delivery is complete." : "MsgMart support confirmed with the buyer, so this delivery is complete."} {done.contacted ? "Thank you for reaching out to admin support." : "Next time, reach out to admin support as soon as a code locks."}</p>
+              <p>{done.by === "buyer" ? "The buyer confirmed the delivery code in their app, so this delivery is complete." : "MsgMart support confirmed with the buyer, so this delivery is complete."} {done.contacted ? "Admin support has your message and will ask you what happened." : "Next time, reach out to admin support as soon as a code locks."}</p>
             </div>
           ))}
           {orders.length > 0 && <ul className="space-y-2">
