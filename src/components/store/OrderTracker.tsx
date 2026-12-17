@@ -124,7 +124,12 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
       {order.holdUntil && order.status === "placed" && new Date(order.holdUntil).getTime() > now && (
         <p className="text-[11px] text-amber-300">The shop is closed now and starts on your order when it opens, {new Date(order.holdUntil).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.</p>
       )}
-      {order.refusedAt && <p className="text-[11px] text-rose-300">Marked as refused at the door.</p>}
+      {order.refusedAt && !order.refusalVoided && <p className="text-[11px] text-rose-300">Marked as refused at the door. If this is not true, report a problem so MsgMart can fix it.</p>}
+      {order.doorCode && order.status === "shipped" && (
+        <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+          Your delivery code: <b className="font-mono text-lg tracking-[0.3em]">{order.doorCode}</b>. Tell it to the rider only when you are holding the parcel. Never give it before.
+        </p>
+      )}
       {order.courier && order.status !== "cancelled" && (
         <p className="flex flex-wrap items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2 py-1.5 text-[11px] text-brand-100">
           <span>Sent with <b>{order.courier}</b>{order.trackingNo ? <> · tracking <b className="font-mono">{order.trackingNo}</b></> : null}</span>

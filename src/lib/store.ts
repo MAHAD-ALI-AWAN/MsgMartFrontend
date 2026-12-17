@@ -193,6 +193,10 @@ export interface StoreOrder {
   deliveredAt?: string | null;
   /** Who took the parcel at the door, as the rider wrote it. */
   receivedBy?: string | null;
+  /** The 4-digit code the buyer tells the rider at the door; only while the parcel is on its way. */
+  doorCode?: string;
+  /** Staff found the rider's refusal was not true. */
+  refusalVoided?: boolean;
   /** When it was cancelled. */
   cancelledAt?: string | null;
   /** The buyer's problem report, if they made one. */

@@ -97,13 +97,14 @@ export function Deliveries() {
   }
 
   /** The order being handed over, and who the rider says took it. */
-  const [handing, setHanding] = useState<{ id: number; name: string } | null>(null);
-  async function finish(id: number, receivedBy: string) {
+  const [handing, setHanding] = useState<{ id: number; name: string; code: string } | null>(null);
+  async function finish(id: number, receivedBy: string, code: string) {
     if (receivedBy.trim().length < 2) return setNote("Write the name of the person who took the parcel.");
+    if (!/^\d{4}$/.test(code.trim())) return setNote("Ask the buyer for their 4-digit delivery code.");
     setAccepting(id);
     setNote("");
     try {
-      setData(await riderApi<Data>(`deliveries/${id}/delivered`, { receivedBy: receivedBy.trim() }));
+      setData(await riderApi<Data>(`deliveries/${id}/delivered`, { receivedBy: receivedBy.trim(), code: code.trim() }));
       window.dispatchEvent(new Event("rider-delivered"));
       setHanding(null);
     } catch (problem) {
@@ -114,11 +115,12 @@ export function Deliveries() {
 
   /** The buyer would not take a cash parcel: it goes back to the shop. */
   async function refuse(id: number) {
-    if (!window.confirm(`Did the buyer refuse order #${id} at the door? It is cancelled and you take the parcel back to the shop.`)) return;
+    const reason = window.prompt(`Did the buyer refuse order #${id} at the door? It is cancelled and you take the parcel back to the shop. Write why they refused:`);
+    if (!reason || reason.trim().length < 3) return;
     setAccepting(id);
     setNote("");
     try {
-      setData(await riderApi<Data>(`deliveries/${id}/refused`, {}));
+      setData(await riderApi<Data>(`deliveries/${id}/refused`, { reason: reason.trim() }));
       setHanding(null);
     } catch (problem) {
       setNote(problem instanceof Error ? problem.message : "Could not save that.");
@@ -266,7 +268,7 @@ export function Deliveries() {
                 )}
                 {order.accepted && !order.dest && <p className="mt-2 text-xs text-shade-400">The buyer did not share a location: use the address.</p>}
                 {order.accepted && handing?.id !== order.id && (
-                  <Button className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => setHanding({ id: order.id, name: order.customerName })}>
+                  <Button className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => setHanding({ id: order.id, name: order.customerName, code: "" })}>
                     {order.collect ? `Delivered · I took PKR ${order.collect.toLocaleString()}` : "Delivered to the buyer"}
                   </Button>
                 )}
@@ -276,9 +278,11 @@ export function Deliveries() {
                 {order.accepted && handing?.id === order.id && (
                   <div className="mt-2 space-y-2 rounded-xl border border-emerald-500/40 p-3">
                     <label className="block text-xs text-shade-300">Who took the parcel? (name, or how they are related to the buyer)</label>
-                    <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-sm text-white" maxLength={60} value={handing.name} onChange={(event) => setHanding({ id: order.id, name: event.target.value })} aria-label="Name of the person who took the parcel" />
+                    <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-sm text-white" maxLength={60} value={handing.name} onChange={(event) => setHanding({ ...handing, name: event.target.value })} aria-label="Name of the person who took the parcel" />
+                    <label className="block text-xs text-shade-300">Delivery code: the buyer shows 4 digits in their MsgMart order</label>
+                    <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-center text-lg tracking-[0.5em] text-white" inputMode="numeric" maxLength={4} value={handing.code} onChange={(event) => setHanding({ ...handing, code: event.target.value.replace(/\D/g, "") })} aria-label="Buyer's delivery code" />
                     <div className="flex gap-2">
-                      <Button className="flex-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-500" disabled={accepting === order.id} onClick={() => void finish(order.id, handing.name)}>{accepting === order.id ? "Saving…" : "Confirm delivered"}</Button>
+                      <Button className="flex-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-500" disabled={accepting === order.id} onClick={() => void finish(order.id, handing.name, handing.code)}>{accepting === order.id ? "Saving…" : "Confirm delivered"}</Button>
                       <Button variant="outline" className="rounded-full" disabled={accepting === order.id} onClick={() => setHanding(null)}>Back</Button>
                     </div>
                     <p className="text-[11px] text-shade-500">This cannot be undone. The buyer is told, and the name is kept with the order.</p>
