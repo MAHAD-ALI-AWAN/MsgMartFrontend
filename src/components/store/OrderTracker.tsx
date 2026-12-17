@@ -124,7 +124,9 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
       {order.holdUntil && order.status === "placed" && new Date(order.holdUntil).getTime() > now && (
         <p className="text-[11px] text-amber-300">The shop is closed now and starts on your order when it opens, {new Date(order.holdUntil).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.</p>
       )}
-      {order.refusedAt && !order.refusalVoided && <p className="text-[11px] text-rose-300">Marked as refused at the door. If this is not true, report a problem so MsgMart can fix it.</p>}
+      {order.refusedAt && order.refuseKind === "item" && <p className="text-[11px] text-amber-300">Cancelled at the door: the item was wrong or damaged when the parcel was opened. This does not count against your cash on delivery.</p>}
+      {order.refusedAt && order.refuseKind !== "item" && !order.refusalVoided && <p className="text-[11px] text-rose-300">Marked as refused at the door. If this is not true, report a problem so MsgMart can fix it.</p>}
+      {order.status === "shipped" && order.doorCode && <p className="text-[11px] text-sky-300">The MsgMart rider will ask you to open the parcel and check the item in front of them before you take it.</p>}
       {order.doorCode && order.status === "shipped" && (
         <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
           Your delivery code: <b className="font-mono text-lg tracking-[0.3em]">{order.doorCode}</b>. Tell it to the rider only when you are holding the parcel. Never give it before.

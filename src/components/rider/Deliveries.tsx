@@ -9,6 +9,7 @@ import { RiderMap } from "@/components/store/RiderMap";
 import { money } from "@/components/ToolFields";
 import { riderApi, type AvailableOrder, type Deliveries as Data, type Split } from "@/lib/rider";
 import { getAccessToken } from "@/lib/session";
+import { toSearchImage } from "@/lib/photo";
 import { AppTools, hasAppTools } from "@/lib/app-tools";
 import { cn } from "@/lib/utils";
 
@@ -97,18 +98,45 @@ export function Deliveries() {
   }
 
   /** The order being handed over, and who the rider says took it. */
-  const [handing, setHanding] = useState<{ id: number; name: string; code: string } | null>(null);
-  async function finish(id: number, receivedBy: string, code: string) {
+  const [handing, setHanding] = useState<{ id: number; name: string; code: string; opened: boolean } | null>(null);
+  async function finish(id: number, receivedBy: string, code: string, opened: boolean) {
+    if (!opened) return setNote("Ask the buyer to open the parcel and check it in front of you first.");
     if (receivedBy.trim().length < 2) return setNote("Write the name of the person who took the parcel.");
     if (!/^\d{4}$/.test(code.trim())) return setNote("Ask the buyer for their 4-digit delivery code.");
     setAccepting(id);
     setNote("");
     try {
-      setData(await riderApi<Data>(`deliveries/${id}/delivered`, { receivedBy: receivedBy.trim(), code: code.trim() }));
+      setData(await riderApi<Data>(`deliveries/${id}/delivered`, { receivedBy: receivedBy.trim(), code: code.trim(), opened }));
       window.dispatchEvent(new Event("rider-delivered"));
       setHanding(null);
     } catch (problem) {
       setNote(problem instanceof Error ? problem.message : "Could not finish.");
+    }
+    setAccepting(0);
+  }
+
+  /** The parcel was opened at the door and the item is wrong or damaged: why, and photos taken with the camera. */
+  const [problem, setProblem] = useState<{ id: number; reason: string; photos: string[] } | null>(null);
+  async function addProofPhoto(file: File | undefined) {
+    if (!file || !problem || problem.photos.length >= 3) return;
+    try {
+      const image = await toSearchImage(file);
+      setProblem((old) => old && { ...old, photos: [...old.photos, image] });
+    } catch {
+      setNote("That photo could not be read. Try again.");
+    }
+  }
+  async function sendProblem() {
+    if (!problem) return;
+    if (problem.reason.trim().length < 3) return setNote("Write what is wrong with the item.");
+    if (!problem.photos.length) return setNote("Take at least one photo of the problem.");
+    setAccepting(problem.id);
+    setNote("");
+    try {
+      setData(await riderApi<Data>(`deliveries/${problem.id}/item-problem`, { reason: problem.reason.trim(), images: problem.photos }));
+      setProblem(null);
+    } catch (failure) {
+      setNote(failure instanceof Error ? failure.message : "Could not save that.");
     }
     setAccepting(0);
   }
@@ -267,24 +295,52 @@ export function Deliveries() {
                   </div>
                 )}
                 {order.accepted && !order.dest && <p className="mt-2 text-xs text-shade-400">The buyer did not share a location: use the address.</p>}
-                {order.accepted && handing?.id !== order.id && (
-                  <Button className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => setHanding({ id: order.id, name: order.customerName, code: "" })}>
+                {order.accepted && problem?.id === order.id && (
+                  <div className="mt-2 space-y-2 rounded-xl border border-rose-500/40 p-3">
+                    <label className="block text-xs text-shade-300">What is wrong with the item? The buyer opened the parcel in front of you.</label>
+                    <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-sm text-white" maxLength={200} value={problem.reason} onChange={(event) => setProblem({ ...problem, reason: event.target.value })} aria-label="What is wrong with the item" />
+                    <div className="flex flex-wrap gap-2">
+                      {problem.photos.map((photo, n) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img key={n} src={photo} alt={`Problem photo ${n + 1}`} className="size-16 rounded-lg object-cover" />
+                      ))}
+                      {problem.photos.length < 3 && (
+                        <label className="flex size-16 cursor-pointer items-center justify-center rounded-lg border border-dashed border-shade-600 text-center text-[11px] text-shade-300">
+                          + Photo
+                          <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => { void addProofPhoto(event.target.files?.[0]); event.target.value = ""; }} />
+                        </label>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={accepting === order.id} onClick={() => void sendProblem()}>{accepting === order.id ? "Saving…" : "Cancel the order"}</Button>
+                      <Button variant="outline" className="rounded-full" disabled={accepting === order.id} onClick={() => setProblem(null)}>Back</Button>
+                    </div>
+                    <p className="text-[11px] text-shade-500">The order is cancelled and you take the parcel back to the shop. This does not count against the buyer. Staff see your photos.</p>
+                  </div>
+                )}
+                {order.accepted && handing?.id !== order.id && problem?.id !== order.id && (
+                  <Button className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => setHanding({ id: order.id, name: order.customerName, code: "", opened: false })}>
                     {order.collect ? `Delivered · I took PKR ${order.collect.toLocaleString()}` : "Delivered to the buyer"}
                   </Button>
                 )}
-                {order.accepted && handing?.id !== order.id && order.collect > 0 && (
+                {order.accepted && handing?.id !== order.id && problem?.id !== order.id && order.collect > 0 && (
                   <button type="button" disabled={accepting === order.id} onClick={() => void refuse(order.id)} className="mt-1.5 w-full text-center text-xs text-rose-300 underline">The buyer refused the parcel</button>
                 )}
                 {order.accepted && handing?.id === order.id && (
                   <div className="mt-2 space-y-2 rounded-xl border border-emerald-500/40 p-3">
+                    <label className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-100">
+                      <input type="checkbox" className="mt-0.5 size-4" checked={handing.opened} onChange={(event) => setHanding({ ...handing, opened: event.target.checked })} />
+                      <span>The buyer opened the parcel in front of me and checked the item. MsgMart riders always have the parcel opened at the door.</span>
+                    </label>
                     <label className="block text-xs text-shade-300">Who took the parcel? (name, or how they are related to the buyer)</label>
                     <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-sm text-white" maxLength={60} value={handing.name} onChange={(event) => setHanding({ ...handing, name: event.target.value })} aria-label="Name of the person who took the parcel" />
                     <label className="block text-xs text-shade-300">Delivery code: the buyer shows 4 digits in their MsgMart order</label>
                     <input className="h-10 w-full rounded-lg border border-shade-700 bg-shade-900 px-3 text-center text-lg tracking-[0.5em] text-white" inputMode="numeric" maxLength={4} value={handing.code} onChange={(event) => setHanding({ ...handing, code: event.target.value.replace(/\D/g, "") })} aria-label="Buyer's delivery code" />
                     <div className="flex gap-2">
-                      <Button className="flex-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-500" disabled={accepting === order.id} onClick={() => void finish(order.id, handing.name, handing.code)}>{accepting === order.id ? "Saving…" : "Confirm delivered"}</Button>
+                      <Button className="flex-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-500" disabled={accepting === order.id} onClick={() => void finish(order.id, handing.name, handing.code, handing.opened)}>{accepting === order.id ? "Saving…" : "Confirm delivered"}</Button>
                       <Button variant="outline" className="rounded-full" disabled={accepting === order.id} onClick={() => setHanding(null)}>Back</Button>
                     </div>
+                    <button type="button" disabled={accepting === order.id} onClick={() => { setProblem({ id: order.id, reason: "", photos: [] }); setHanding(null); }} className="w-full text-center text-xs text-rose-300 underline">The item is wrong or damaged</button>
                     <p className="text-[11px] text-shade-500">This cannot be undone. The buyer is told, and the name is kept with the order.</p>
                   </div>
                 )}

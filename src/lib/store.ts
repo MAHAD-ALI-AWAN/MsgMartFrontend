@@ -195,6 +195,8 @@ export interface StoreOrder {
   receivedBy?: string | null;
   /** The 4-digit code the buyer tells the rider at the door; only while the parcel is on its way. */
   doorCode?: string;
+  /** "item": the parcel was opened at the door and the goods were wrong or damaged. */
+  refuseKind?: string;
   /** Staff found the rider's refusal was not true. */
   refusalVoided?: boolean;
   /** When it was cancelled. */
