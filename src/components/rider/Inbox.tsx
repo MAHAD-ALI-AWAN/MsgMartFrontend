@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Inbox as InboxIcon, Loader2, Send } from "lucide-react";
+import { ArrowLeft, Inbox as InboxIcon, Loader2, Send, TriangleAlert } from "lucide-react";
 import { Card } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { supportApi } from "@/lib/support";
 import { useCall } from "./useCall";
 import { cn } from "@/lib/utils";
 
-interface InboxData { calling?: number; unread: number; warnings: number; chats: Array<{ id: number; status: "open" | "closed"; orderId: number; unread: number; updatedAt: string; action: string }> }
+interface InboxData { calling?: number; warningList?: Array<{ id: number; reason: string; orderId: number; at: string }>; unread: number; warnings: number; chats: Array<{ id: number; status: "open" | "closed"; orderId: number; unread: number; updatedAt: string; action: string }> }
 interface ChatData { chat: { id: number; status: "open" | "closed"; orderId: number; action: string }; messages: Array<{ id: number; from: "admin" | "rider" | "ai"; by: string; text: string; createdAt: string }> }
 
 /** The rider's inbox: one-to-one chats MsgMart support opened with them, usually about a payment help request. */
@@ -52,7 +52,21 @@ export function Inbox() {
 
   const unread = inbox?.unread ?? 0;
   const ringing = call.state === "idle" ? (inbox?.calling ?? 0) : 0;
+  const warned = inbox?.warningList ?? [];
   return (
+    <>
+    {warned.length > 0 && (
+      <Card tone="danger" icon={TriangleAlert} title={`${warned.length} warning${warned.length === 1 ? "" : "s"} from MsgMart`} description="Given by MsgMart support after a chat. More warnings can lead to your profile being deactivated.">
+        <ul className="space-y-1.5 text-xs text-shade-100">
+          {warned.map((row) => (
+            <li key={row.id} className="rounded-lg bg-shade-950/60 p-2">
+              {row.reason}
+              <span className="mt-0.5 block text-[10px] text-shade-500">{row.orderId ? `Order #${row.orderId} · ` : ""}{new Date(row.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    )}
     <Card tone="plain" icon={InboxIcon} title={unread ? `Inbox · ${unread} new` : "Inbox"} description="Chats with MsgMart admin support.">
       {ringing > 0 && (
         <div role="alert" className="mb-2 space-y-2 rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-100">
@@ -99,7 +113,6 @@ export function Inbox() {
         </div>
       ) : (
         <div className="space-y-2">
-          {(inbox?.warnings ?? 0) > 0 && <p className="text-xs text-amber-200">You have {inbox?.warnings} warning{inbox?.warnings === 1 ? "" : "s"} from MsgMart support.</p>}
           {!inbox?.chats.length && <p className="text-xs text-shade-400">No chats yet. When MsgMart support needs to talk to you, it appears here.</p>}
           {inbox?.chats.map((row) => (
             <button key={row.id} type="button" onClick={() => void loadChat(row.id)} className="flex w-full items-center gap-2 rounded-xl border border-shade-800 bg-shade-900 px-3 py-2 text-left text-xs text-shade-100">
@@ -112,5 +125,6 @@ export function Inbox() {
         </div>
       )}
     </Card>
+    </>
   );
 }
