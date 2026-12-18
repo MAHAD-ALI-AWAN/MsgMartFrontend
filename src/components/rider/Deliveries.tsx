@@ -105,13 +105,16 @@ export function Deliveries() {
   }
 
   /** The rider tells admin support about a locked code; the profile is no longer at risk. */
+  const [reachNote, setReachNote] = useState<{ id: number; ok: boolean; text: string } | null>(null);
   async function reachSupport(id: number) {
     setAccepting(id);
+    setReachNote(null);
     try {
       await supportApi(`door-check/${id}/rider-contact`, {});
+      setReachNote({ id, ok: true, text: `Sent to admin support at ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. They can see your name and will contact you.` });
       await load();
     } catch (problem) {
-      setNote(problem instanceof Error ? problem.message : "Could not reach support. Try again now.");
+      setReachNote({ id, ok: false, text: `${problem instanceof Error ? problem.message : "It did not send."} Tap the button again now.` });
     }
     setAccepting(0);
   }
@@ -304,7 +307,8 @@ export function Deliveries() {
             <div key={`settled-${done.id}`} role="alert" className="space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-100">
               <p className="font-semibold">Too many OTP code failure attempts, reach out to admin support within 5 minutes, or your profile will be deactivated.</p>
               <p>Order #{done.id}: the buyer confirmed the code in their app, so the delivery is complete. Admin support still needs to ask you why the code failed at the door.</p>
-              <Button className="h-10 w-full rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={accepting === done.id} onClick={() => void reachSupport(done.id)}>Reach out to admin support</Button>
+              <Button className="h-10 w-full rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={accepting === done.id} onClick={() => void reachSupport(done.id)}>{accepting === done.id ? "Sending…" : "Reach out to admin support"}</Button>
+              {reachNote?.id === done.id && <p className={reachNote.ok ? "font-semibold text-emerald-300" : "font-semibold text-amber-200"}>{reachNote.text}</p>}
             </div>
           ) : (
             <div key={`settled-${done.id}`} role="status" className="space-y-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-100">
@@ -357,13 +361,14 @@ export function Deliveries() {
                   <div role="alert" className="mt-2 space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-100">
                     <p className="font-semibold">Too many OTP code failure attempts, reach out to admin support within 5 minutes, or your profile will be deactivated.</p>
                     {order.doorContacted ? (
-                      <p>Admin support has your message and can see your name. Stay with the parcel until they tell you what to do.</p>
+                      <p>✓ Admin support has your message and can see your name. Stay with the parcel until they tell you what to do.</p>
                     ) : (
                       <>
                         <p>Do not hand over the parcel. Tell admin support now:</p>
-                        <Button className="h-10 w-full rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={accepting === order.id} onClick={() => void reachSupport(order.id)}>Reach out to admin support</Button>
+                        <Button className="h-10 w-full rounded-full bg-rose-600 text-white hover:bg-rose-500" disabled={accepting === order.id} onClick={() => void reachSupport(order.id)}>{accepting === order.id ? "Sending…" : "Reach out to admin support"}</Button>
                       </>
                     )}
+                    {reachNote?.id === order.id && <p className={reachNote.ok ? "font-semibold text-emerald-300" : "font-semibold text-amber-200"}>{reachNote.text}</p>}
                   </div>
                 )}
                 {order.accepted && !order.doorLocked && handing?.id !== order.id && problem?.id !== order.id && (

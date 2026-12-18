@@ -7,6 +7,7 @@ import { Bike, CheckCircle2, Clock, FileText, IdCard, Loader2, ScanFace, Truck, 
 import { Card, PageShell } from "@/components/PageShell";
 import { Deliveries } from "@/components/rider/Deliveries";
 import { Earnings } from "@/components/rider/Earnings";
+import { Inbox } from "@/components/rider/Inbox";
 import { PayoutDetails } from "@/components/rider/PayoutDetails";
 import { LiveCapture } from "@/components/rider/LiveCapture";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,8 @@ export default function RiderPage() {
       {loadError && <Card><p role="alert" className="text-sm text-rose-300">{loadError}</p><Button onClick={() => void load()} className="mt-3 rounded-full">Try again</Button></Card>}
 
       {rule && !rule.enabled && <Card><p className="text-sm text-shade-300">MsgMart is not taking riders in {country.name} yet. Check again later.</p></Card>}
+
+      {rule?.enabled && app?.status === "approved" && <Inbox />}
 
       {rule?.enabled && app?.status === "approved" && (
         <Card tone="plain" icon={CheckCircle2} title="You are a MsgMart rider" description={`Approved${app.decidedAt ? ` on ${new Date(app.decidedAt).toLocaleDateString()}` : ""}.`}>
