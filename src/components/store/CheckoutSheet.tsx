@@ -31,6 +31,8 @@ export type Payment = "cod" | "card";
 export interface Fulfilment {
   fulfilment: "delivery" | "pickup";
   slot: string;
+  /** "car" when the buyer asked for a car delivery. */
+  vehicle?: "bike" | "car";
 }
 
 export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode, shopId, cardOk: cardAllowed, inline, onClose, onPlace }: {
@@ -87,7 +89,9 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   const [spot, setSpot] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
   /** MsgMart prices this shop's delivery by distance: it needs the buyer's place. */
   const byDistance = Boolean(options?.byDistance) && !pickup;
-  const ask = `${subtotal}|${applied}|${pickup ? "pickup" : "delivery"}|${paysOnline && prepaid ? "card" : "cod"}|${byDistance && spot ? `${spot.lat.toFixed(4)},${spot.lng.toFixed(4)}` : ""}`;
+  const [pickedVehicle, setVehicle] = useState<"bike" | "car">("bike");
+  const vehicle = byDistance && options?.car ? pickedVehicle : "bike";
+  const ask = `${subtotal}|${applied}|${pickup ? "pickup" : "delivery"}|${paysOnline && prepaid ? "card" : "cod"}|${byDistance && spot ? `${spot.lat.toFixed(4)},${spot.lng.toFixed(4)}` : ""}|${vehicle}`;
   const needsQuote = Boolean(applied) || pickup || (paysOnline && Boolean(prepaid)) || (byDistance && Boolean(spot));
   const [quoted, setQuoted] = useState<{ ask: string; price: Price }>();
   const price = needsQuote && quoted?.ask === ask ? quoted.price : undefined;
@@ -98,7 +102,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     if (!needsQuote) return;
     let stale = false;
     const wanted = ask;
-    storeApi<Price>("coupon", { subtotal, code: applied, ...(shopId ? { shopId } : {}), fulfilment: pickup ? "pickup" : "delivery", payment: paysOnline ? "card" : "cod", ...(byDistance && spot ? { lat: spot.lat, lng: spot.lng } : {}) }).then(
+    storeApi<Price>("coupon", { subtotal, code: applied, ...(shopId ? { shopId } : {}), fulfilment: pickup ? "pickup" : "delivery", payment: paysOnline ? "card" : "cod", ...(byDistance && spot ? { lat: spot.lat, lng: spot.lng } : {}), ...(vehicle === "car" ? { vehicle } : {}) }).then(
       (next) => {
         if (!stale) setQuoted({ ask: wanted, price: next });
       },
@@ -111,7 +115,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     return () => {
       stale = true;
     };
-  }, [ask, needsQuote, applied, subtotal, shopId, pickup, paysOnline, byDistance, spot]);
+  }, [ask, needsQuote, applied, subtotal, shopId, pickup, paysOnline, byDistance, spot, vehicle]);
 
   function apply(next: string) {
     setCode(next);
@@ -175,7 +179,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
     setError("");
     try {
       const place = pickup ? { ...form, address: "", city: "" } : { ...form, ...(spot ? { lat: spot.lat, lng: spot.lng } : {}) };
-      await onPlace(place, price?.coupon ?? "", cardOk ? payment : "cod", { fulfilment: pickup ? "pickup" : "delivery", slot: pickup ? "" : slot });
+      await onPlace(place, price?.coupon ?? "", cardOk ? payment : "cod", { fulfilment: pickup ? "pickup" : "delivery", slot: pickup ? "" : slot, vehicle });
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "The order could not be placed.");
       setBusy(false);
@@ -196,6 +200,16 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
               {([["delivery", "Delivery", Bike], ["pickup", "Pick up myself", Store]] as const).map(([value, label, Icon]) => (
                 <button key={value} type="button" role="radio" aria-checked={fulfilment === value} onClick={() => setFulfilment(value)} className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-sm ${fulfilment === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300"}`}>
                   <Icon className="size-4 text-brand-300" /> {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {byDistance && options?.car && (
+            <div role="radiogroup" aria-label="Delivery vehicle" className="grid grid-cols-2 gap-2">
+              {([["bike", "Bike", "usual rate"], ["car", "Car", `PKR ${options.car.base} for ${options.car.freeKm} km, then ${options.car.perKm}/km`]] as const).map(([value, label, note]) => (
+                <button key={value} type="button" role="radio" aria-checked={vehicle === value} onClick={() => setVehicle(value)} className={`flex flex-col items-center justify-center rounded-2xl border px-3 py-2 text-sm ${vehicle === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300"}`}>
+                  <span>{label}</span>
+                  <span className="text-[11px] text-shade-400">{note}</span>
                 </button>
               ))}
             </div>

@@ -3,7 +3,7 @@
 // Settings › Privacy, laid out like WhatsApp's. Every choice here really applies:
 // last seen and photo are enforced by the server, the rest on this device.
 import { useEffect, useState } from "react";
-import { Fingerprint, Ban, ChevronRight, Clock, Eye, ImageIcon, KeyRound, LockKeyhole, ShieldCheck, Timer } from "lucide-react";
+import { Fingerprint, Ban, UserRound, ChevronRight, Clock, Eye, ImageIcon, KeyRound, LockKeyhole, ShieldCheck, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,9 @@ import { MsgMartNativePlugin } from "@/lib/notify-key";
 import { makeLock, opens } from "@/lib/e2ee/app-lock";
 import { fingerprintAvailable, fingerprintSetting, setFingerprintSetting } from "@/lib/biometric";
 import { TIMER_CHOICES, type Privacy, type Visibility } from "@/lib/e2ee/settings";
+import { ProfilePrompt } from "@/components/ProfilePrompt";
+import { getAccessToken } from "@/lib/session";
+import { forgetInterests } from "@/lib/reels";
 import { cn } from "@/lib/utils";
 import { useMessaging } from "./MessagingProvider";
 
@@ -187,12 +190,22 @@ export function FingerprintRow() {
   );
 }
 
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+
 export function PrivacySettings({ onBlocked }: { onBlocked: () => void }) {
   const { settings, setSettings, lock, secure } = useMessaging();
   const [privacy, setPrivacy] = useState<Privacy | null>(null);
   const [picking, setPicking] = useState<"lastSeen" | "photo" | "timer" | null>(null);
   const [locking, setLocking] = useState(false);
   const [blocked, setBlocked] = useState<number | null>(null);
+  const [forgot, setForgot] = useState(false);
+  const [about, setAbout] = useState<{ birthYear: number | null; country: string | null; city: string | null } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const loadAbout = () => {
+    const token = getAccessToken();
+    if (token) fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } }).then((response) => (response.ok ? response.json() : null)).then((me: { birthYear?: number | null; country?: string | null; city?: string | null } | null) => me && setAbout({ birthYear: me.birthYear ?? null, country: me.country ?? null, city: me.city ?? null })).catch(() => undefined);
+  };
+  useEffect(loadAbout, []);
   const [error, setError] = useState("");
   const ready = secure.status === "ready";
   const timer = settings.defaultTimer ?? 0;
@@ -267,6 +280,19 @@ export function PrivacySettings({ onBlocked }: { onBlocked: () => void }) {
         end={<Switch label="App lock" checked={Boolean(lock)} onChange={() => setLocking(true)} />}
       />
       {lock && <FingerprintRow />}
+      <Row
+        icon={UserRound}
+        title="Your age and place"
+        detail={about?.birthYear ? `Born ${about.birthYear}${about.city ? `, ${about.city}` : ""}${about.country ? ` (${about.country})` : ""}. Used only to show you reels and offers that suit you.` : "Not set yet. Tap to add."}
+        onClick={() => setEditing(true)}
+      />
+      {editing && getAccessToken() && <ProfilePrompt token={getAccessToken() as string} initial={about ?? undefined} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); loadAbout(); }} />}
+      <Row
+        icon={Eye}
+        title="Forget what I like"
+        detail={forgot ? "Done. MsgMart starts learning again from now." : "MsgMart uses what you like, share or follow in Reels to choose which promoted reels to show you. Tap to erase it."}
+        onClick={() => void forgetInterests().then(() => setForgot(true), () => undefined)}
+      />
       <Row icon={Ban} title="Blocked contacts" detail={blocked === null ? undefined : blocked === 0 ? "None" : String(blocked)} onClick={onBlocked} />
 
       <p className="px-4 pt-4 text-[11px] leading-relaxed text-shade-500">

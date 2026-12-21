@@ -5,7 +5,7 @@ import { getCountry } from "@/lib/country";
 import { useEffect, useRef, useState } from "react";
 import { Heart, Loader2, MessageCircle, MoreHorizontal, Music2, RotateCw, Send, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { useOnline } from "@/hooks/use-online";
-import { countView, productClicked, reelUrl, reelWatched, type Reel } from "@/lib/reels";
+import { adClicked, adSeen, countView, productClicked, reelUrl, reelWatched, type Reel } from "@/lib/reels";
 import { cn } from "@/lib/utils";
 import { ProgressBar } from "./ProgressBar";
 import { BLANK_POSTER, Bone } from "./Skeleton";
@@ -80,6 +80,7 @@ export function ReelView({ reel, active, near, muted, following, onToggleMute, o
       if (!counted.current) {
         counted.current = true;
         countView(reel.id);
+        if (reel.sponsored) adSeen(reel.sponsored.adId);
       }
     } else element.pause();
     // Rewound as soon as it is swiped away, so it never shows its old place on the way back.
@@ -140,7 +141,15 @@ export function ReelView({ reel, active, near, muted, following, onToggleMute, o
     }, 260);
   }
 
+  /** A promoted reel's own website: the shop pays for the open, then the page opens outside the app's own screen. */
+  const learnMore = () => {
+    if (!reel.sponsored?.link) return;
+    adClicked(reel.sponsored.adId);
+    window.open(reel.sponsored.link, "_blank", "noopener,noreferrer");
+  };
+
   const profile = () => {
+    if (reel.sponsored) adClicked(reel.sponsored.adId);
     if (reel.shop) onOpenShop(reel.shop.id);
     else if (reel.creatorId) onOpenCreator(reel.creatorId);
   };
@@ -148,6 +157,7 @@ export function ReelView({ reel, active, near, muted, following, onToggleMute, o
   /** The creator is recorded first, so a purchase counts for them. */
   async function openProduct() {
     if (!reel.product) return;
+    if (reel.sponsored) adClicked(reel.sponsored.adId);
     if (!reel.shop) await productClicked(reel.id);
     onOpenShop(reel.product.shopId);
   }
@@ -263,6 +273,12 @@ export function ReelView({ reel, active, near, muted, following, onToggleMute, o
             <span className="truncate text-sm font-semibold">{reel.author}</span>
             {reel.verified && <Tick />}
           </button>
+          {reel.sponsored && <span className="shrink-0 rounded bg-white/25 px-1.5 py-0.5 text-[10px] font-semibold">Sponsored</span>}
+          {reel.sponsored?.link && (
+            <button type="button" onClick={learnMore} className="shrink-0 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-black">
+              Learn more
+            </button>
+          )}
           {(reel.shop || reel.creatorId) && !reel.mine && (
             <button type="button" onClick={onFollow} className="shrink-0 rounded-lg border border-white/70 px-3 py-1 text-xs font-semibold">
               {following ? "Following" : "Follow"}

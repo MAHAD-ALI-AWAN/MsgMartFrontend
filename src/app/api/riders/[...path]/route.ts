@@ -6,9 +6,9 @@ const forward = makeProxy({
   country: true,
   image: /^receipts\//,
   routes: {
-    GET: /^(me|deliveries|history|payout|available|split|track\/\d+|receipts\/(rider-in|rider-pay)\/[a-z0-9]{1,64})$/,
+    GET: /^(me|deliveries|history|payout|available|split|track\/\d+|shop-track\/\d+|receipts\/(rider-in|rider-pay)\/[a-z0-9]{1,64})$/,
     POST: /^(photo|available\/\d+\/accept|split\/\d+|split-all|deliveries\/\d+\/(accept|delivered|refused))$/,
-    PUT: /^(apply|location|duty|payout)$/,
+    PUT: /^(apply|location|duty|payout|shop-location\/\d+)$/,
   },
 });
 

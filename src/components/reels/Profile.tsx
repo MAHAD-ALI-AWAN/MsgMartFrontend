@@ -6,8 +6,10 @@ import { ArrowLeft, Clapperboard, Heart, MessageCircle, Play, Trash2, X } from "
 import { ReportDialog } from "@/components/ReportDialog";
 import { blockCreator, deleteMyReel, followCreator, loadCreator, loadMyProfile, reelUrl, type ProfileData, type ProfileReel } from "@/lib/reels";
 import { cn } from "@/lib/utils";
+import { Promote } from "@/components/seller/Promote";
 import { Earnings } from "./Earnings";
 import { Offline } from "./Offline";
+import { Sheet } from "./ui";
 import { BLANK_POSTER, Bone, ProfileSkeleton } from "./Skeleton";
 import { Insights } from "./Insights";
 import { Avatar, count, Tick } from "./ui";
@@ -33,6 +35,7 @@ export function Profile(props: Props) {
   const [reporting, setReporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [earnings, setEarnings] = useState(false);
+  const [promoting, setPromoting] = useState(false);
   const [open, setOpen] = useState<ProfileReel | null>(null);
   const [error, setError] = useState("");
   /** Shown over the opened reel, where the Delete button is. */
@@ -154,6 +157,9 @@ export function Profile(props: Props) {
               <button type="button" onClick={() => setEarnings(true)} className="flex-1 rounded-lg bg-neutral-800 py-2 text-sm font-semibold">
                 My earnings
               </button>
+              <button type="button" onClick={() => setPromoting(true)} className="flex-1 rounded-lg bg-neutral-800 py-2 text-sm font-semibold">
+                Promote
+              </button>
             </div>
           ) : (
             !data.mine && (
@@ -206,6 +212,16 @@ export function Profile(props: Props) {
       {earnings && (
         <div className="fixed inset-0 z-50 mx-auto max-w-[480px]">
           <Earnings onClose={() => setEarnings(false)} />
+        </div>
+      )}
+
+      {promoting && data && (
+        <div className="fixed inset-0 z-50 mx-auto max-w-[480px]">
+          <Sheet title="Promote a reel" onClose={() => setPromoting(false)} className="max-h-[85%]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              <Promote reels={data.reels.map((reel) => ({ id: reel.id, caption: reel.caption, status: "live" })) as never} />
+            </div>
+          </Sheet>
         </div>
       )}
 

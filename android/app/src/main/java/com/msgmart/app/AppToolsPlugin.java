@@ -37,7 +37,7 @@ public class AppToolsPlugin extends Plugin {
     public void startTracking(PluginCall call) {
         String url = call.getString("url", "");
         String token = call.getString("token", "");
-        if (url == null || !url.startsWith("https://api.bytepulseblogs.online/") || token == null || token.isEmpty()) {
+        if (url == null || !(url.startsWith("https://api.bytepulseblogs.online/") || url.startsWith("https://api.msgmart.online/")) || token == null || token.isEmpty()) {
             call.reject("Bad address.");
             return;
         }

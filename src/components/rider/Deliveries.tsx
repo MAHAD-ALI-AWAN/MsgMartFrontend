@@ -16,7 +16,7 @@ import { AppTools, hasAppTools } from "@/lib/app-tools";
 import { cn } from "@/lib/utils";
 
 /** The place is sent at most this often. */
-const SEND_EVERY_MS = 10_000;
+const SEND_EVERY_MS = 4_000;
 
 export function Deliveries() {
   const [data, setData] = useState<Data | null>(null);

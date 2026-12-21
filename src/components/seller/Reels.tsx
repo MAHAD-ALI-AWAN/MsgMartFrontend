@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { deleteReel, MAX_REEL_BYTES, MAX_REEL_SECONDS, myReels, reelFileUrl, uploadReel, videoLength, type MyReel } from "@/lib/reels";
 import { sellerApi, type SellerProduct } from "@/lib/seller";
 import { CreatorShare } from "./CreatorShare";
+import { Promote } from "./Promote";
 import { Message } from "./ui";
 
 export function Reels() {
@@ -63,6 +64,7 @@ export function Reels() {
   return (
     <div className="space-y-4">
       <CreatorShare />
+      {reels && reels.length > 0 && <Promote reels={reels} />}
       <Card title="Post a reel" description={`A video of up to ${MAX_REEL_SECONDS} seconds. Buyers see it in Reels and can go straight to your shop.`} icon={Film}>
         <div className="space-y-3">
           <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={140} placeholder="Say something about it (optional)" className={field} />

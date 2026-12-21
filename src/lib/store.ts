@@ -37,7 +37,7 @@ export interface Catalog {
   categories: StoreCategory[];
   products: StoreProduct[];
   /** fee is the shop's own delivery charge; service is MsgMart's, added to orders whose items come to more than serviceAbove. */
-  delivery: { fee: number; freeFrom: number; service?: number; serviceAbove?: number };
+  delivery: { fee: number; freeFrom: number; service?: number; serviceAbove?: number; tiers?: Array<{ above: number; fee: number }> };
   coupons: Array<{ code: string; about: string }>;
   /** The offer box, as the store's staff set it. Missing from an older server. */
   front?: StoreFront;
@@ -100,6 +100,8 @@ export interface CheckoutOptions {
   codMax?: number;
   /** True when this shop's delivery is priced by distance, so checkout needs the buyer's place. */
   byDistance?: boolean;
+  /** The car rate the buyer can pick instead of a bike: its base charge (covers the first freeKm) and rupees for each further kilometre. */
+  car?: { base: number; perKm: number; freeKm: number } | null;
   /** MsgMart's discount for paying the whole order online. */
   prepaid: { percent: number; max: number };
   /** False once this buyer refused too many cash parcels at the door. */
@@ -563,4 +565,8 @@ export function findProducts(products: StoreProduct[], query: ProductQuery, sort
 }
 
 /** MsgMart's service charge on items worth this much: none at or below the limit (an older server sends no limit and charges every order). */
-export const serviceFeeOf = (delivery: { service?: number; serviceAbove?: number }, subtotal: number) => (subtotal > (delivery.serviceAbove ?? 0) ? (delivery.service ?? 0) : 0);
+export const serviceFeeOf = (delivery: { service?: number; serviceAbove?: number; tiers?: Array<{ above: number; fee: number }> }, subtotal: number) => {
+  if (subtotal <= (delivery.serviceAbove ?? 0)) return 0;
+  const tier = (delivery.tiers ?? []).filter((row) => subtotal > row.above).sort((a, b) => b.above - a.above)[0];
+  return tier ? tier.fee : (delivery.service ?? 0);
+};

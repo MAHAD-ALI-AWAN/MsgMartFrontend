@@ -1,5 +1,8 @@
 "use client";
 
+import { RiderTrack } from "@/components/store/RiderTrack";
+import { ShareDelivery } from "@/components/seller/ShareDelivery";
+import { inIslamabad } from "@/lib/islamabad";
 import { apiFetch } from "@/lib/api-client";
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
@@ -80,6 +83,10 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  // Typing the city changes this at once; the saved pin counts when there is one.
+  const canMsgmart = shop?.deliveryBy === "msgmart" || inIslamabad(form.city, shop?.lat, shop?.lng);
+  // Outside Islamabad the choice is always "I deliver myself".
+  const deliveryBy = canMsgmart ? form.deliveryBy : "shop";
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((old) => ({ ...old, [key]: event.target.value }));
 
   async function save(event: React.FormEvent) {
@@ -91,7 +98,7 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
     if (deliveryFee === null || freeDeliveryFrom === null) return setError("Write delivery amounts in whole rupees, for example 200.");
     setBusy(true);
     try {
-      const { shop: next } = await sellerApi<{ shop: Shop }>("shop", { ...form, deliveryFee, freeDeliveryFrom }, "PUT");
+      const { shop: next } = await sellerApi<{ shop: Shop }>("shop", { ...form, deliveryBy, deliveryFee, freeDeliveryFrom }, "PUT");
       setSaved(true);
       onSaved(next);
     } catch (problem) {
@@ -124,10 +131,12 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
       <fieldset className="space-y-2">
         <legend className="text-xs text-shade-400">Who delivers your orders?</legend>
         {([["shop", "I deliver myself", `You pack, ship and deliver. MsgMart adds a small delivery charge to each order; you keep what you collect and, once an order is delivered, you pay that charge to MsgMart (it is added to what you owe).`], ["msgmart", "MsgMart delivers", "You only pack the order. MsgMart picks it up and delivers it, and keeps its delivery charge. You do not pay it."]] as const).map(([value, label, about]) => (
-          <label key={value} className={cn("block cursor-pointer rounded-2xl border p-3 text-sm", form.deliveryBy === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300")}>
-            <input type="radio" name="deliveryBy" className="mr-2 accent-brand-500" checked={form.deliveryBy === value} onChange={() => setForm((prev) => ({ ...prev, deliveryBy: value }))} />
+          // MsgMart's riders are only in Islamabad: the choice is shown to everyone, but cannot be picked elsewhere (a shop already on it keeps it).
+          <label key={value} className={cn("block rounded-2xl border p-3 text-sm", value === "msgmart" && !canMsgmart ? "cursor-not-allowed opacity-50" : "cursor-pointer", deliveryBy === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300")}>
+            <input type="radio" name="deliveryBy" className="mr-2 accent-brand-500" disabled={value === "msgmart" && !canMsgmart} checked={deliveryBy === value} onChange={() => setForm((prev) => ({ ...prev, deliveryBy: value }))} />
             {label}
             <span className="mt-1 block text-[11px] leading-snug text-shade-400">{about}</span>
+            {value === "msgmart" && !canMsgmart && <span className="mt-1 block text-[11px] font-medium text-amber-300">Only available in Islamabad for now. Your shop is not in Islamabad.</span>}
           </label>
         ))}
       </fieldset>
@@ -546,6 +555,12 @@ function Orders() {
               <ul className="mt-2 text-sm text-shade-200">
                 {order.lines.map((line, index) => <li key={index}>{line.qty} × {line.emoji} {line.name}{line.variant ? <span className="text-brand-300"> ({line.variant})</span> : null}</li>)}
               </ul>
+              {order.status === "shipped" && order.deliveryBy !== "pickup" && (
+                <div className="mt-2 space-y-1">
+                  <RiderTrack orderId={order.id} forShop />
+                  {order.deliveryBy === "shop" && <ShareDelivery orderId={order.id} />}
+                </div>
+              )}
               {order.courier && <p className="mt-1 text-xs text-shade-300">Sent with {order.courier}{order.trackingNo ? `, tracking ${order.trackingNo}` : ""}</p>}
               {shipping?.id === order.id && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-brand-500/40 p-2">

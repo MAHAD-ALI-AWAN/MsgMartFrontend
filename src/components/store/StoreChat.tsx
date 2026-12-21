@@ -447,7 +447,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     let order: StoreOrder;
     try {
       // The subtotal on screen, so a price changed since then is not charged unseen.
-      order = await storeApi<StoreOrder>("orders", { ...form, coupon, country: getCountry().code, ...(payment === "card" ? { payment } : {}), ...(pickup ? { fulfilment: "pickup" } : {}), ...(how?.slot ? { slot: how.slot } : {}), subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
+      order = await storeApi<StoreOrder>("orders", { ...form, coupon, country: getCountry().code, ...(payment === "card" ? { payment } : {}), ...(pickup ? { fulfilment: "pickup" } : {}), ...(how?.slot ? { slot: how.slot } : {}), ...(how?.vehicle === "car" ? { vehicle: "car" } : {}), subtotal: totalsOf(lines, catalog!.delivery).subtotal, items: lines.map(({ product, qty, variant }) => ({ productId: product.id, qty, ...(variant ? { variant } : {}) })) });
     } catch (problem) {
       // Stock may have changed under the cart.
       void load();

@@ -17,7 +17,7 @@ import { Sheet } from "@/components/reels/ui";
 import { SignInGate } from "@/components/ToolFields";
 import { useOnline } from "@/hooks/use-online";
 import type { LiveList, LiveStreamInfo } from "@/lib/live";
-import { deleteMyReel, followCreator, followedShops, followShop, likeReel, loadFeed, loadMyProfile, reelUrl, reportReel, type Reel } from "@/lib/reels";
+import { adShared, reelShared, deleteMyReel, followCreator, followedShops, followShop, likeReel, loadFeed, loadMyProfile, reelUrl, reportReel, type Reel } from "@/lib/reels";
 import { storeApi } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -265,6 +265,9 @@ function Feed() {
         await navigator.clipboard.writeText(url);
         say("Link copied");
       }
+      // A shop that paid to promote this reel pays for the share.
+      if (reel.sponsored) adShared(reel.sponsored.adId);
+      reelShared(reel.id);
     } catch (problem) {
       if ((problem as Error).name !== "AbortError") say("The link could not be shared.");
     }

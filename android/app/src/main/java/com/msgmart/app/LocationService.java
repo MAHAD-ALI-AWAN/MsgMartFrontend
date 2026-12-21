@@ -32,8 +32,8 @@ public class LocationService extends Service implements LocationListener {
     static final String EXTRA_TOKEN = "token";
     private static final String CHANNEL = "duty";
     private static final int NOTE_ID = 4711;
-    private static final long SEND_EVERY_MS = 10_000;
-    private static final String HOST = "https://api.bytepulseblogs.online/";
+    private static final long SEND_EVERY_MS = 5_000;
+    private static final String HOST = "https://api.msgmart.online/";
 
     private LocationManager manager;
     private String url = "";

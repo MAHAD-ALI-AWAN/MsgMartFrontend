@@ -1,8 +1,9 @@
 "use client";
 
 // Without signing in, only the sign-in pages can be seen.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { ProfilePrompt } from "@/components/ProfilePrompt";
 import { Splash } from "@/components/Splash";
 import { useIsClient } from "@/lib/local-store";
 import { stopPush } from "@/lib/push";
@@ -18,6 +19,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname().replace(/(.)\/$/, "$1");
   const router = useRouter();
   const open = OPEN_PAGES.includes(pathname);
+  const [needsProfile, setNeedsProfile] = useState(false);
   const blocked = isClient && !token && !open;
 
   useEffect(() => {
@@ -39,7 +41,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (!token) return;
     const check = () => {
       fetch(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
-        .then((response) => {
+        .then(async (response) => {
+          if (response.ok) {
+            // Age and place are asked once, the first time after signing in.
+            const me = (await response.json().catch(() => ({}))) as { profileDone?: boolean };
+            setNeedsProfile(me.profileDone === false);
+            return;
+          }
           // Another check may have signed out already.
           if (response.status !== 401 || getAccessToken() !== token) return;
           void stopPush().catch(() => undefined);
@@ -61,6 +69,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
   }, [token]);
 
-  if (open || (isClient && token)) return children;
+  if (open || (isClient && token))
+    return (
+      <>
+        {children}
+        {token && needsProfile && !open && <ProfilePrompt token={token} onDone={() => setNeedsProfile(false)} />}
+      </>
+    );
   return <Splash />;
 }

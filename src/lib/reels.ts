@@ -32,6 +32,8 @@ export interface Reel {
   verified: boolean;
   mine: boolean;
   product: { id: number; name: string; price: number; image: string; shopId: number } | null;
+  /** Set on a reel a shop paid to promote. */
+  sponsored?: { adId: number; link?: string };
 }
 
 export interface MyReel {
@@ -61,7 +63,7 @@ async function answer<T>(response: Response, fallback: string): Promise<T> {
 export async function loadFeed(before?: number, following = false) {
   const query = new URLSearchParams({ ...(before ? { before: String(before) } : {}), ...(following ? { following: "1" } : {}) }).toString();
   const response = await apiFetch(`/api/store/reels${query ? `?${query}` : ""}`, { headers: auth() });
-  return answer<{ reels: Reel[]; next: number | null }>(response, "Reels could not be loaded.");
+  return answer<{ reels: Reel[]; next: number | null}>(response, "Reels could not be loaded.");
 }
 
 export interface ReelComment {
@@ -113,7 +115,21 @@ export async function removeComment(commentId: number) {
   await answer(await apiFetch(`/api/store/reels/comments/${commentId}`, { method: "DELETE", headers: auth() }), "The comment was not deleted.");
 }
 
-export const countView = (id: number) => void apiFetch(`/api/store/reels/${id}/view`, { method: "POST", headers: auth() }).catch(() => undefined);
+/** A random number made once on this phone, so the server can tell phones apart: watching again, or from a second account, does not add views. */
+function installId() {
+  try {
+    let id = localStorage.getItem("msgmart:install-id") ?? "";
+    if (!/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+      id = crypto.randomUUID();
+      localStorage.setItem("msgmart:install-id", id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}
+
+export const countView = (id: number) => void apiFetch(`/api/store/reels/${id}/view`, { method: "POST", headers: { ...auth(), "X-Install-Id": installId() } }).catch(() => undefined);
 
 export async function reportReel(id: number, reason: string) {
   const response = await apiFetch(`/api/store/reels/${id}/report`, { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
@@ -243,4 +259,95 @@ export function videoLength(file: Blob): Promise<number> {
     };
     probe.src = url;
   });
+}
+
+/** A promoted reel was shown, or opened from: the shop that paid for it is counted. */
+export const adSeen = (adId: number) => void apiFetch(`/api/store/reels/ads/${adId}/impression`, { method: "POST", headers: auth() }).catch(() => undefined);
+/** A reel was shared from the app: it teaches the app what the person likes, so a better choice of promoted reels is shown. */
+export const reelShared = (id: number) => void apiFetch(`/api/store/reels/${id}/shared`, { method: "POST", headers: auth() }).catch(() => undefined);
+
+/** Asks MsgMart to forget what it learned about what the person likes. */
+export async function forgetInterests() {
+  await answer(await apiFetch("/api/store/reels/interests", { method: "DELETE", headers: auth() }), "It could not be erased.");
+}
+
+export const adShared = (adId: number) => void apiFetch(`/api/store/reels/ads/${adId}/share`, { method: "POST", headers: auth() }).catch(() => undefined);
+export const adClicked = (adId: number) => void apiFetch(`/api/store/reels/ads/${adId}/click`, { method: "POST", headers: auth() }).catch(() => undefined);
+
+export interface MyAd {
+  id: number;
+  reelId: number;
+  caption: string;
+  status: "pending" | "live" | "paused" | "ended" | "rejected";
+  budget: number;
+  dailyCap: number;
+  spent: number;
+  spentToday: number;
+  impressions: number;
+  clicks: number;
+  note: string;
+  goals?: string;
+  minAge?: number | null;
+  maxAge?: number | null;
+  place?: string;
+  /** How many of each thing came from it: like, comment, follow, message, share, click. */
+  got: Record<string, number>;
+}
+
+export interface AdRates {
+  follow: number;
+  message: number;
+  like: number;
+  comment: number;
+  share: number;
+  click: number;
+}
+
+export async function myAds() {
+  return answer<{ balance: number; refundable: number; refunds: AdRefund[]; minBudget: number; rates: AdRates; ads: MyAd[] }>(await apiFetch("/api/seller/ads", { headers: auth() }), "Your promotions could not be loaded.");
+}
+
+export interface AdRefund {
+  id: number;
+  amount: number;
+  status: "pending" | "paid" | "rejected";
+  note: string;
+  createdAt: string;
+}
+
+/** Asks for unspent ad money back on the card. */
+export async function askAdRefund(amount: number) {
+  return answer<AdRefund>(await apiFetch("/api/seller/ads/wallet/refund", { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ amount }) }), "The request could not be sent.");
+}
+
+export interface PromoteChoices {
+  link?: string;
+  audience?: "all" | "interested";
+  /** What the shop wants people to do: only these are paid for. */
+  goals?: string[];
+  minAge?: number;
+  maxAge?: number;
+  place?: "all" | "country" | "city";
+}
+
+export async function promoteReel(reelId: number, budget: number, dailyCap: number, choices: PromoteChoices = {}) {
+  const { link, ...rest } = choices;
+  const response = await apiFetch("/api/seller/ads", { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ reelId, budget, dailyCap, ...rest, ...(link ? { link } : {}) }) });
+  return answer<MyAd>(response, "The promotion was not sent.");
+}
+
+export async function changeAd(id: number, action: "pause" | "resume" | "end") {
+  const response = await apiFetch(`/api/seller/ads/${id}`, { method: "PUT", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+  return answer<MyAd>(response, "That did not work.");
+}
+
+/** Starts a card payment that adds money to the shop's ad wallet. */
+export async function topUpAds(amount: number) {
+  const response = await apiFetch("/api/seller/ads/wallet", { method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify({ amount }) });
+  return answer<{ url: string }>(response, "The payment could not start.");
+}
+
+/** Back from the payment page: the server asks Safepay whether the money arrived. */
+export async function checkAdWallet() {
+  return answer<{ balance: number }>(await apiFetch("/api/seller/ads/wallet/check", { method: "POST", headers: auth() }), "");
 }

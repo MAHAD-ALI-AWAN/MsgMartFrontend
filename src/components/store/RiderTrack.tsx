@@ -12,7 +12,8 @@ const ago = (iso: string) => {
   return seconds < 60 ? `${seconds} seconds ago` : `${Math.round(seconds / 60)} min ago`;
 };
 
-export function RiderTrack({ orderId }: { orderId: number }) {
+/** `forShop`: the shop's own view of an order (its rider, or its own delivery); otherwise the buyer's. */
+export function RiderTrack({ orderId, forShop = false }: { orderId: number; forShop?: boolean }) {
   const [track, setTrack] = useState<Tracking | null>(null);
   const [, tick] = useState(0);
 
@@ -20,25 +21,25 @@ export function RiderTrack({ orderId }: { orderId: number }) {
     let alive = true;
     const look = () => {
       if (document.visibilityState === "hidden") return;
-      riderApi<Tracking>(`track/${orderId}`).then((next) => alive && setTrack(next), () => undefined);
+      riderApi<Tracking>(`${forShop ? "shop-track" : "track"}/${orderId}`).then((next) => alive && setTrack(next), () => undefined);
     };
     look();
-    // The rider's place is asked for again every 15 seconds while the order is open.
-    const timer = window.setInterval(() => { look(); tick((n) => n + 1); }, 15_000);
+    // The rider's place is asked for again every 4 seconds while the order is open, and the map glides between the answers.
+    const timer = window.setInterval(() => { look(); tick((n) => n + 1); }, 4_000);
     document.addEventListener("visibilitychange", look);
     return () => {
       alive = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", look);
     };
-  }, [orderId]);
+  }, [orderId, forShop]);
 
   if (!track) return null;
-  if (track.mode === "shop") {
+  if (track.mode === "shop" && !track.live) {
     return (
       <p className="flex gap-2 rounded-xl bg-shade-800/60 px-3 py-2 text-xs text-shade-300">
         <Store className="mt-0.5 size-4 shrink-0 text-shade-400" />
-        This shop delivers the order itself, so MsgMart cannot show where it is on a map. Message the shop for an update.
+        {forShop ? "You deliver this order yourself. Share your live place below so the buyer can follow you on the map." : "This shop delivers the order itself. Its place on the map appears here as soon as the shop shares it; until then, message the shop for an update."}
       </p>
     );
   }
@@ -55,7 +56,7 @@ export function RiderTrack({ orderId }: { orderId: number }) {
       {typeof track.etaMinutes === "number" && !track.stale && (
         <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200">Arriving in about {track.etaMinutes < 2 ? "a minute" : `${track.etaMinutes} minutes`} <span className="font-normal text-emerald-200/70">· a guess from where the rider is</span></p>
       )}
-      <RiderMap rider={{ lat: track.lat, lng: track.lng }} dest={track.dest} label={`${track.rider?.name ?? "Your rider"} is here`} />
+      <RiderMap rider={{ lat: track.lat, lng: track.lng }} dest={track.dest} label={`${track.rider?.name ?? "Your rider"} is here`} icon={track.mode === "shop" ? "🚚" : "🛵"} />
       <p className="flex items-center gap-2 text-xs text-shade-300">
         <Bike className="size-4 text-brand-300" />
         <span className="flex-1">{track.rider ? `${track.rider.name} · ${track.rider.vehicle}` : "Your rider"}</span>

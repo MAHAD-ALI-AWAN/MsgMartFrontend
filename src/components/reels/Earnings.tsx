@@ -36,10 +36,10 @@ export function Earnings({ onClose }: { onClose: () => void }) {
               ))}
             </dl>
             <p className="text-xs text-neutral-400">
-              Add a product to a new reel. When someone opens it from your reel and buys it within 7 days, you earn the shop&apos;s share. It is yours 7 days after delivery, once the order can no longer be returned, and MsgMart sends it to your number.
+              You also earn when a shop&apos;s promoted reel is shown right after yours and someone follows, writes to, likes, comments on or opens it: you get most of what the shop pays for that, 7 days later (not for brand-new accounts). Add a product to a new reel. When someone opens it from your reel and buys it within 7 days, you earn the shop&apos;s share. It is yours 7 days after delivery, once the order can no longer be returned, and MsgMart sends it to your number.
             </p>
             {data.sales.length === 0 ? (
-              <p className="py-4 text-center text-sm text-neutral-400">No sales yet.</p>
+              <p className="py-4 text-center text-sm text-neutral-400">No earnings yet.</p>
             ) : (
               <ul className="space-y-3">
                 {data.sales.map((sale) => (
