@@ -78,17 +78,27 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
   useEffect(() => {
     void loadCatalog();
     void refresh();
+    // Back from the Premium payment page: ask whether it went through.
+    const back = () => document.visibilityState === "visible" && void storeApi("premium/check", {}).then(() => refresh(), () => undefined);
+    document.addEventListener("visibilitychange", back);
     const timer = setInterval(() => void refresh(), REFRESH_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [refresh, loadCatalog]);
 
-  const byId = new Map(catalog?.products.map((product) => [product.id, product]));
+  const byId = new Map<number, { id: number; name: string; emoji: string; price: number; stock: number; shop?: string }>(catalog?.products.map((product) => [product.id, product]));
+  // Products of any shop: the server says what they are.
+  for (const product of cart?.products ?? []) byId.set(product.id, product);
   const lines = (cart?.items ?? []).flatMap((item) => {
     const product = byId.get(item.productId);
     return product ? [{ ...item, product }] : [];
   });
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
-  const fee = catalog ? (subtotal < catalog.delivery.freeFrom ? catalog.delivery.fee : 0) + serviceFeeOf(catalog.delivery, subtotal) : 0;
+  const trip = cart?.trip ?? null;
+  const fee = trip ? trip.deliveryFee : catalog ? (subtotal < catalog.delivery.freeFrom ? catalog.delivery.fee : 0) + serviceFeeOf(catalog.delivery, subtotal) : 0;
+  const needsPremium = Boolean(trip?.several) && !cart?.premium;
   const owners = [...new Set(lines.map((line) => line.userId))];
   const isHost = cart?.hostId === cart?.me;
 
@@ -141,6 +151,18 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
     }
   }
 
+  async function getPremium() {
+    setBusy(true);
+    try {
+      const { url } = await storeApi<{ url: string }>("premium", {});
+      window.location.assign(url);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Premium could not start.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function tell(key: string, text: string) {
     onTell(text);
     setTold(key);
@@ -148,7 +170,21 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
 
   const typed = search.trim();
   const request = typed ? readRequest(typed) : null;
-  const found: StoreProduct[] = !catalog ? [] : findProducts(catalog.products, request?.kind === "products" ? request.query : {}).slice(0, typed ? 6 : 3);
+  const local: StoreProduct[] = !catalog ? [] : findProducts(catalog.products, request?.kind === "products" ? request.query : {}).slice(0, typed ? 6 : 3);
+  // What other shops sell, found by name.
+  const [remote, setRemote] = useState<Array<{ id: number; name: string; emoji: string; price: number; stock: number; shop: string }>>([]);
+  useEffect(() => {
+    if (typed.length < 2) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      storeApi<{ results: Array<{ id: number; name: string; emoji: string; price: number; stock: number; shop: string; shopId: number }> }>(`search?q=${encodeURIComponent(typed)}`).then(({ results }) => !stale && setRemote(results.filter((item) => item.shopId > 0).slice(0, 6)), () => undefined);
+    }, 350);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [typed]);
+  const found: Array<{ id: number; name: string; emoji: string; price: number; stock: number; shop?: string }> = [...local, ...(typed.length >= 2 ? remote.filter((item) => !local.some((product) => product.id === item.id)) : [])];
 
   if (checkout && catalog) {
     return (
@@ -229,7 +265,7 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
               {found.map((product) => (
                 <div key={product.id} className="flex items-center gap-2 text-xs">
                   <span aria-hidden>{product.emoji}</span>
-                  <span className="min-w-0 flex-1 truncate text-shade-200">{product.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-shade-200">{product.name}{product.shop ? <span className="text-shade-500"> · {product.shop}</span> : null}</span>
                   <span className="shrink-0 text-shade-400">{money(product.price)}</span>
                   <Button type="button" variant="outline" size="xs" disabled={busy || !product.stock || mine(product.id) >= Math.min(MAX_QTY, product.stock)} aria-label={`Add ${product.name}`} onClick={() => void setQty(product.id, mine(product.id) + 1)} className="border-brand-500/50 text-brand-200">
                     {!product.stock ? "Sold out" : mine(product.id) ? `Added ${mine(product.id)}` : "Add"}
@@ -245,11 +281,23 @@ export function GroupOrder({ thread, canTell, onClose, onTell }: {
                   <span>Total{fee ? ` (+ delivery ${money(fee)})` : " · free delivery"}</span>
                   <span>{money(subtotal + fee)}</span>
                 </p>
-                {isHost && (
+                {trip?.several && (
+                  <p className="rounded-xl bg-sky-500/10 p-2 text-[11px] text-sky-100">One rider collects from {trip.shops.join(", ")} in one trip (the delivery is priced by the kilometre of the whole trip when you place the order). {trip.problem ?? ""}</p>
+                )}
+                {isHost && needsPremium && !trip?.problem && (
+                  <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5">
+                    <p className="text-xs font-semibold text-amber-200">Several shops is a Premium feature</p>
+                    <p className="text-[11px] text-amber-100/80">The person who places the order needs Premium (PKR 500 a month, by card). Or keep everyone&apos;s items in one shop.</p>
+                    <Button type="button" disabled={busy} onClick={() => void getPremium()} className="h-9 w-full rounded-full bg-amber-500 text-black hover:bg-amber-400">Get Premium · PKR 500/month</Button>
+                  </div>
+                )}
+                {!isHost && needsPremium && <p className="text-[11px] text-amber-200">Items from several shops need the person who places the order to have Premium.</p>}
+                {isHost && !needsPremium && !trip?.problem && (
                   <Button type="button" onClick={() => setCheckout(true)} className="h-10 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
                     Place group order
                   </Button>
                 )}
+                {isHost && trip?.problem && <p className="text-xs text-rose-300">{trip.problem}</p>}
               </div>
             )}
 

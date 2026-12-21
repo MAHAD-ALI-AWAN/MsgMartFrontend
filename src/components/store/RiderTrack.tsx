@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Bike, Store } from "lucide-react";
 import { riderApi, type Tracking } from "@/lib/rider";
 import { RiderMap } from "./RiderMap";
+import { RiderRadar } from "./RiderRadar";
 
 const ago = (iso: string) => {
   const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -35,6 +36,9 @@ export function RiderTrack({ orderId, forShop = false }: { orderId: number; forS
   }, [orderId, forShop]);
 
   if (!track) return null;
+  if (track.searching) return <RiderRadar since={track.searching.since} rings={track.searching.rings} wave={track.searching.wave} />;
+  // Packed but not yet sent to riders: nothing to show yet.
+  if (track.status === "packed") return null;
   if (track.mode === "shop" && !track.live) {
     return (
       <p className="flex gap-2 rounded-xl bg-shade-800/60 px-3 py-2 text-xs text-shade-300">

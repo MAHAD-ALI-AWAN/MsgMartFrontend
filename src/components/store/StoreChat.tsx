@@ -18,6 +18,7 @@ import { registerPush } from "@/lib/push";
 import { nowTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { CartCard, totalsOf, type CartLine } from "./CartCard";
+import { MultiShopCart } from "./MultiShopCart";
 import { CheckoutSheet, type Delivery, type Fulfilment, type Payment } from "./CheckoutSheet";
 import { OrderTracker } from "./OrderTracker";
 import { ReportDialog } from "@/components/ReportDialog";
@@ -220,6 +221,9 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
     return product ? [{ product, qty, key: id, variant }] : [];
   });
   const count = lines.reduce((sum, line) => sum + line.qty, 0);
+  /** Cart items that belong to other shops: they can be ordered together in one trip (Premium). */
+  const elsewhere = cart.length - lines.length;
+  const [multi, setMulti] = useState(false);
   /** A cart line is keyed by the product's id, with ":" and the size once one is picked. */
   const isOf = (key: string, id: number | string) => key.split(":")[0] === String(id).split(":")[0];
   const inCart = (id: number) => cart.reduce((sum, item) => sum + (isOf(item.id, id) ? item.qty : 0), 0);
@@ -507,8 +511,37 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
   const lastAnswer = entries.findLast((entry) => entry.view)?.id;
 
   function cards({ id, view }: { id: string; view: View }) {
-    if (!catalog || (view.kind === "cart" && (id !== lastCart || !lines.length))) return null;
-    if (view.kind === "cart") return <CartCard lines={lines} delivery={catalog.delivery} onQty={setQty} onVariant={setVariant} onCheckout={() => setCheckout(true)} />;
+    if (!catalog || (view.kind === "cart" && (id !== lastCart || (!lines.length && !elsewhere)))) return null;
+    if (view.kind === "cart") {
+      return (
+        <div className="space-y-2">
+          {lines.length > 0 && <CartCard lines={lines} delivery={catalog.delivery} onQty={setQty} onVariant={setVariant} onCheckout={() => setCheckout(true)} />}
+          {elsewhere > 0 && !multi && (
+            <button type="button" onClick={() => setMulti(true)} className="flex w-full max-w-md items-center gap-2 rounded-2xl border border-brand-500/40 bg-brand-500/10 px-3 py-2.5 text-left text-xs text-brand-100">
+              <ShoppingCart className="size-4 shrink-0" />
+              <span><b>{lines.length ? "Order everything together" : "Your cart has items from other shops"}</b><br />One rider collects from every shop in one trip · Premium</span>
+            </button>
+          )}
+          {multi && (
+            <MultiShopCart
+              cart={cart}
+              setCart={setCart}
+              start={{ ...delivery, contact: delivery.contact || (session?.phoneSet ? session.phone.replace(/\s/g, "") : "") }}
+              onClose={() => setMulti(false)}
+              onOrdered={(order, keys) => {
+                const gone = new Set(keys);
+                setCart((prev) => prev.filter((item) => !gone.has(item.id)));
+                setOrders((prev) => [order, ...(prev ?? [])]);
+                setMulti(false);
+                const ids = order.bundleIds?.length ? order.bundleIds.map((id) => `#${id}`).join(", ") : `#${order.id}`;
+                say({ from: "store", text: `Thank you, ${order.customerName}. Your orders ${ids} are placed. One rider will collect them from all the shops and bring them to you.`, view: { kind: "order", orderId: order.id } });
+                void load();
+              }}
+            />
+          )}
+        </div>
+      );
+    }
     if (view.kind === "order") return orders?.filter((order) => order.id === view.orderId).map((order) => <OrderTracker key={order.id} order={order} onCancel={cancel} onAgain={again} onRate={rate} />);
     if (view.kind === "list" && !view.text) return null;
     // Older lists fold away, so the chat stays short.
@@ -687,7 +720,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
           // A turn begins with the buyer's line, or with a message the store sent by itself.
           <div key={entry.id} data-turn={entry.from === "me" || entries[index - 1]?.from !== "me" ? "" : undefined} className="space-y-2">
             {/* A cart that has since been ordered or emptied says so. */}
-            {bubble(catalog && entry.view?.kind === "cart" && entry.from === "store" && !entry.offer && !lines.length ? { ...entry, text: "Your cart is empty now." } : { ...entry, assistant: Boolean(entry.offer) })}
+            {bubble(catalog && entry.view?.kind === "cart" && entry.from === "store" && !entry.offer && !lines.length && !elsewhere ? { ...entry, text: "Your cart is empty now." } : { ...entry, assistant: Boolean(entry.offer) })}
             {entry.view && cards({ id: entry.id, view: entry.view })}
             {entry.offer && index === entries.length - 1 && !thinking && offerButtons(entry.offer)}
           </div>

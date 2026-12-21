@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { RiderMap } from "@/components/store/RiderMap";
 import { money } from "@/components/ToolFields";
 import { supportApi } from "@/lib/support";
-import { riderApi, type AvailableOrder, type Deliveries as Data, type Split } from "@/lib/rider";
+import { riderApi, type AvailableOrder, type Deliveries as Data, type Delivery, type Split } from "@/lib/rider";
 import { getAccessToken } from "@/lib/session";
 import { toSearchImage } from "@/lib/photo";
 import { ReceiptField } from "@/components/ReceiptField";
@@ -234,7 +234,19 @@ export function Deliveries() {
   }, [data?.onDuty]);
 
   if (!data?.rider) return null;
-  const orders = data.orders;
+  // The orders of one trip go to the same buyer in one handover: one card, one map, one button, one total.
+  const orders = data.orders.reduce<Delivery[]>((cards, row) => {
+    const first = row.bundleId ? cards.find((card) => card.bundleId === row.bundleId) : undefined;
+    if (!first) return [...cards, { ...row, parts: row.bundleId ? [row.id] : undefined }];
+    first.parts = [...(first.parts ?? [first.id]), row.id].sort((a, b) => a - b);
+    first.items += row.items;
+    first.collect += row.collect;
+    first.total += row.total;
+    first.accepted = first.accepted && row.accepted;
+    first.doorLocked = first.doorLocked || row.doorLocked;
+    if (row.id < first.id) first.id = row.id;
+    return cards;
+  }, []);
   return (
     <Card icon={Navigation} title="Deliveries" description={orders.length ? "Orders MsgMart gave you. Buyers see you on a map while you share your location." : "No order for you right now. New ones appear here, and you get a notification."}>
       {(
@@ -282,6 +294,20 @@ export function Deliveries() {
               <Button className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500" disabled={accepting === -1 || !receipt || !(refs[0] ?? "").trim()} onClick={() => void sendMoney()}>{accepting === -1 ? "Saving…" : "Confirm payment sent"}</Button>
             </div>
           )}
+          {data.route && data.route.stops.length > 1 && (
+            <div className="space-y-2 rounded-2xl border border-sky-500/40 bg-sky-500/10 p-3">
+              <p className="text-sm font-semibold text-white">Your trip: {data.route.stops.length} shops, then the buyer</p>
+              <p className="text-[11px] text-sky-100/80">In this order, the shortest way. The buyer paid you for the whole trip, by the kilometre.</p>
+              <ol className="space-y-1.5">
+                {data.route.stops.map((stop) => (
+                  <li key={stop.orderId} className="flex gap-2 rounded-xl bg-shade-900/80 p-2 text-xs text-shade-100">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sky-600 font-bold text-white">{stop.step}</span>
+                    <span><b>{stop.shop}</b> · order #{stop.orderId} · {stop.items} item{stop.items === 1 ? "" : "s"}{stop.address ? <><br /><span className="text-shade-400">{stop.address}</span></> : null}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           {(sharing || waiting.length > 0) && (
             <div className="space-y-2 rounded-2xl border border-brand-500/40 bg-brand-500/10 p-3">
               <p className="text-sm font-semibold text-white">Orders waiting for a rider</p>
@@ -292,8 +318,8 @@ export function Deliveries() {
                 <ul className="space-y-2">
                   {waiting.map((order) => (
                     <li key={order.id} className="rounded-xl border border-shade-800 bg-shade-900/80 p-3 text-sm">
-                      <p className="font-semibold text-white">Order #{order.id} · {order.items} item{order.items === 1 ? "" : "s"}</p>
-                      <p className="text-xs text-shade-200">Collect from <b>{order.pickup}</b></p>
+                      <p className="font-semibold text-white">{order.shops && order.shops > 1 ? `Trip · ${order.shops} shops` : `Order #${order.id}`} · {order.items} item{order.items === 1 ? "" : "s"}</p>
+                      <p className="text-xs text-shade-200">Collect from <b>{order.pickup}</b>{order.shops && order.shops > 1 ? " (the app shows the best order after you take it)" : ""}</p>
                       <p className="text-xs text-shade-300">Deliver to {order.dropCity}{order.km !== null ? ` · shop is ${order.km} km from you` : ""}</p>
                       <p className="mt-1 text-xs"><span className="font-semibold text-emerald-300">You earn PKR {order.earn.toLocaleString()}</span>{order.collect ? <span className="text-amber-300"> · cash to collect PKR {order.collect.toLocaleString()}</span> : null}</p>
                       <Button className="mt-2 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500" disabled={!sharing || accepting === order.id} onClick={() => void take(order.id)}>{accepting === order.id ? "Taking…" : "Accept this order"}</Button>
@@ -319,7 +345,8 @@ export function Deliveries() {
           {orders.length > 0 && <ul className="space-y-2">
             {orders.map((order) => (
               <li key={order.id} className="rounded-2xl border border-shade-800 bg-shade-900/70 p-3 text-sm">
-                <p className="font-semibold text-white">Order #{order.id} · {order.items} item{order.items === 1 ? "" : "s"}</p>
+                <p className="font-semibold text-white">{order.parts && order.parts.length > 1 ? `Trip · orders ${order.parts.map((id) => `#${id}`).join(" + ")}` : `Order #${order.id}`} · {order.items} item{order.items === 1 ? "" : "s"}</p>
+                {order.parts && order.parts.length > 1 && <p className="text-[11px] text-sky-200">Same buyer, same place: one handover, one delivery code, one amount to collect.</p>}
                 <p className="text-shade-200">{order.customerName}</p>
                 <p className="text-xs text-shade-400">{order.address}, {order.city}</p>
                 {order.slotFrom && order.slotTo && (

@@ -74,6 +74,10 @@ export async function riderReceiptUrl(kind: "rider-pay" | "rider-in", key: strin
 /** One order on the road with the rider. */
 export interface Delivery {
   id: number;
+  /** The same for every order of one trip from several shops. */
+  bundleId?: string | null;
+  /** Set on the one card that stands for a whole trip: the ids of every order in it. */
+  parts?: number[];
   customerName: string;
   contact: string;
   address: string;
@@ -104,6 +108,8 @@ export interface Deliveries {
   /** Locked orders the buyer or staff settled in the last hour: the rider still sees what happened. */
   lockedSettled?: Array<{ id: number; customerName: string; by: 'buyer' | 'support'; at: string | null; contacted: boolean; needsContact?: boolean; lockedAt?: string | null }>;
   orders: Delivery[];
+  /** A trip from several shops: where to go first, second, and so on. */
+  route?: { bundleId: string; stops: Array<{ step: number; orderId: number; shop: string; address: string; place: { lat: number; lng: number } | null; items: number }> } | null;
 }
 
 /** One delivered shop cash order whose cash the rider still has to hand to MsgMart. */
@@ -137,6 +143,8 @@ export interface AvailableOrder {
   id: number;
   /** The shop to collect from. */
   pickup: string;
+  /** More than 1: one trip collecting from this many shops. */
+  shops?: number;
   dropCity: string;
   items: number;
   earn: number;
@@ -160,6 +168,8 @@ export interface Tracking {
   /** About how many minutes until the rider arrives (a guess from their speed); missing when unknown. */
   etaMinutes?: number;
   accepted?: boolean;
+  /** Sent to riders and nobody has taken it yet: how far the search has widened. */
+  searching?: { since: string; wave: number; radiusKm: number | null; rings: Array<number | null> };
   /** The place the buyer shared when ordering. */
   dest?: { lat: number; lng: number } | null;
 }

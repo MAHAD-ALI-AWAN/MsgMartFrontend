@@ -118,7 +118,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           ))}
         </ol>
       )}
-      {order.status === "shipped" && <RiderTrack orderId={order.id} />}
+      {(order.status === "shipped" || (order.status === "packed" && order.deliveryBy === "msgmart")) && <RiderTrack orderId={order.id} />}
       <ul className="space-y-1 text-xs text-shade-300">
         {order.lines.map((line, index) => (
           <li key={`${line.productId}-${index}`} className="flex gap-2">

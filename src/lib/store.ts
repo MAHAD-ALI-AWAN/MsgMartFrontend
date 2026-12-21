@@ -262,6 +262,12 @@ export interface GroupCart {
   last: Pick<StoreOrder, "id" | "total" | "status" | "lines"> & { split: Share[] } | null;
   /** Items left out because the store no longer sells them. */
   unavailable?: number;
+  /** What the items are, whichever shop sells them. */
+  products?: Array<{ id: number; name: string; emoji: string; price: number; stock: number; shopId: number; shop: string }>;
+  /** Set when a shop's products are in the cart: the real delivery charge, and whether it is several shops in one trip. */
+  trip?: { several: boolean; problem: string | null; needsLocation?: boolean; shops: string[]; subtotal: number; deliveryFee: number } | null;
+  /** Whether the person who places the order has Premium. */
+  premium?: boolean;
 }
 
 /** `id` is the product's, as text: synced lists are keyed by a text id. */
