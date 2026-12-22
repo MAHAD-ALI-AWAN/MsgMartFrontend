@@ -20,6 +20,7 @@ import type { ChatThreadItem } from "@/data/chats";
 import { loadNotices } from "@/lib/notices";
 import { useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { GuideBubble } from "@/components/GuideBubble";
 import { ThreadListItem } from "./ThreadListItem";
 import { FILTER_TABS, type FilterTab } from "./types";
 
@@ -318,6 +319,7 @@ export function ChatSidebar({
           </>
         )}
       </ScrollArea>
+      <GuideBubble />
     </aside>
   );
 }

@@ -28,7 +28,7 @@ export function GuideChat() {
   if (!premium) return <Loader2 className="mx-auto mt-10 size-5 animate-spin text-shade-500" aria-label="Loading" />;
   if (!premium.premium)
     return (
-      <div className="space-y-3 p-4">
+      <div className="h-full space-y-3 overflow-y-auto p-4">
         <div className="flex items-start gap-3 rounded-2xl border border-brand-500/30 bg-brand-500/10 p-3 text-sm text-shade-200">
           <Sparkles className="mt-0.5 size-5 shrink-0 text-brand-300" />
           <p>The MsgMart Guide is part of Premium. Ask it anything about the app: how to cancel, return, sell, deliver, or where your order is.</p>
@@ -76,7 +76,7 @@ export function GuideChat() {
         {error && <p role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
         <div ref={end} />
       </div>
-      <form className="flex items-center gap-2 border-t border-shade-800 p-3" onSubmit={(event) => { event.preventDefault(); void send(text); }}>
+      <form className="flex items-center gap-2 border-t border-shade-800 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onSubmit={(event) => { event.preventDefault(); void send(text); }}>
         <input value={text} onChange={(event) => setText(event.target.value)} maxLength={500} placeholder="Ask the guide…" aria-label="Ask the guide" className="h-10 min-w-0 flex-1 rounded-full border border-shade-700 bg-shade-900 px-4 text-sm text-white outline-none focus-visible:border-brand-500" />
         <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label="Send" className="rounded-full"><Send className="size-4" /></Button>
       </form>
