@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Crown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cityNames, useDeliveryCities } from "@/lib/delivery-cities";
 import { storeApi } from "@/lib/store";
 
 export interface PremiumStatus {
@@ -39,6 +40,7 @@ export function PremiumBadge({ status }: { status: PremiumStatus | null }) {
 
 export function PremiumCard({ compact = false, why }: { compact?: boolean; why?: string }) {
   const status = usePremium();
+  const cities = useDeliveryCities();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -66,7 +68,7 @@ export function PremiumCard({ compact = false, why }: { compact?: boolean; why?:
         ? <p className="text-xs text-emerald-300">You have Premium until {untilText(status.until)}.</p>
         : <p className="text-xs text-amber-200">{why ?? "You are on the free plan."}</p>}
       <ul className="list-disc space-y-1 pl-5 text-xs text-shade-300">
-        <li><b>Shops:</b> let MsgMart&apos;s riders deliver your orders. They open the parcel at the door and check it with the buyer.</li>
+        <li><b>Shops:</b> let MsgMart&apos;s riders deliver your orders. They open the parcel at the door and check it with the buyer.{cities && <> <b>MsgMart delivery is only in {cityNames(cities)} for now</b>, so a shop elsewhere cannot use it.</>}</li>
         <li><b>Buyers:</b> one cart from several shops, brought in one trip by one rider.</li>
       </ul>
       <p className="text-[11px] text-shade-400">PKR {status.price.toLocaleString("en-US")} for {status.days} days, paid by card. Buying again before it ends adds the days to what you have left.</p>

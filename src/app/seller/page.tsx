@@ -2,7 +2,7 @@
 
 import { RiderTrack } from "@/components/store/RiderTrack";
 import { ShareDelivery } from "@/components/seller/ShareDelivery";
-import { inIslamabad } from "@/lib/islamabad";
+import { cityNames, cityOf, useDeliveryCities } from "@/lib/delivery-cities";
 import { apiFetch } from "@/lib/api-client";
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useState } from "react";
@@ -85,8 +85,11 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   // Typing the city changes this at once; the saved pin counts when there is one.
-  const canMsgmart = shop?.deliveryBy === "msgmart" || inIslamabad(form.city, shop?.lat, shop?.lng);
-  // Outside Islamabad the choice is always "I deliver myself".
+  const cities = useDeliveryCities();
+  const inCity = cities ? cityOf(cities, form.city, shop?.lat, shop?.lng) : null;
+  // Until the list of cities has loaded the choice is left open; the server checks it when saved.
+  const canMsgmart = shop?.deliveryBy === "msgmart" || !cities || inCity !== null;
+  // Outside the cities MsgMart delivers in, the choice is always "I deliver myself".
   const deliveryBy = canMsgmart ? form.deliveryBy : "shop";
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((old) => ({ ...old, [key]: event.target.value }));
 
@@ -132,12 +135,14 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
       <fieldset className="space-y-2">
         <legend className="text-xs text-shade-400">Who delivers your orders?</legend>
         {([["shop", "I deliver myself", `You pack, ship and deliver. MsgMart adds a small delivery charge to each order; you keep what you collect and, once an order is delivered, you pay that charge to MsgMart (it is added to what you owe).`], ["msgmart", "MsgMart delivers", "You only pack the order. MsgMart picks it up and delivers it, and keeps its delivery charge. You do not pay it."]] as const).map(([value, label, about]) => (
-          // MsgMart's riders are only in Islamabad: the choice is shown to everyone, but cannot be picked elsewhere (a shop already on it keeps it).
+          // MsgMart's riders are only in the cities staff listed: the choice is shown to everyone, but cannot be picked elsewhere (a shop already on it keeps it).
           <label key={value} className={cn("block rounded-2xl border p-3 text-sm", value === "msgmart" && !canMsgmart ? "cursor-not-allowed opacity-50" : "cursor-pointer", deliveryBy === value ? "border-brand-400 bg-brand-500/15 text-white" : "border-shade-700 bg-shade-900 text-shade-300")}>
             <input type="radio" name="deliveryBy" className="mr-2 accent-brand-500" disabled={value === "msgmart" && !canMsgmart} checked={deliveryBy === value} onChange={() => setForm((prev) => ({ ...prev, deliveryBy: value }))} />
             {label}
             <span className="mt-1 block text-[11px] leading-snug text-shade-400">{about}</span>
-            {value === "msgmart" && !canMsgmart && <span className="mt-1 block text-[11px] font-medium text-amber-300">Only available in Islamabad for now. Your shop is not in Islamabad.</span>}
+            {value === "msgmart" && cities && (inCity
+              ? <span className="mt-1 block text-[11px] font-medium text-emerald-300">Available in your city ({inCity.name}).</span>
+              : <span className="mt-1 block text-[11px] font-medium text-amber-300">Not available in your city yet. MsgMart delivery runs only in {cityNames(cities)} for now.</span>)}
           </label>
         ))}
         {deliveryBy === "msgmart" && <PremiumCard compact why="MsgMart delivery is for Premium shops. Without Premium you cannot save this choice, and buyers cannot order with MsgMart delivery." />}
