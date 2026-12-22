@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, BadgeCheck, Phone, RotateCcw, Search, Sparkles, Video } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Check, Phone, RotateCcw, Search, Share2, Sparkles, Video } from "lucide-react";
+import { shareShop } from "@/lib/shop-share";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,7 @@ export function ChatHeader({
   onInfo,
 }: ChatHeaderProps) {
   const [resetOpen, setResetOpen] = useState(false);
+  const [shared, setShared] = useState("");
   const typing = thread.isAi && isAiTyping;
 
   return (
@@ -84,6 +86,26 @@ export function ChatHeader({
             </Button>
           </>
         )}
+        {thread.shopId ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Share this shop"
+            title={shared === "copied" ? "Link copied" : shared === "failed" ? "Could not share" : "Share this shop"}
+            onClick={() => {
+              const id = thread.shopId;
+              if (!id) return;
+              void shareShop({ id, title: thread.title }).then((result) => {
+                setShared(result);
+                setTimeout(() => setShared(""), 2500);
+              });
+            }}
+            className="size-8 text-shade-300 hover:text-brand-300"
+          >
+            {shared === "copied" ? <Check className="size-4 text-brand-300" /> : <Share2 className="size-4" />}
+          </Button>
+        ) : null}
         {onSearch && (
           <Button type="button" variant="ghost" size="icon" onClick={onSearch} aria-label="Search in chat" title="Search in chat" className="size-8 text-shade-300 hover:text-brand-300">
             <Search className="size-4" />

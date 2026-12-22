@@ -1,6 +1,7 @@
 "use client";
 
 // The seller's open/closed switch with opening hours, and the shop's own link with a QR poster to print or send.
+import { shopLink } from "@/lib/shop-share";
 import { useEffect, useState } from "react";
 import { Clock, Copy, Download, Loader2, MapPin, QrCode, Share2 } from "lucide-react";
 import { Card } from "@/components/PageShell";
@@ -12,7 +13,6 @@ import { moneyReceiptUrl, sellerApi, type Shop } from "@/lib/seller";
 import { opensText, type ShopHours } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-const SITE_URL = "https://msgmart.online";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Whether the shop takes orders now, as the server worked it out from the switch and the hours. */
@@ -23,7 +23,7 @@ export interface OpenState {
 }
 
 /** The address a shop's link and QR poster open: a page that opens the shop's chat in the app. */
-export const shopLink = (shopId: number) => `${SITE_URL}/s/${shopId}`;
+export { shopLink };
 
 export function OpenSwitch() {
   const [state, setState] = useState<OpenState | null>(null);
