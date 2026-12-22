@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CircleHelp, CloudUpload, Crown, Download, Laptop, LogOut, Palette, ShieldCheck, Star } from "lucide-react";
+import { CircleHelp, CloudUpload, Crown, Download, Laptop, LogOut, Palette, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { GuideChat } from "@/components/GuideChat";
 import { PremiumBadge, PremiumCard, untilText, usePremium } from "@/components/PremiumCard";
 import { useMessaging } from "@/components/messaging/MessagingProvider";
 import { LinkedDevices } from "@/components/messaging/LinkedDevices";
@@ -19,7 +20,7 @@ import { DeleteAccount } from "./DeleteAccount";
 import { PhoneForm } from "./PhoneForm";
 import { Panel } from "./Panel";
 
-export type Section = "devices" | "starred" | "blocked" | "privacy" | "theme" | "premium";
+export type Section = "devices" | "starred" | "blocked" | "privacy" | "theme" | "premium" | "guide";
 
 const row = "flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-shade-200 hover:bg-shade-900";
 const note = "px-4 py-6 text-center text-xs text-shade-500";
@@ -109,7 +110,7 @@ export function SettingsPanel({ onOpen, start = null }: {
   const unlinked = secure.status === "pending" || secure.status === "removed";
 
   if (section) {
-    const title = { devices: "Linked devices", starred: "Starred messages", blocked: "Blocked contacts", privacy: "Privacy", theme: "Theme", premium: "MsgMart Premium" }[section];
+    const title = { devices: "Linked devices", starred: "Starred messages", blocked: "Blocked contacts", privacy: "Privacy", theme: "Theme", premium: "MsgMart Premium", guide: "MsgMart Guide" }[section];
     return (
       <Panel
         title={title}
@@ -123,6 +124,7 @@ export function SettingsPanel({ onOpen, start = null }: {
         {section === "blocked" && <Blocked />}
         {section === "theme" && <ThemePicker />}
         {section === "premium" && <PremiumCard />}
+        {section === "guide" && <GuideChat />}
         {section === "privacy" && (
           <PrivacySettings
             onBlocked={() => {
@@ -137,6 +139,7 @@ export function SettingsPanel({ onOpen, start = null }: {
 
   const sections = [
     { id: "premium", label: "MsgMart Premium", icon: Crown },
+    { id: "guide", label: "MsgMart Guide", icon: Sparkles },
     { id: "devices", label: "Linked devices", icon: Laptop },
     { id: "starred", label: "Starred messages", icon: Star },
     { id: "privacy", label: "Privacy", icon: ShieldCheck },
@@ -161,6 +164,7 @@ export function SettingsPanel({ onOpen, start = null }: {
               <Icon className="size-4 text-shade-400" />
               {label}
               {id === "premium" && <span className="ml-auto flex items-center gap-2">{premium?.premium && <span className="text-[11px] text-shade-500">until {untilText(premium.until)}</span>}<PremiumBadge status={premium} /></span>}
+              {id === "guide" && <span className="ml-auto"><PremiumBadge status={premium} /></span>}
               {id === "devices" && unlinked && <span className="ml-auto text-xs text-amber-300">Not linked</span>}
               {id === "devices" && !unlinked && waiting > 0 && <span className="ml-auto text-xs text-brand-400">{waiting} waiting</span>}
             </button>
