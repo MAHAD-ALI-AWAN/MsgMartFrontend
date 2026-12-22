@@ -284,3 +284,15 @@ export async function uploadProductPhoto(productId: number, photo: Blob) {
   if (!response.ok) throw new Error((Array.isArray(data.message) ? data.message[0] : data.message) ?? "The photo was not saved.");
   return data.image ?? "";
 }
+
+export interface ShopInsights {
+  range: number;
+  days: Array<{ day: string; orders: number; sales: number }>;
+  totals: { orders: number; sales: number; sold: number; average: number; salesChange: number | null; ordersChange: number | null; before: { sales: number; orders: number } };
+  topProducts: Array<{ id: number; name: string; qty: number; sales: number }>;
+  status: Array<{ name: string; orders: number }>;
+  payment: { cash: number; card: number };
+  weekdays: Array<{ name: string; orders: number }>;
+  cities: Array<{ name: string; orders: number }>;
+  buyers: { total: number; repeat: number };
+}

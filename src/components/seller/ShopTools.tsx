@@ -22,8 +22,11 @@ export interface OpenState {
   hours: ShopHours | null;
 }
 
-/** The address a shop's link and QR poster open: a page that opens the shop's chat in the app. */
-export const shopLink = (shopId: number) => `${SITE_URL}/s/${shopId}`;
+/** The shop's page on the web, like msgmart.online/shops/ali-mart-12. Only the number at the end finds the shop, so a new name never breaks it. */
+export const shopLink = (shop: { id: number; name: string }) => {
+  const slug = shop.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "") || "shop";
+  return `${SITE_URL}/shops/${slug}-${shop.id}`;
+};
 
 export function OpenSwitch() {
   const [state, setState] = useState<OpenState | null>(null);
@@ -254,7 +257,7 @@ async function drawPoster(shop: Shop, link: string) {
 }
 
 export function ShareShop({ shop }: { shop: Shop }) {
-  const link = shopLink(shop.id);
+  const link = shopLink(shop);
   const [poster, setPoster] = useState("");
   const [note, setNote] = useState("");
   const message = `${shop.emoji} ${shop.name} ab MsgMart par hai. Chat karein, products dekhein aur order karein: ${link}`;
@@ -313,7 +316,7 @@ export function ShareShop({ shop }: { shop: Shop }) {
   }
 
   return (
-    <Card icon={QrCode} title="Your shop link and QR poster" description="Send the link on WhatsApp or print the poster for your counter. Scanning it opens your shop's chat in MsgMart.">
+    <Card icon={QrCode} title="Your shop link and QR poster" description="Send the link on WhatsApp or print the poster for your counter. Scanning it opens your shop's page on the web, with its products and a button to chat and order in MsgMart.">
       <div className="space-y-3">
         <p className="select-all break-all rounded-2xl bg-shade-950/60 px-3 py-2 text-sm text-brand-200">{link}</p>
         <div className="flex flex-wrap gap-2">

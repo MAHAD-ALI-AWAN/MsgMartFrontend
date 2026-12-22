@@ -43,6 +43,8 @@ export function Deliveries() {
   const [split, setSplit] = useState<Split | null>(null);
   /** The photo or screenshot of the transfer to MsgMart, which goes with its transaction id. */
   const [receipt, setReceipt] = useState("");
+  /** What the agent charged for sending the cash in; MsgMart repays it. */
+  const [fee, setFee] = useState("");
   const [refs, setRefs] = useState<Record<number, string>>({});
   const watch = useRef<number | null>(null);
   const last = useRef(0);
@@ -90,9 +92,10 @@ export function Deliveries() {
     setAccepting(-1);
     setNote("");
     try {
-      setSplit(await riderApi<Split>("split-all", { msgmartRef: refs[0] ?? "", receipt }));
+      setSplit(await riderApi<Split>("split-all", { msgmartRef: refs[0] ?? "", receipt, ...(Number(fee) > 0 ? { fee: Math.round(Number(fee)) } : {}) }));
       setRefs({});
       setReceipt("");
+      setFee("");
       setNote("Thank you. MsgMart will confirm when the money reaches its account.");
     } catch (problem) {
       setNote(problem instanceof Error ? problem.message : "Could not save it.");
@@ -279,7 +282,7 @@ export function Deliveries() {
               </div>
               {split.summary.given.total > split.summary.given.confirmed && <p className="text-xs text-sky-200">PKR {(split.summary.given.total - split.summary.given.confirmed).toLocaleString()} is paid and waiting for MsgMart to confirm it arrived.</p>}
               {split.summary.youOweMsgmart > 0 && <p className="text-xs text-amber-200">Earlier balance payable to MsgMart: PKR {split.summary.youOweMsgmart.toLocaleString()}.</p>}
-              {split.summary.keptCharge > 0 && <p className="text-xs text-shade-400">Your delivery charge retained: PKR {split.summary.keptCharge.toLocaleString()} on paid orders.</p>}
+              {split.summary.keptCharge > 0 && <p className="text-xs text-shade-400">Delivery charge you kept on earlier orders: PKR {split.summary.keptCharge.toLocaleString()}.</p>}
               <p className="text-[11px] text-shade-500">You pay MsgMart only. MsgMart settles with the shops.</p>
             </div>
           )}
@@ -291,15 +294,16 @@ export function Deliveries() {
                   {split.summary.toGive.total >= split.summary.limit ? `You hold PKR ${split.summary.toGive.total.toLocaleString()}, the limit is PKR ${split.summary.limit.toLocaleString()}. Pay MsgMart now to take new orders.` : `You hold PKR ${split.summary.toGive.total.toLocaleString()} of MsgMart's cash. At PKR ${split.summary.limit.toLocaleString()} you must pay before taking more orders.`}
                 </p>
               )}
-              {split.msgmart && <p className="text-xs text-amber-100">Pay to <b>{split.msgmart.method}: {split.msgmart.account}</b> ({split.msgmart.name}), in one transfer. Then write the transaction id once and add the receipt photo. Keep your own delivery charges.</p>}
+              {split.msgmart && <p className="text-xs text-amber-100">Pay to <b>{split.msgmart.method}: {split.msgmart.account}</b> ({split.msgmart.name}), in one transfer. Then write the transaction id once and add the receipt photo. Send the whole amount in one transfer. If you hold less than the limit, wait and send everything together so you do not go to the agent again and again. MsgMart repays the agent&apos;s charge and pays your delivery charges later (see My earnings).</p>}
               <p className="text-sm text-white">Total payable to MsgMart: <b>PKR {split.rows.reduce((sum, row) => sum + row.msgmartAmount, 0).toLocaleString()}</b> for {split.rows.length} order{split.rows.length === 1 ? "" : "s"}</p>
               <details className="rounded-xl border border-shade-800 p-2 text-xs text-shade-300">
                 <summary className="cursor-pointer">Which orders</summary>
                 <ul className="mt-1 space-y-1">
-                  {split.rows.map((row) => <li key={row.orderId}>Order #{row.orderId} · {row.shop}: collected PKR {row.cash.toLocaleString()}, you keep PKR {row.keeps.toLocaleString()}, pay PKR {row.msgmartAmount.toLocaleString()}</li>)}
+                  {split.rows.map((row) => <li key={row.orderId}>Order #{row.orderId} · {row.shop}: collected PKR {row.cash.toLocaleString()}, send all PKR {row.msgmartAmount.toLocaleString()}</li>)}
                 </ul>
               </details>
               <input className="h-9 w-full rounded-lg border border-shade-700 bg-shade-900 px-2 text-sm text-white" placeholder="Transaction id (optional: read from the slip)" value={refs[0] ?? ""} onChange={(event) => setRefs({ 0: event.target.value })} />
+              <input className="h-9 w-full rounded-lg border border-shade-700 bg-shade-900 px-2 text-sm text-white" type="number" inputMode="numeric" min={0} placeholder="What the agent charged you (optional, MsgMart repays it)" value={fee} onChange={(event) => setFee(event.target.value)} aria-label="Charge the agent took" />
               <ReceiptField label="Receipt of the transfer (photo or screenshot)" value={receipt} onChange={(image) => { setReceipt(image); if (image) setNote(""); }} onError={setNote} />
               <Button className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500" disabled={accepting === -1 || !receipt} onClick={() => void sendMoney()}>{accepting === -1 ? "Saving…" : "Confirm payment sent"}</Button>
             </div>

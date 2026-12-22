@@ -66,7 +66,7 @@ export function Earnings() {
         <span className="grid size-10 place-items-center rounded-2xl bg-brand-500/15 text-brand-300"><Wallet className="size-5" /></span>
         <div>
           <h2 className="font-semibold text-white">My earnings</h2>
-          <p className="text-xs text-shade-400">You keep the delivery charge the buyer paid, except MsgMart&apos;s service fee.</p>
+          <p className="text-xs text-shade-400">You earn the delivery charge the buyer paid, except MsgMart&apos;s service fee. Send MsgMart all the cash you collect; MsgMart pays your earnings to you.</p>
         </div>
       </div>
       <Progress orders={data.orders} />
@@ -85,7 +85,7 @@ export function Earnings() {
           <ul className="space-y-1.5">
             {data.payments.slice(0, 20).map((row) => (
               <li key={row.id} className={cn("rounded-xl border border-shade-800 px-3 py-2 text-xs", row.reversed && "opacity-50")}>
-                <p className="flex justify-between gap-2 font-semibold text-shade-100"><span>{row.direction === "out" ? "MsgMart paid me" : "I handed cash to MsgMart"}</span><span className={row.direction === "out" ? "text-emerald-300" : "text-amber-300"}>{money(row.amount)}</span></p>
+                <p className="flex justify-between gap-2 font-semibold text-shade-100"><span>{row.direction === "out" ? "MsgMart paid me" : row.method === "fee" ? "Agent charge MsgMart repays me" : "I handed cash to MsgMart"}</span><span className={row.direction === "out" ? "text-emerald-300" : "text-amber-300"}>{money(row.amount)}</span></p>
                 <p className="text-shade-400">{new Date(row.createdAt).toLocaleDateString()} · {row.method}{row.note ? ` · ${row.note}` : ""}{row.reversed ? " · undone by staff" : ""}</p>
                 {row.reference && <p className="text-shade-400">Transaction id {row.reference.toUpperCase()}{row.hasReceipt && <button type="button" className="ml-2 text-brand-300 underline" onClick={() => void riderReceiptUrl("rider-pay", row.reference!).then((url) => window.open(url, "_blank"), () => undefined)}>View receipt</button>}</p>}
               </li>

@@ -2,6 +2,7 @@
 
 import { RiderTrack } from "@/components/store/RiderTrack";
 import { ShareDelivery } from "@/components/seller/ShareDelivery";
+import { Insights } from "@/components/seller/Insights";
 import { cityNames, cityOf, useDeliveryCities } from "@/lib/delivery-cities";
 import { apiFetch } from "@/lib/api-client";
 import { getCountry } from "@/lib/country";
@@ -746,7 +747,6 @@ function Home({ stats, onTab }: { stats: SellerStats | null; onTab: (tab: Tab) =
     { label: "Followers", value: stats.followers ?? 0 },
     ...(stats.money ? [{ label: "Owed to MsgMart", value: money(Math.max(0, stats.money.owed)), tab: "money" as Tab, warn: stats.money.owed > 0 }] : []),
   ];
-  const most = Math.max(1, ...stats.days.map((day) => day.sales));
   return (
     <>
       {!stats.shop.active && (
@@ -772,18 +772,7 @@ function Home({ stats, onTab }: { stats: SellerStats | null; onTab: (tab: Tab) =
       <OpenSwitch />
       <ShareShop shop={stats.shop} />
       <Score />
-      <Card title="Last 7 days">
-        <div className="flex h-28 items-end gap-2">
-          {stats.days.map((day) => (
-            <div key={day.day} className="flex flex-1 flex-col items-center gap-1" title={`${day.day}: ${day.orders} orders, ${money(day.sales)}`}>
-              <span className="text-[10px] text-shade-400">{day.orders || ""}</span>
-              <span className="w-full rounded-t bg-brand-500" style={{ height: `${Math.max(2, (day.sales / most) * 80)}px` }} />
-              <span className="text-[10px] text-shade-500">{new Date(`${day.day}T00:00`).toLocaleDateString("en-US", { weekday: "short" })}</span>
-            </div>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-shade-500">Bars are sales; the number on top is orders.</p>
-      </Card>
+      <Insights />
       {stats.lowStock.length > 0 && (
         <Card icon={AlertTriangle} title="Running low" description="Add stock before these sell out.">
           <ul className="space-y-1 text-sm">
