@@ -86,7 +86,6 @@ export function Deliveries() {
 
   /** The rider says today's cash was sent to MsgMart in one transfer, with its transaction id. */
   async function sendMoney() {
-    if (!(refs[0] ?? "").trim()) return setNote("Write the transaction id of the transfer.");
     if (!receipt) return setNote("Add the photo or screenshot of the transfer receipt.");
     setAccepting(-1);
     setNote("");
@@ -300,9 +299,9 @@ export function Deliveries() {
                   {split.rows.map((row) => <li key={row.orderId}>Order #{row.orderId} · {row.shop}: collected PKR {row.cash.toLocaleString()}, you keep PKR {row.keeps.toLocaleString()}, pay PKR {row.msgmartAmount.toLocaleString()}</li>)}
                 </ul>
               </details>
-              <input className="h-9 w-full rounded-lg border border-shade-700 bg-shade-900 px-2 text-sm text-white" placeholder="Transaction id" value={refs[0] ?? ""} onChange={(event) => setRefs({ 0: event.target.value })} />
+              <input className="h-9 w-full rounded-lg border border-shade-700 bg-shade-900 px-2 text-sm text-white" placeholder="Transaction id (optional: read from the slip)" value={refs[0] ?? ""} onChange={(event) => setRefs({ 0: event.target.value })} />
               <ReceiptField label="Receipt of the transfer (photo or screenshot)" value={receipt} onChange={(image) => { setReceipt(image); if (image) setNote(""); }} onError={setNote} />
-              <Button className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500" disabled={accepting === -1 || !receipt || !(refs[0] ?? "").trim()} onClick={() => void sendMoney()}>{accepting === -1 ? "Saving…" : "Confirm payment sent"}</Button>
+              <Button className="w-full rounded-full bg-amber-600 text-white hover:bg-amber-500" disabled={accepting === -1 || !receipt} onClick={() => void sendMoney()}>{accepting === -1 ? "Saving…" : "Confirm payment sent"}</Button>
             </div>
           )}
           {data.route && data.route.stops.length > 1 && (
