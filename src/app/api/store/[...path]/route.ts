@@ -13,9 +13,9 @@ const LIVE: Record<string, RegExp> = {
   PUT: /^live\/\d+\/product$/,
 };
 const ROUTES: Record<string, RegExp> = {
-  GET: new RegExp(`^(catalog|premium|delivery-cities|search|shops(\\/(following|unread|\\d+\\/messages))?|orders|restock|products\\/\\d+\\/reviews|orders\\/\\d+\\/(unboxing|packing-video)|${GROUP}(cart|committee))$`),
+  GET: new RegExp(`^(catalog|premium|delivery-cities|refund-account|search|shops(\\/(following|unread|\\d+\\/messages))?|orders|restock|products\\/\\d+\\/reviews|orders\\/\\d+\\/(unboxing|packing-video)|${GROUP}(cart|committee))$`),
   POST: new RegExp(`^(assistant(\\/stream)?|guide|cart\\/shops|premium(\\/check)?|coupon|card-fee|reports|shops\\/\\d+\\/messages|orders(\\/\\d+\\/(cancel|unboxing|video-tag|return|pay(\\/check)?))?|products\\/\\d+\\/(reviews|restock)|${GROUP}(items|order|committee(\\/paid)?))$`),
-  PUT: /^shops\/\d+\/follow$/,
+  PUT: /^(shops\/\d+\/follow|refund-account)$/,
   DELETE: new RegExp(`^(products\\/\\d+\\/reviews|orders\\/\\d+\\/unboxing|${GROUP}committee)$`),
 };
 

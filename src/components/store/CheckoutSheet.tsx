@@ -5,6 +5,7 @@ import { Banknote, Bike, Clock, CreditCard, Loader2, MapPin, Store, TicketPercen
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { RefundAccountForm, hasRefundAccount, useRefundAccount } from "@/components/RefundAccountForm";
 import { useCountry } from "@/lib/country";
 import { money, opensText, storeApi, windowText, type CheckoutOptions, type Price } from "@/lib/store";
 
@@ -155,6 +156,9 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   const advance = cardOk && payment === "cod" && options?.codAdvance ? Math.min(options.codAdvance, total) : 0;
   /** What is paid by card now: the whole order, the advance, or nothing. */
   const online = paysOnline ? total : advance;
+  /** Money may have to be sent back, so every buyer says where to before the first order. */
+  const [refundTo, setRefundTo] = useRefundAccount();
+  const needsRefund = refundTo !== null && !hasRefundAccount(refundTo);
   /** The card company's charge for that amount, asked of the server. */
   const [cardCharge, setCardCharge] = useState<{ total: number; fee: number }>();
   const cardFee = online > 0 && cardCharge?.total === online ? cardCharge.fee : 0;
@@ -308,8 +312,9 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
             </p>
           )}
           {overCash && <p className="rounded-2xl bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Cash on delivery is only for orders up to PKR {(options?.codMax ?? 0).toLocaleString()}. This order is paid by card.</p>}
+          {needsRefund && <RefundAccountForm compact initial={refundTo} onSaved={setRefundTo} />}
           {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
-          <Button type="submit" disabled={busy || checking || cardChecking || (!pickup && !spot)} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
+          <Button type="submit" disabled={busy || checking || cardChecking || needsRefund || (!pickup && !spot)} className="h-11 w-full rounded-full bg-brand-600 text-white hover:bg-brand-500">
             {busy && <Loader2 className="mr-1.5 size-4 animate-spin" />}
             {paysOnline ? `Pay by card · ${money(total + cardFee)}` : advance > 0 ? `Pay advance · ${money(advance + cardFee)}` : `Place order · ${money(total)}`}
           </Button>
