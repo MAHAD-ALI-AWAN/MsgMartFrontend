@@ -26,6 +26,17 @@ export function Deliveries() {
   // Where this phone is, for the map; the buyer's place is the other pin.
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const [accepting, setAccepting] = useState(0);
+  /** Shops of a trip the rider has collected the parcel from (kept on this phone, by order id). */
+  const [picked, setPicked] = useState<Record<number, boolean>>(() => {
+    try { return typeof window === "undefined" ? {} : (JSON.parse(window.localStorage.getItem("msgmart:picked") ?? "{}") as Record<number, boolean>); } catch { return {}; }
+  });
+  const pick = (id: number) => setPicked((now) => {
+    const next = { ...now, [id]: !now[id] };
+    try { window.localStorage.setItem("msgmart:picked", JSON.stringify(next)); } catch { /* storage full or blocked */ }
+    return next;
+  });
+  /** A trip's parcels must all be in the bag before it is handed over. */
+  const stillToPick = (bundleId?: string | null) => (bundleId && data?.route?.bundleId === bundleId ? data.route.stops.filter((stop) => !picked[stop.orderId]).length : 0);
   /** Orders staff sent out that nobody has taken yet. */
   const [waiting, setWaiting] = useState<AvailableOrder[]>([]);
   /** Delivered orders whose money the rider still has to send the shop and MsgMart. */
@@ -302,7 +313,11 @@ export function Deliveries() {
                 {data.route.stops.map((stop) => (
                   <li key={stop.orderId} className="flex gap-2 rounded-xl bg-shade-900/80 p-2 text-xs text-shade-100">
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sky-600 font-bold text-white">{stop.step}</span>
-                    <span><b>{stop.shop}</b> · order #{stop.orderId} · {stop.items} item{stop.items === 1 ? "" : "s"}{stop.address ? <><br /><span className="text-shade-400">{stop.address}</span></> : null}</span>
+                    <span className="min-w-0 flex-1"><b>{stop.shop}</b> · order #{stop.orderId} · {stop.items} item{stop.items === 1 ? "" : "s"}{stop.address ? <><br /><span className="text-shade-400">{stop.address}</span></> : null}
+                      <span className="mt-1.5 flex gap-2">
+                        {(stop.place || stop.address) && <a href={stop.place ? `https://www.google.com/maps/dir/?api=1&destination=${stop.place.lat},${stop.place.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.address)}`} target="_blank" rel="noreferrer" className="rounded-full border border-sky-500/50 px-2.5 py-1 text-[11px] text-sky-200">Directions</a>}
+                        <button type="button" onClick={() => pick(stop.orderId)} className={picked[stop.orderId] ? "rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white" : "rounded-full border border-shade-600 px-2.5 py-1 text-[11px] text-shade-200"}>{picked[stop.orderId] ? "✓ Picked up" : "Picked up?"}</button>
+                      </span></span>
                   </li>
                 ))}
               </ol>
@@ -399,9 +414,12 @@ export function Deliveries() {
                   </div>
                 )}
                 {order.accepted && !order.doorLocked && handing?.id !== order.id && problem?.id !== order.id && (
-                  <Button className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500" onClick={() => setHanding({ id: order.id, name: order.customerName, code: "", opened: false })}>
+                  <>
+                  {stillToPick(order.bundleId) > 0 && <p className="mt-2 text-xs text-amber-200">Mark every shop as picked up first ({stillToPick(order.bundleId)} to go).</p>}
+                  <Button disabled={stillToPick(order.bundleId) > 0} className="mt-2 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40" onClick={() => setHanding({ id: order.id, name: order.customerName, code: "", opened: false })}>
                     {order.collect ? `Delivered · I took PKR ${order.collect.toLocaleString()}` : "Delivered to the buyer"}
                   </Button>
+                  </>
                 )}
                 {order.accepted && handing?.id !== order.id && problem?.id !== order.id && order.collect > 0 && (
                   <button type="button" disabled={accepting === order.id} onClick={() => void refuse(order.id)} className="mt-1.5 w-full text-center text-xs text-rose-300 underline">The buyer refused the parcel</button>

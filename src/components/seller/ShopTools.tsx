@@ -190,7 +190,7 @@ export function MoneyBoard({ shop, onSetup }: { shop: Shop | null; onSetup?: () 
         {transfers.map((transfer) => (
           <div key={transfer.reference} className="space-y-1 rounded-xl border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-100">
             <p>MsgMart sent PKR {transfer.amount.toLocaleString()} for {transfer.orders} order{transfer.orders === 1 ? "" : "s"} · transaction id {transfer.reference.toUpperCase()}</p>
-            {transfer.receiptOrder > 0 && <button type="button" className="font-semibold underline" onClick={() => void moneyReceiptUrl(transfer.receiptOrder).then((url) => window.open(url, "_blank"), () => undefined)}>View MsgMart's receipt</button>}
+            {transfer.receiptOrder > 0 && <button type="button" className="font-semibold underline" onClick={() => void moneyReceiptUrl(transfer.receiptOrder).then((url) => window.open(url, "_blank"), () => undefined)}>View MsgMart&apos;s receipt</button>}
             <Button type="button" disabled={busy} onClick={() => confirmAll(transfer.reference)} className="h-8 rounded-full px-3 text-xs">Confirm received</Button>
           </div>
         ))}

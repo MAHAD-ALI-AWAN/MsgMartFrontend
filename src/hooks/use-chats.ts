@@ -270,7 +270,8 @@ export function useChats(initialQuery: string) {
         return { ...prev, [messageId]: true };
       }
       if (!prev[messageId]) return prev;
-      const { [messageId]: _drop, ...rest } = prev;
+      const rest = { ...prev };
+      delete rest[messageId];
       return rest;
     });
   }

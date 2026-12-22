@@ -199,6 +199,7 @@ export function OrderTracker({ order, onCancel, onAgain, onRate }: {
           {payNote && <p role="alert" className="text-xs text-rose-300">{payNote}</p>}
         </div>
       )}
+      {cancellable && order.deliveryBy === "msgmart" && <p className="text-[11px] text-shade-400">Want to cancel? Do it now: once a rider takes the order it cannot be stopped.</p>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" onClick={() => onAgain(order)} className="h-8 flex-1 rounded-full border-shade-700 text-xs text-shade-200">
           <RotateCcw className="mr-1.5 size-3.5" /> Order again

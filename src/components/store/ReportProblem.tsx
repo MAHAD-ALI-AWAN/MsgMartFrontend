@@ -49,6 +49,7 @@ export function ReportProblem({ order, hasVideo, uploading = false, video, onRep
       <div className={cn("space-y-1 rounded-xl border p-2 text-[11px]", request.state === "approved" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-200" : request.state === "rejected" ? "border-rose-500/30 bg-rose-500/5 text-rose-200" : "border-amber-500/30 bg-amber-500/5 text-amber-200")}>
         <p className="flex items-center gap-1.5 font-semibold"><AlertTriangle className="size-3.5" /> Problem reported · {STATE_TEXT[request.state]}</p>
         {request.reply && <p className="text-shade-200">{request.reply}</p>}
+        {request.state === "approved" && <p className="text-shade-200">To send the item back, post it to the shop yourself (courier or in person) and keep the receipt. MsgMart&apos;s rider does not come back to collect returns.</p>}
       </div>
     );
   }

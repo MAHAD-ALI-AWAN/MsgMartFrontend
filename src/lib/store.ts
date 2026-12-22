@@ -54,6 +54,8 @@ export interface ShopInfo {
   /** In the shops list: how many products it sells. */
   products?: number;
   verified?: boolean;
+  /** The shop has MsgMart Premium. */
+  premium?: boolean;
   rating?: number;
   reviewCount?: number;
   /** Out of 100, from reviews, deliveries, answers and paying MsgMart on time. */

@@ -26,6 +26,7 @@ import { Tips } from "@/components/seller/Tips";
 import { Message, small } from "@/components/seller/ui";
 import { field, money, primary, SignInGate } from "@/components/ToolFields";
 import { Button } from "@/components/ui/button";
+import { PremiumCard } from "@/components/PremiumCard";
 import { getAccessToken } from "@/lib/session";
 import { VideoRecorder } from "@/components/store/VideoRecorder";
 import { uploadVideo } from "@/lib/video-upload";
@@ -139,6 +140,7 @@ function ShopForm({ shop, onSaved }: { shop: Shop | null; onSaved: (shop: Shop) 
             {value === "msgmart" && !canMsgmart && <span className="mt-1 block text-[11px] font-medium text-amber-300">Only available in Islamabad for now. Your shop is not in Islamabad.</span>}
           </label>
         ))}
+        {deliveryBy === "msgmart" && <PremiumCard compact why="MsgMart delivery is for Premium shops. Without Premium you cannot save this choice, and buyers cannot order with MsgMart delivery." />}
       </fieldset>
       <Message error={error} />
       {saved && <p className="text-sm text-emerald-300">Saved.</p>}

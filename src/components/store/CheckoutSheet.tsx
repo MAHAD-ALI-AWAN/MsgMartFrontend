@@ -125,7 +125,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   const [form, setForm] = useState({ customerName: start.customerName, contact: start.contact, address: start.address, city: start.city });
   const [locating, setLocating] = useState(false);
   const [spotNote, setSpotNote] = useState("");
-  function useMyPlace() {
+  function takeMyPlace() {
     setSpotNote("");
     if (!navigator.geolocation) return setSpotNote("This phone cannot share its location.");
     setLocating(true);
@@ -146,7 +146,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
   useEffect(() => {
     if (pickup || spot || triedPlace.current) return;
     triedPlace.current = true;
-    useMyPlace();
+    takeMyPlace();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickup]);
   const [busy, setBusy] = useState(false);
@@ -246,7 +246,7 @@ export function CheckoutSheet({ subtotal, deliveryFee, coupons, start, startCode
               ) : (
                 <>
                   <p role="alert" className="text-xs text-amber-300">{spotNote || "Your location is needed to deliver."} Turn on location for MsgMart in your phone&apos;s settings, then try again.</p>
-                  <Button type="button" variant="outline" onClick={useMyPlace} className="h-9 w-full rounded-full border-brand-500/50 text-xs text-brand-200"><MapPin className="mr-1.5 size-4" />Try again</Button>
+                  <Button type="button" variant="outline" onClick={takeMyPlace} className="h-9 w-full rounded-full border-brand-500/50 text-xs text-brand-200"><MapPin className="mr-1.5 size-4" />Try again</Button>
                 </>
               )}
             </div>

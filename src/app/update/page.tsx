@@ -14,15 +14,18 @@ export default function UpdatePage() {
   const [error, setError] = useState("");
   const native = typeof window !== "undefined" && hasAppTools();
 
-  const look = () => {
-    setLoading(true);
-    setError("");
+  const fetchCheck = () => {
     void checkForUpdate().then((found) => {
       setCheck(found);
       setLoading(false);
     });
   };
-  useEffect(look, []);
+  const look = () => {
+    setLoading(true);
+    setError("");
+    fetchCheck();
+  };
+  useEffect(fetchCheck, []);
 
   async function update() {
     if (!check) return;

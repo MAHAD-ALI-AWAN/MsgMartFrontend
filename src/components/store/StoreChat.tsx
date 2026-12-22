@@ -3,7 +3,7 @@
 // The store as a chat: the buyer asks or taps, the store answers with cards.
 import { getCountry } from "@/lib/country";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, BadgeCheck, Bell, BellPlus, BellRing, Flag, Gift, GitCompare, MessageCircleQuestion, RotateCcw, Search, ShoppingCart, Store, Users, XCircle } from "lucide-react";
+import { ArrowDown, ArrowLeft, BadgeCheck, Crown, Bell, BellPlus, BellRing, Flag, Gift, GitCompare, MessageCircleQuestion, RotateCcw, Search, ShoppingCart, Store, Users, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -659,6 +659,7 @@ export function StoreChat({ className, onBack, onReset, onGroupOrder, shopId = 0
           <h3 className="flex items-center gap-1 text-sm font-semibold text-white">
             <span className="truncate">{catalog?.shop ? catalog.shop.name : "MsgMart Store"}</span>
             {catalog?.shop?.verified && <BadgeCheck className="size-4 shrink-0 text-sky-400" aria-label="Verified seller" />}
+            {catalog?.shop?.premium && <Crown className="size-4 shrink-0 text-amber-300" aria-label="Premium shop" />}
           </h3>
           <p className="line-clamp-2 text-[11px] leading-tight text-shade-400 sm:text-xs">
             {catalog?.shop
